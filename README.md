@@ -10,7 +10,7 @@ HV-303 90s Acid Dream Box — TB-303 circuit-modelled standalone firmware for th
 ## Identity and testing
 
 - Package identities: **FM-1_3030** (M-VAVE FM-1) and **SMK-37 Elite_3030** (M-VAVE SMK-37 Elite). These are two separate builds. Never flash one device's package on the other.
-- Current release: **v1.8-3030** (27 November 2026).
+- Current release: **v1.8.1-3030** (same firmware as v1.8-3030, with the complete source at the tag).
 - Host tests for this release all pass.
 - **FM-1:** Hans flashed this firmware on his own real FM-1, and it boots and plays. Flashing back to another firmware has not been tested yet.
 - **SMK-37 Elite:** this package has not been flashed on a real SMK-37 Elite yet.
@@ -33,7 +33,7 @@ The FM-1 and SMK-37 Elite builds work the same way. Only some button names and k
 
 ## How to flash
 
-1. Download the **.html flash page for your device** from the [latest release](https://github.com/HanzVolt/HV-303/releases/tag/v1.8-3030):
+1. Download the **.html flash page for your device** from the [latest release](https://github.com/HanzVolt/HV-303/releases/tag/v1.8.1-3030):
    - FM-1: `TB303-Flash-FM1-3030-v1.8-20261127.html`
    - SMK-37 Elite: `TB303-Flash-SMK37-Elite-3030-v1.8-20261127.html`
 2. Open that page in desktop **Chrome or Edge** (Firefox and Safari are refused). The page already contains the complete package; it does not need a server or the internet.
