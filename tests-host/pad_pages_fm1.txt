@@ -1,4 +1,4 @@
-# v1.7 LARGE pad pages (FM-1): EDIT + SELECT x8 = PAD 1/2, SEL = ON, SELECT = PAD 2/2
+# v1.9 LARGE pad pages (HARMONY 1/3 off / on, PLAY 2/3, SOUND 3/3); first written for v1.7 (FM-1): EDIT + SELECT x8 = PAD 1/2, SEL = ON, SELECT = PAD 2/2
 400 shot
 500 btn 6
 600 enc 0 1
@@ -14,4 +14,6 @@
 2400 shot
 3500 enc 0 1
 4000 shot
-4100 end
+4500 enc 0 1
+5000 shot
+5100 end

@@ -1,0 +1,24 @@
+# v1.8 host: pad settings changed on PAD 1/2 and 2/2, then SAVE twice -> fixtures/v18-store-smk37.bin.gz
+100 btn 13
+200 enc 1 1
+300 enc 1 1
+400 enc 1 1
+500 enc 1 1
+600 enc 1 1
+700 enc 1 1
+800 enc 1 1
+900 enc 1 1
+1000 btn 8
+1100 enc 4 -9
+1200 enc 5 5
+1300 enc 6 4
+1400 enc 7 17
+1500 enc 1 1
+1600 btn 8
+1700 enc 4 2
+1800 enc 5 13
+1900 enc 6 29
+2000 enc 7 1
+2300 btn 11
+2500 btn 11
+2900 end

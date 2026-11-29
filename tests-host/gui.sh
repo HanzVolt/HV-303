@@ -10,7 +10,7 @@ LNAMES="400:home 2400:devilfish-home 3000:devilfish-1-playing 3500:devilfish-2-p
 for b in fm1 smk37; do
   T=../$b
   if [ $b = smk37 ]; then D="-DBOARD_SMK37=1"; else D=""; fi
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.8-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o /tmp/tb303_gui_$b $T/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.9-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o /tmp/tb303_gui_$b $T/firmware/src/volt.c
   TB_SKIN=0 /tmp/tb303_gui_$b "$OUT/$b" gui_$b.txt > "$OUT/$b-gui.log"
   for nm in $NAMES; do
     t=${nm%%:*}; n=${nm#*:}

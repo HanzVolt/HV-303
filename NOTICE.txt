@@ -10,7 +10,7 @@ Package identity and testing
   The package identities are FM-1_3030 (fm1/tools/build.py, FM1_IDENTITY) and SMK-37 Elite_3030
   (smk37/tools/build.py). The update loader keeps the Felucca loader's own name, ota-FM-1_900
   (firmware/loader/loader.c), as Felucca, Dinghy and X0X do.
-  The FM-1_3030 v1.8 package was flashed by Hans on his own real FM-1: it boots and plays.
+  The FM-1_3030 v1.8 package was flashed by Hans on his own real FM-1: it boots and plays. The v1.9 packages have not been flashed on any real device yet.
   The SMK-37 Elite_3030 package has not yet been flashed on a real SMK-37 Elite.
 
 The drum sounds
@@ -27,3 +27,10 @@ Roboto Condensed (font file kept in assets/fonts, not used by the current build)
 Everything else: GPL-3.0-only, as the headers say (the measurement platform by Leo Kuroshita (@kurogedelic),
 Hügelton Instruments, after SLOOP / Felucca; the HV-303 sound engine, sequencer, drums, pad, screens and tools
 by Hans Volt).
+
+SCENES pad (v1.9): ideas credited, code written for this project
+  The pad's harmony ideas come from other people's open work; no code was copied. AMB-1 (Charles Vestal, MPL-2.0,
+  https://github.com/charlesvestal/fm1-amb): chords stacked from the scale's own notes, voice leading, a weighted walk through the
+  degrees, voices that breathe on unequal cycles, shared tones staying in their voice, a Euclidean pulse, an evolve that mutates one
+  element of the plan. HYP-1 and LOF-1 (GPL-3.0): choosing a chord by how well it fits the notes of the line; off-beat stabs.
+  Dmitri Tymoczko (voice leading by smallest movement); Godfried Toussaint (Euclidean rhythms). See docs/SCENES.md.

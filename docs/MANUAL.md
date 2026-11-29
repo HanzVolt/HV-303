@@ -4,7 +4,7 @@
 
 <p class="cover-sub">Circuit-modelled acid bass line with an 808/909 drum lane and a pad / chord synth</p>
 
-<p class="cover-ver">User manual · firmware v1.8-3030</p>
+<p class="cover-ver">User manual · firmware v1.9-3030</p>
 
 <p class="cover-dev"><b>M-VAVE FM-1</b> (build FM-1_3030) &nbsp;·&nbsp; <b>M-VAVE SMK-37 Elite</b> (build SMK-37 Elite_3030)</p>
 
@@ -22,7 +22,7 @@
 6. [The FX pages (DEVILFISH)](#6-the-fx-pages-devilfish)
 7. [SETUP, SYSTEM and DISPLAY](#7-setup-system-and-display)
 8. [The drum lane](#8-the-drum-lane)
-9. [The pad / chord synth](#9-the-pad--chord-synth)
+9. [The pad / chord synth — SCENES](#9-the-pad--chord-synth--scenes)
 10. [Patterns, presets and saving](#10-patterns-presets-and-saving)
 11. [MIDI and Cubase clock](#11-midi-and-cubase-clock)
 12. [Screen mirror](#12-screen-mirror)
@@ -35,8 +35,8 @@
 
 The HV-303 / TB-303 firmware turns your keyboard into a TB-303-style bass line machine. It has a 303 sound with two
 models (ORIGINAL and DEVILFISH), a 16-pattern step sequencer, an acid pattern generator, an 8-lane drum machine
-that uses Hans Volt's own TR-808 and TR-909 recordings, (v1.7) a pad / chord synth that follows the 303 to fill
-out the track, and (v1.8) EVOLVE, a slow change to the melody.
+that uses Hans Volt's own TR-808 and TR-909 recordings, (v1.7) a pad / chord synth that plays under the 303 to fill
+out the track, (v1.8) EVOLVE, a slow change to the melody, and (v1.9) **SCENES**, a pad that plays chords chosen from your own bass line.
 
 There are two builds, one for each keyboard. They work the same way. Only some button names and knob numbers differ.
 
@@ -48,7 +48,7 @@ There are two builds, one for each keyboard. They work the same way. Only some b
 | MIDI in | USB and TRS jack | USB |
 
 > **Flashing:** use the flash page for your device in `release/fm1/` or `release/smk37/`
-> (TB303-Flash-…-v1.8-….html).
+> (TB303-Flash-…-v1.9-….html).
 
 ### 1.1 Button names on each device
 
@@ -113,7 +113,7 @@ SELECT, MASTER and the SMK faders always move one step at a time.
 | ARP / ARP | ACID GEN 1/2, ACID GEN 2/2, **ACID GEN 3/3 EVOLVE** (v1.8) |
 | FX / FX | DEVILFISH 1/3, 2/3, 3/3 |
 | LFO / NOTE REPEAT | SETUP, SYSTEM, DISPLAY |
-| EDIT / PARA | DRUMS, DRUM DRIFT, GROOVE, GENERATE, DRUM FX, PERFORM, DRUM STEP, DRUM LANE, **PAD 1/2**, **PAD 2/2** (v1.7) |
+| EDIT / PARA | DRUMS, DRUM DRIFT, GROOVE, GENERATE, DRUM FX, PERFORM, DRUM STEP, DRUM LANE, **PAD HARMONY 1/3**, **PAD PLAY 2/3**, **PAD SND 3/3** (v1.7, SCENES in v1.9) |
 
 ### 1.4 The two screen looks (v1.6)
 
@@ -221,17 +221,17 @@ The drums are **on** by default with pattern **ACID 1**. They play whenever the 
 3. Turn **K1 / K5** (PATTERN) to choose a beat: ACID 1–12, HOUSE 1–12, TECHNO 1–12, TRANCE 1–12, or USER.
 4. Turn **K2 / K6** (LEVEL) for the drum volume.
 
-### 2.6 Add a pad under the bass (v1.7)
+### 2.6 Add a pad under the bass (v1.7, SCENES in v1.9)
 
-The pad is **off** until you turn it on. It plays soft chords that follow your 303 pattern, so the track sounds fuller.
+The pad is **off** until you turn it on. It plays soft chords **chosen from the notes your 303 plays**, in the key of ACID GEN, so the track sounds fuller.
 
-1. Press **EDIT** (SMK: PARA) and keep pressing it (or turn **SELECT**) until you pass **DRUM LANE** and reach **PAD 1/2**.
+1. Press **EDIT** (SMK: PARA) and keep pressing it (or turn **SELECT**) until you pass **DRUM LANE** and reach **PAD HARMONY 1/3**.
 2. Press **SEL** (SMK: SCALE) to switch the pad **ON**. The title shows **ON** or **OFF**.
-3. Press **PLAY**. You should hear a pad under the bass and drums.
-4. On **PAD 2/2**, press **SEL** again to **GENERATE** a new pad sound. To keep a sound you like, turn **LOCK** to **SOUND**
-   (notes still follow the 303; GENERATE will not change the timbre).
+3. Press **PLAY**. You should hear a pad under the bass and drums. It stops when you press STOP.
+4. On **PAD SND 3/3**, press **SEL** to **GENERATE** a new pad sound. To keep a sound you like, turn **LOCK** to **SOUND**.
+5. On **PAD PLAY 2/3**, press **SEL** to roll a new **scene** for the current pattern (a different chord rhythm and loop).
 
-Full details: [section 9](#9-the-pad--chord-synth).
+Full details: [section 9](#9-the-pad--chord-synth--scenes).
 
 ### 2.7 Sync to Cubase
 
@@ -502,7 +502,7 @@ Press **ARP**, then press it again (or turn **SELECT**) until you see **ACID GEN
 | K1 | K5 | **EVOLVE** | OFF / ON | OFF | ON = SEL makes a small change. OFF = SEL is the usual full random generate. |
 | K2 | K6 | **NOTES** | 1–4 | 2 | How many sounding notes move each time. |
 | K3 | K7 | **AUTO** | OFF / 4 BARS / 8 BARS / 16 BARS | OFF | When ON, do that small change by itself every N times the pattern plays. |
-| K4 | K8 | — | | | |
+| K4 | K8 | **PAD LINK** | OFF / ON | OFF | ON = a new acid pattern gives the pad a new scene; an evolve now and then moves one part of it (section 9.5). |
 | SEL | SCALE | **evolve** or **generate** | | | EVOLVE ON: a small change. EVOLVE OFF: a new random pattern. |
 | REC | SEQ REC | **undo** | | | Take back the last evolve (or the last full generate from this page). |
 
@@ -516,7 +516,7 @@ How to use it:
    If you are **stopped**, it happens at once.
 4. Press **SEL** again when you want the next small step.
 
-The pad follows the new notes, just as it follows the pattern today.
+The pad chords follow the new notes: with STYLE RIFF the next chords are chosen from the evolved pattern (section 9).
 
 **Full random is unchanged.** On pages **1/2** and **2/2**, SEL still writes a brand-new pattern at once, even if EVOLVE
 is on. That change does not wait for the pattern end.
@@ -579,7 +579,7 @@ Press **GLO** (SMK: GLOBE) to hear them.
 
 Press **LFO** (SMK: NOTE REPEAT). Press again for SYSTEM, and a third time for DISPLAY.
 
-### 7.1 SETUP (title "SETUP v1.8-3030")
+### 7.1 SETUP (title "SETUP v1.9-3030")
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -879,89 +879,140 @@ LOCK OFF, DRIVE 0, DUCK 0, GATE OFF, all lanes PLAY, SOUND AUTO, lane DECAY NATU
 ---
 
 
-## 9. The pad / chord synth
+## 9. The pad / chord synth — SCENES
 
-The pad is a soft chord sound that sits under the 303 and the drums, so a pattern feels fuller. It follows the notes
-of your 303 pattern and the key set by ACID GEN. It has moving filter and detune (an LFO), and you can roll a new
-sound with one button.
+The pad is a soft chord sound that sits under the 303 and the drums. In v1.9 it no longer plays a fixed pattern of chords:
+it **listens to the notes your 303 plays** and picks the chords that fit them. Change the melody (EVOLVE, ACID GEN, or
+by hand) and the chords change with it. Each of the 16 patterns also has its own **scene**: a small saved seed that
+decides the chord rhythm and the loop, so pattern 1 and pattern 2 do not play the same chords.
 
-**It starts OFF.** Your 303 and drums sound exactly as they did in v1.6 until you turn the pad on.
+**It starts OFF.** Your 303 and drums sound exactly as they did in v1.6, v1.7 and v1.8 until you turn the pad on. With
+the pad OFF the sound is bit-for-bit the same as before.
 
-The two pad pages are at the end of the EDIT / PARA section, just after **DRUM LANE**. Press **EDIT** (SMK: PARA)
-repeatedly, or turn **SELECT**, until you see **PAD 1/2** or **PAD 2/2**.
+The three pad pages are at the end of the EDIT / PARA section, just after **DRUM LANE**. Press **EDIT** (SMK: PARA)
+repeatedly, or turn **SELECT**, until you see **PAD HARMONY 1/3**, **PAD PLAY 2/3** or **PAD SND 3/3** (SND = sound; the
+short name makes the title fit the screen).
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/large-pad1-off.png" alt="PAD 1/2 off"><figcaption>PAD 1/2 in the LARGE skin, pad OFF (the default).</figcaption></figure>
-<figure><img src="manual-img/large-pad1-on.png" alt="PAD 1/2 on"><figcaption>PAD 1/2, pad ON: LEVEL, CHORD, FOLLOW and TONE.</figcaption></figure>
+<figure><img src="manual-img/large-pad1-off.png" alt="PAD HARMONY 1/3 off"><figcaption>PAD HARMONY 1/3 in the LARGE skin, pad OFF (the default).</figcaption></figure>
+<figure><img src="manual-img/large-pad1-on.png" alt="PAD HARMONY 1/3 on"><figcaption>PAD HARMONY 1/3, pad ON: LEVEL, STYLE, EVERY and CHORD.</figcaption></figure>
 </div>
 
-<figure class="small"><img src="manual-img/large-pad2.png" alt="PAD 2/2"><figcaption>PAD 2/2: MODE, LFO RATE, LFO DEPTH and LOCK. SEL generates a new sound.</figcaption></figure>
+<div class="figrow" markdown="1">
+<figure><img src="manual-img/large-pad2.png" alt="PAD PLAY 2/3"><figcaption>PAD PLAY 2/3: FEEL, HITS, CHANCE and DRIFT. SEL rolls a new scene for this pattern.</figcaption></figure>
+<figure><img src="manual-img/large-pad3.png" alt="PAD SND 3/3"><figcaption>PAD SND 3/3: TONE, LFO RATE, LFO DEPTH and LOCK. SEL generates a new sound.</figcaption></figure>
+</div>
 
-### 9.1 PAD 1/2 — on/off, chord and follow
+### 9.1 PAD HARMONY 1/3 — which chords
 
-Press **SEL** (SMK: SCALE) to switch the pad **ON** or **OFF**. The title shows which. The knobs:
+Press **SEL** (SMK: SCALE) to switch the pad **ON** or **OFF**. The title shows which, and the pattern (P1–P16) whose scene is
+playing. The knobs:
 
-| Knob | FM-1 | SMK-37 | What it does |
-|---|---|---|---|
-| LEVEL | K1 | K5 | How loud the pad is (default 80). |
-| CHORD | K2 | K6 | The chord type: **AUTO** (follows the scale), **5TH**, **MIN**, **MAJ**, **SUS2**, **SUS4**, **MIN7**, **7TH**. |
-| FOLLOW | K3 | K7 | How often the chord changes (see below). Default **BAR**. |
-| TONE | K4 | K8 | How bright the pad is (the filter). |
+| Knob | FM-1 | SMK-37 | Values | What it does |
+|---|---|---|---|---|
+| LEVEL | K1 | K5 | 0–127 | How loud the pad is (default 80). |
+| STYLE | K2 | K6 | **RIFF** / WALK / LOOP / HOLD | How the next chord is chosen (below). Default **RIFF**. |
+| EVERY | K3 | K7 | 1/8, 1/4, 1/2 BAR, **1 BAR**, 2 BARS, 4 BARS | How often a new chord may start. A "bar" is one play-through of your 303 pattern. |
+| CHORD | K4 | K8 | **TRIAD** / 7TH / SUS / QUARTAL | The chord shape (below). |
 
-**FOLLOW** chooses when the chord moves with the 303:
+The chords are built from **your scale**: the key and scale come from **ACID GEN** (SCALE and ROOT, plus the TRANSPOSE
+setting). A chord is a step of that scale with other scale notes stacked on it, so in a minor key you get the minor key's
+own chords, and in the default MIN PENT scale you get open, pentatonic chords. The chord always has three tones.
 
-| FOLLOW | What happens |
+**STYLE:**
+
+| STYLE | What happens |
 |---|---|
-| **NOTE** | A new chord on every 303 note. |
-| **1/8** | A new chord on eighth-note 303 notes. |
-| **1/4** | A new chord on quarter-note 303 notes. |
-| **BAR** | A new chord on the first 303 note of each bar (the default). |
-| **HOLD** | Stay on the current chord. |
-| **PROG** | A 4-bar progression in the ACID GEN key: i – ♭VII – ♭VI – ♭VII. |
+| **RIFF** | The pad looks at the notes the 303 plays during the chord's slot, scores every chord of the scale against them (a note on a chord tone counts, a clashing note costs), and plays the best fit. A new chord needs to win by a margin, so it does not jump about. |
+| **WALK** | Like RIFF, but it always moves on, and only to a chord that sounds right after the current one (for example i goes to iv, v, bVI or bVII). It will not bounce straight back. |
+| **LOOP** | A four-chord loop (such as i – bVI – III – bVII), one of eight picked by this pattern's scene. The 303 does not change it. |
+| **HOLD** | One chord, the tonic of the key. |
 
-The root comes from the 303 pattern (and from ACID GEN's ROOT and SCALE when you generate a line).
+**CHORD:** **TRIAD** (root, third, fifth of the scale), **7TH** (root, third, seventh), **SUS** (root, fourth, fifth) and
+**QUARTAL** (root, fourth, seventh).
 
-### 9.2 PAD 2/2 — mode, movement, lock and generate
+**Smooth voices.** The pad does not jump to a new chord shape. It chooses the inversion and the octave that moves each
+voice the least, and a note two chords share stays in the same voice. The pad stays in the middle of the range.
 
-The title reminds you: **SEL = GEN**. Press **SEL** (SMK: SCALE) to **GENERATE** a new pad sound: a new wave, detune,
-filter, LFO and envelope, made on the spot. If you hear one you like, turn **LOCK** to **SOUND** so GENERATE will not
-replace it.
+### 9.2 PAD PLAY 2/3 — how the chords are played
 
-| Knob | FM-1 | SMK-37 | What it does |
-|---|---|---|---|
-| MODE | K1 | K5 | How the chords play (see below). Default **PAD**. |
-| LFO RATE | K2 | K6 | How fast the movement is. |
-| LFO DEPTH | K3 | K7 | How much the filter and the detune move. 0 = still. |
-| LOCK | K4 | K8 | **OFF**, **SOUND** or **ALL**. |
+The title says **SEL=NEW**: **SEL** (SMK: SCALE) rolls a **new scene** for the pattern you are on (a new seed: a different
+chord rhythm and loop). It does not change the sound.
 
-**MODE:**
+| Knob | FM-1 | SMK-37 | Values | What it does |
+|---|---|---|---|---|
+| FEEL | K1 | K5 | **PAD** / STAB / STRUM / ARP / BREATH / COMP | How the chords sound (below). Default **PAD**. This was MODE in v1.8. |
+| HITS | K2 | K6 | **SCENE**, 1–16 | For COMP only: how many hits in the 16 steps. SCENE lets the scene decide (3 to 10). |
+| CHANCE | K3 | K7 | 0–100 %, default 80 | For COMP only: how likely each hit is to play. |
+| DRIFT | K4 | K8 | 0–100, default 0 | Slow wander: the filter moves, and the scene's seed pulls the chord choice a little away from the pure fit. 0 = no wander. |
 
-| MODE | What you hear |
+**FEEL:**
+
+| FEEL | What you hear |
 |---|---|
 | **PAD** | A held pad that fades in and sits under the line. |
-| **STAB** | A short, punchy chord on each change (good for accents). |
-| **STRUM** | The three tones roll in, one after another. |
+| **STAB** | A short chord on each change. It rings for a moment and dies away (from a few tens of milliseconds to about half a second, set by the sound's decay). |
+| **STRUM** | The three tones roll in one after another. |
 | **ARP** | The chord is walked, one tone at a time, on each 16th. |
+| **BREATH** | A held pad where each of the three tones swells and falls on its **own cycle** (each a little longer than the last), so the chord is always changing a little. |
+| **COMP** | Chord stabs on a rhythm: a Euclidean pattern of HITS in 16 steps, turned by the scene, each hit played with probability CHANCE. The same pattern plays every time (the dice are fixed by the scene), so it grooves. |
 
-**LOCK:**
+### 9.3 PAD SND 3/3 — the sound
+
+Press **SEL** (SMK: SCALE) to **GENERATE** a new pad sound: a new wave, detune, filter, LFO and envelope, made on the spot. If
+you like one, turn **LOCK** to **SOUND**; GENERATE then says SOUND LOCKED and keeps it.
+
+| Knob | FM-1 | SMK-37 | What it does |
+|---|---|---|---|
+| TONE | K1 | K5 | How bright the pad is (the filter). Default 40. |
+| LFO RATE | K2 | K6 | How fast the movement is. Default 30. |
+| LFO DEPTH | K3 | K7 | How much the filter and the detune move. 0 = still. Default 25. |
+| LOCK | K4 | K8 | **OFF**, **SOUND** or **ALL**. |
 
 | LOCK | What it does |
 |---|---|
-| **OFF** | Notes follow the 303, and SEL generates a new sound (the default). |
-| **SOUND** | Keep this timbre. Notes still follow the 303. SEL says "SOUND LOCKED" and does not generate. |
-| **ALL** | Freeze both the sound and the notes. The chord no longer follows the 303. |
+| **OFF** | The chords follow the 303, and SEL generates a new sound (the default). |
+| **SOUND** | Keep this timbre. The chords still follow the 303. |
+| **ALL** | Freeze the sound and the chord. The chord no longer follows the 303. |
 
-### 9.3 Ducking, saving and defaults
+### 9.4 When you press STOP
+
+In v1.8 the pad kept sounding after STOP. In v1.9 it **fades out in under a second** and stays silent. While the sequencer is
+stopped, **hold a key** and the pad blooms a chord for about a second, so you can still hear the pad.
+
+### 9.5 PAD LINK — let the pad change with the pattern
+
+**ACID GEN 3/3, K4 (SMK: K8) PAD LINK**, default **OFF**. When ON:
+
+- a **new random pattern** (SEL on ACID GEN 1/2 or 2/2) also rolls a **new scene** for that pattern;
+- an **evolve** (by SEL on 3/3, or by AUTO) now and then (about one in four) moves **one part** of that pattern's scene: the
+  rotation, the hit count, the loop or the salt of the seed, one at a time.
+
+With PAD LINK OFF the scenes only change when you press SEL on PAD PLAY. The chords still follow the new notes either way,
+because the pad reads the playing pattern.
+
+### 9.6 Ducking, saving and defaults
 
 If you turn up **DUCK** on **DRUM FX**, the pad also dips under the kick, a little more than the 303 does.
 
-**SAVE** (twice) stores the pad: on/off, the knobs, the generated sound and the lock. A save from **v1.6 or earlier**
-loads with the pad **OFF**, so the 303 and the drums are unchanged. A new unit also starts with the pad OFF.
+**SAVE** (twice) stores the pad: on/off, all the knobs, the generated sound, the lock, PAD LINK, and the **16 scene seeds**
+(save format 6). Saves from v1.8 and v1.7 load with the pad settings mapped (section 10.7); saves from v1.6 and earlier load
+with the pad **OFF**. A new unit starts with the pad OFF.
 
-**Defaults** (fresh start): pad OFF, LEVEL 80, CHORD AUTO, FOLLOW BAR, TONE 40, MODE PAD, LFO RATE 30, LFO DEPTH 25,
-LOCK OFF.
+**Defaults** (fresh start): pad OFF, LEVEL 80, STYLE RIFF, EVERY 1 BAR, CHORD TRIAD, FEEL PAD, HITS SCENE, CHANCE 80,
+DRIFT 0, TONE 40, LFO RATE 30, LFO DEPTH 25, LOCK OFF, PAD LINK OFF. EVOLVE stays OFF until you switch it on.
 
 USB MIDI out of the pad chords is not in this version.
+
+### 9.7 Credits
+
+The ideas behind SCENES come from other people's open work. The code is new, written for the HV-303 (GPL-3.0-only); none of
+it is copied.
+**AMB-1** (Charles Vestal, MPL-2.0): chords stacked from the scale's own notes, voice leading, a weighted walk through the
+degrees, voices that breathe on unequal cycles, shared tones staying in their voice, a Euclidean pulse, and an evolve that
+mutates one element of the plan. **HYP-1 and LOF-1** (GPL-3.0): the idea of choosing the chord by how well it fits the notes
+of the line, and off-beat chord stabs. **Dmitri Tymoczko**: voice leading by smallest movement.
+**Godfried Toussaint**: Euclidean rhythms.
 
 ---
 
@@ -986,8 +1037,8 @@ The sound pauses for a moment while saving.
 - SETUP: KEY OCTAVE, LIVE ACCENT, CLOCK, MIDI CH
 - DISPLAY: SKIN (v1.6)
 - the drum lane: all drum settings, the 16 USER beats and their chances (not ONPLAY or PERFORM KEYS)
-- the pad / chord synth (v1.7): on/off, the knobs, the generated timbre and the lock
-- EVOLVE (v1.8): on/off, NOTES and AUTO (not the one-step undo, which is only in memory)
+- the pad / chord synth (v1.7, SCENES v1.9): on/off, all the knobs, the generated timbre, the lock, and the **16 scene seeds** (one per pattern)
+- EVOLVE (v1.8): on/off, NOTES and AUTO (not the one-step undo, which is only in memory); PAD LINK (v1.9)
 
 
 **Undo trick:** if you have not saved yet, switching the device off and on brings back your last save.
@@ -1013,15 +1064,36 @@ and press SAVE twice. Saves from v1.4 and v1.3 also start in CLASSIC. The pad is
 ### 10.5 Coming from v1.6
 
 A save from v1.6 loads with everything as saved, including the screen skin. The **pad starts OFF**. Turn it on on
-PAD 1/2 if you want it, then press SAVE twice to store it in the new format.
+PAD HARMONY 1/3 if you want it, then press SAVE twice to store it in the new format.
 
 ### 10.6 Coming from v1.7
 
-A save from v1.7 loads with everything as saved, including the pad. **EVOLVE starts OFF** and AUTO is OFF, so SEL on
+A save from v1.7 loads with everything as saved, including the pad (its settings are mapped to the v1.9 names, section 10.7). **EVOLVE starts OFF** and AUTO is OFF, so SEL on
 ACID GEN still does a full random generate, as in v1.7. Turn EVOLVE on on page 3/3 when you want it, then press SAVE
 twice to store it in the new format. Saves from earlier versions also start with EVOLVE off.
 
+### 10.7 Coming from v1.8 (save format 6)
+
+A save from v1.8 (or v1.7) loads with everything as saved, and the pad's settings are **mapped one for one**. Your sound,
+level, tone, LFO, lock and FEEL (v1.8's MODE) are kept exactly. Two settings changed meaning:
+
+| v1.8 | v1.9 |
+|---|---|
+| CHORD AUTO, MIN, MAJ | CHORD **TRIAD** |
+| CHORD 5TH, SUS2, SUS4 | CHORD **SUS** |
+| CHORD MIN7, 7TH | CHORD **7TH** |
+| FOLLOW NOTE, 1/8 | STYLE **RIFF**, EVERY **1/8** |
+| FOLLOW 1/4 | STYLE RIFF, EVERY **1/4** |
+| FOLLOW BAR | STYLE RIFF, EVERY **1 BAR** |
+| FOLLOW HOLD | STYLE **HOLD**, EVERY 1 BAR |
+| FOLLOW PROG | STYLE **LOOP**, EVERY 1 BAR |
+
+The new settings start at HITS SCENE, CHANCE 80, DRIFT 0, and the 16 scene seeds at their defaults. **PAD LINK starts OFF.**
+A pad that was OFF stays OFF. Press SAVE twice to store it in the new format. The 303, the drums and EVOLVE are unchanged.
+Saves from v1.7 map the same way; saves from v1.6 and earlier start with the pad at its defaults (OFF).
+
 ---
+
 
 ## 11. MIDI and Cubase clock
 
@@ -1162,15 +1234,16 @@ OCT− was held at power-on. Switch off and on without holding it.
 
 
 **I don't hear the pad.**
-The pad starts **OFF**. Press EDIT / PARA until you pass DRUM LANE and reach PAD 1/2, then press SEL (SMK: SCALE) to
-turn it on, and press PLAY. Turn LEVEL up if it is still quiet. GENERATE on PAD 2/2 picks a new sound.
+The pad starts **OFF**. Press EDIT / PARA until you pass DRUM LANE and reach PAD HARMONY 1/3, then press SEL (SMK: SCALE) to
+turn it on, and press PLAY. Turn LEVEL up if it is still quiet. SEL on PAD SND 3/3 picks a new sound. The pad is silent when the
+sequencer is stopped (v1.9); hold a key for a moment and it blooms a chord.
 
 **My old save has no pad sound after the update.**
-Saves from v1.6 and earlier load with the pad OFF, so your 303 and drums sound as they did. Turn the pad on when you
+Saves from v1.6 and earlier load with the pad OFF, so your 303 and drums sound as they did. A v1.7 or v1.8 save loads with its pad settings mapped (section 10.7). Turn the pad on when you
 want it, then SAVE twice.
 
 **The screen said "v1.3 SAVE: MIGRATED".**
-Your v1.3 save was loaded into v1.8. Press SAVE twice to keep it in the new format.
+Your v1.3 save was loaded into v1.9. Press SAVE twice to keep it in the new format.
 
 **EVOLVE did nothing when I pressed SEL.**
 EVOLVE starts **OFF**. Go to **ACID GEN 3/3**, turn EVOLVE to ON, then press SEL. On pages 1/2 and 2/2, SEL is always
@@ -1250,11 +1323,13 @@ it, then SAVE twice.
 | PERFORM | LANE · STATE · KEYS · — |
 | DRUM STEP | LANE · STEP · CHANCE · ONPLAY |
 | DRUM LANE | LEVEL · TUNE · DECAY · SOUND |
-| PAD 1/2 | LEVEL · CHORD · FOLLOW · TONE (SEL = on/off) |
-| PAD 2/2 | MODE · LFO RATE · LFO DEPTH · LOCK (SEL = GENERATE) |
+| PAD HARMONY 1/3 | LEVEL · STYLE · EVERY · CHORD (SEL = on/off) |
+| PAD PLAY 2/3 | FEEL · HITS · CHANCE · DRIFT (SEL = new scene) |
+| PAD SND 3/3 | TONE · LFO RATE · LFO DEPTH · LOCK (SEL = new sound) |
+| ACID GEN 3/3 | EVOLVE · NOTES · AUTO · PAD LINK |
 
 **SEL:** STEP = note/rest · ACID GEN 1/2 and 2/2 = new pattern · ACID GEN 3/3 = evolve (or new pattern if EVOLVE is off) · DF 3/3 = BASS on/off · DRUMS = on/off · DRIFT = on/off · GROOVE, GENERATE = new beat ·
-PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · PAD 1/2 = pad on/off · PAD 2/2 = new pad sound
+PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · PAD HARMONY = pad on/off · PAD PLAY = new scene · PAD SND = new pad sound
 
 **REC (drums):** DRUMS, PERFORM = fill (hold) · DRIFT = restore · GROOVE = break → build, hold = drop · others = live REC
 
@@ -1270,8 +1345,9 @@ PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · PAD 1/2 = p
 | New acid line | ARP → SEL |
 | New drum beat | EDIT → GENERATE → SEL |
 | Drums on / off | EDIT → DRUMS → SEL |
-| Pad on / off | EDIT → PAD 1/2 → SEL |
-| New pad sound | EDIT → PAD 2/2 → SEL |
+| Pad on / off | EDIT → PAD HARMONY 1/3 → SEL |
+| New pad scene | EDIT → PAD PLAY 2/3 → SEL |
+| New pad sound | EDIT → PAD SND 3/3 → SEL |
 | Accent live | FM-1: LIVE ACCENT · SMK: play hard |
 | Save everything | SAVE, SAVE (within 3 s) |
 | Big or small screen text | LFO ×3 → DISPLAY → K1 (SMK: K5) → SAVE ×2 |

@@ -1,0 +1,24 @@
+# v1.8 host: pad settings changed on PAD 1/2 and 2/2, then SAVE twice -> fixtures/v18-store-fm1.bin.gz
+100 btn 6
+200 enc 0 1
+300 enc 0 1
+400 enc 0 1
+500 enc 0 1
+600 enc 0 1
+700 enc 0 1
+800 enc 0 1
+900 enc 0 1
+1000 btn 3
+1100 enc 2 -9
+1200 enc 3 5
+1300 enc 4 4
+1400 enc 5 17
+1500 enc 0 1
+1600 btn 3
+1700 enc 2 2
+1800 enc 3 13
+1900 enc 4 29
+2000 enc 5 1
+2300 btn 9
+2500 btn 9
+2900 end

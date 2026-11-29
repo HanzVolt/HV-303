@@ -4,7 +4,7 @@
 #  2. ON = v1.4: BASS 127 ON -> the WAV's SHA-256 = the v1.4 build's (fixtures/v14-reference.sha256)
 #  3. the toggle while playing (OFF at 4 s, ON at 6 s): no click (ramp), and OFF settles to the BASS 0 output
 #  4. a v1.4 save (fixtures/v14-store-*.bin.gz, written by the v1.4 host build) loads with BASS OFF, the amount kept,
-#     sounds as BASS 0, and saves again as ver 5 (v1.8); a v1.3 save (v14_checks.sh) migrates to ver 5 with BASS OFF and the pad OFF
+#     sounds as BASS 0, and saves again as ver 6 (v1.9); a v1.3 save (v14_checks.sh) migrates to ver 6 with BASS OFF and the pad OFF
 #  5. the switch is saved: OFF -> SAVE -> reload OFF; ON -> SAVE -> reload ON
 #  6. the screens (renders/bass/)
 # Nothing leaves the box.
@@ -68,7 +68,7 @@ a = open(sys.argv[1], 'rb').read()[off:off + SEC]; b = open(sys.argv[2], 'rb').r
 va, = struct.unpack_from('<I', a, 4); vb, = struct.unpack_from('<I', b, 4); log = open(sys.argv[3]).read()
 la = a[1] | a[2] << 8 | a[3] << 16; lb = b[1] | b[2] << 8 | b[3] << 16
 same = a[8:4 + 31] == b[8:4 + 31] and a[4 + 32:4 + la] == b[4 + 32:4 + la]   # v1.7: the pad is appended, so lb > la
-ok = va == 2 and vb == 5 and lb > la and b[8 + 19] == 127 and b[4 + 31] == 0 and same and 'BASS OFF (amount 127 kept)' in log and sys.argv[5] == sys.argv[6]
+ok = va == 2 and vb == 6 and lb > la and b[8 + 19] == 127 and b[4 + 31] == 0 and same and 'BASS OFF (amount 127 kept)' in log and sys.argv[5] == sys.argv[6]
 print(("PASS" if ok else "FAIL") + f" v1.4 save {sys.argv[4]}: ver {va} ({la} B) -> ver {vb} ({lb} B), BASS {b[8 + 19]} kept, switch {'ON' if b[4 + 31] else 'OFF'}, "
       f"every other byte the same: {same}; log: {'BASS OFF (amount 127 kept)' in log}; played (bass0 script) = the BASS 0 render: {sys.argv[5] == sys.argv[6]}")
 sys.exit(0 if ok else 1)
@@ -83,7 +83,7 @@ PY
     r="$r $(python3 -c "
 SEC=4096-12+4; off=SEC+2*SEC; b=open('$W/rt_$b.bin','rb').read()[off:off+SEC]; import struct
 print(struct.unpack_from('<I',b,4)[0], b[4+31])")"; done
-  [ "$r" = " 5 0 5 1 5 1" ] && echo "PASS save $b: OFF + SAVE -> (ver 5, switch 0); reload, ON + SAVE -> (5, 1); reload -> (5, 1)" || { echo "FAIL save $b: $r"; fail=1; }
+  [ "$r" = " 6 0 6 1 6 1" ] && echo "PASS save $b: OFF + SAVE -> (ver 6, switch 0); reload, ON + SAVE -> (6, 1); reload -> (6, 1)" || { echo "FAIL save $b: $r"; fail=1; }
 done
 for f in "$OUT"/bass/*.ppm; do python3 -c "
 from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[1][:-4]+'.png')" "$f" && rm "$f"; done

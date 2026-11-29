@@ -256,7 +256,7 @@ static const uint8_t TB_SCALES[TBS_N][9] = {
 static uint32_t tb_rng = 0x303u;
 static uint32_t tb_rand(void) { uint32_t x = tb_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return tb_rng = x ? x : 0x303u; }
 static uint32_t tb_pct(uint32_t pct) { return (tb_rand() % 100u) < pct; }   /* 1 with probability pct % */
-static uint8_t tb_gen_pitch(const tb_gen_t *g, int after_root)
+__attribute__((minsize)) static uint8_t tb_gen_pitch(const tb_gen_t *g, int after_root)
 {
     const uint8_t *sc = TB_SCALES[g->scale < TBS_N ? g->scale : 0];
     uint32_t n = sc[0], r = tb_rand() % (n + 10u), deg, semi, oct = 1, key;
@@ -271,7 +271,7 @@ static uint8_t tb_gen_pitch(const tb_gen_t *g, int after_root)
     if (key > 12u) { key -= 12u; if (oct < 2u) oct++; }   /* keep the key 0..12, carry into the octave */
     return TBP_MAKE(key, oct, 0, 0);
 }
-static void tb_generate(tb_pat_t *p, const tb_gen_t *g, uint32_t seed)
+__attribute__((minsize)) static void tb_generate(tb_pat_t *p, const tb_gen_t *g, uint32_t seed)
 {
     uint32_t i, n = g->len < 1u ? 16u : g->len > 16u ? 16u : g->len, rests = 0, ties = 0, notes = 0, acc_run = 0, sld_run = 0;
     int prev_root = 0;
@@ -341,7 +341,7 @@ static uint8_t tb_evo_from_abs(int a, uint8_t acc, uint8_t sld)
     else { o = 2; k = (uint32_t)(a - 24); }
     return TBP_MAKE(k, o, acc, sld);
 }
-static int tb_evo_degree(int pc, const tb_gen_t *g, int *n_out)
+__attribute__((minsize)) static int tb_evo_degree(int pc, const tb_gen_t *g, int *n_out)
 {
     const uint8_t *sc = TB_SCALES[g->scale < TBS_N ? g->scale : 0];
     uint32_t n = sc[0], i, root = g->root % 12u, d, best_i = 0, best = 12u;
@@ -355,7 +355,7 @@ static int tb_evo_degree(int pc, const tb_gen_t *g, int *n_out)
     if (n_out) *n_out = (int)n;
     return best == 0u ? (int)best_i : -(int)best_i - 1;   /* >=0 in-scale index, <0 snap to -(idx+1) */
 }
-static uint8_t tb_evo_neighbor(uint8_t pe, const tb_gen_t *g, int dir)
+__attribute__((minsize)) static uint8_t tb_evo_neighbor(uint8_t pe, const tb_gen_t *g, int dir)
 {
     uint8_t acc = (uint8_t)(pe & TBP_ACC), sld = (uint8_t)(pe & TBP_SLD);
     int abs = tb_evo_abs(pe), n = 0, deg, pc, iv, neu;
@@ -391,7 +391,7 @@ static uint32_t tb_evo_nnotes(const tb_pat_t *p)
     for (i = 0; i < len; i++) if (p->time[i] == TB_NOTE) n++;
     return n > 16u ? 16u : n;
 }
-static void tb_evolve(tb_pat_t *p, const tb_gen_t *g, uint32_t want)
+__attribute__((minsize)) static void tb_evolve(tb_pat_t *p, const tb_gen_t *g, uint32_t want)
 {
     uint32_t notes = tb_evo_nnotes(p), i, j, t;
     uint8_t idx[16];

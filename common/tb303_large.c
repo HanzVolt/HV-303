@@ -51,26 +51,26 @@
 #define LG_POPNAME  RGB(190, 188, 180)
 
 /* ------------------------------------------------------------------ shapes (coordinates in 1/16 px) */
-static uint32_t lg_isqrt(uint32_t v)
+__attribute__((minsize)) static uint32_t lg_isqrt(uint32_t v)
 {
     uint32_t r = 0, b = 1u << 30;
     while (b > v) b >>= 2;
     while (b) { if (v >= r + b) { v -= r + b; r = (r >> 1) + b; } else r >>= 1; b >>= 2; }
     return r;
 }
-static int32_t lg_ov(int32_t a0, int32_t a1, int32_t b0, int32_t b1)   /* overlap of [a0,a1) and [b0,b1), 0..16 */
+__attribute__((minsize)) static int32_t lg_ov(int32_t a0, int32_t a1, int32_t b0, int32_t b1)   /* overlap of [a0,a1) and [b0,b1), 0..16 */
 {
     int32_t lo = a0 > b0 ? a0 : b0, hi = a1 < b1 ? a1 : b1;
     return hi > lo ? hi - lo : 0;
 }
-static int lg_rows(int32_t *y0, int32_t *y1)            /* clip pixel rows [y0, y1] to the band; 0: nothing */
+__attribute__((minsize)) static int lg_rows(int32_t *y0, int32_t *y1)            /* clip pixel rows [y0, y1] to the band; 0: nothing */
 {
     if (*y0 < sk_y0) *y0 = sk_y0;
     if (*y1 >= sk_y1) *y1 = sk_y1 - 1;
     return *y0 <= *y1;
 }
 /* an anti-aliased box [x0, x1) x [y0, y1) */
-static void lg_box(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
+__attribute__((minsize)) static void lg_box(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 {
     int32_t py0 = y0 >> 4, py1 = (y1 - 1) >> 4, px0 = x0 >> 4, px1 = (x1 - 1) >> 4, x, y;
     if (!lg_rows(&py0, &py1)) return;
@@ -80,7 +80,7 @@ static void lg_box(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
     }
 }
 /* a rounded box, corner radius r >= 16 (1 px) */
-static void lg_rbox(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t r, uint16_t c)
+__attribute__((minsize)) static void lg_rbox(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t r, uint16_t c)
 {
     int32_t py0 = y0 >> 4, py1 = (y1 - 1) >> 4, px0 = x0 >> 4, px1 = (x1 - 1) >> 4, x, y;
     int32_t ix0 = x0 + r, ix1 = x1 - r, iy0 = y0 + r, iy1 = y1 - r;
@@ -95,7 +95,7 @@ static void lg_rbox(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t r, u
         }
     }
 }
-static void lg_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+__attribute__((minsize)) static void lg_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
 {
     int32_t py0 = (cy - r) >> 4, py1 = (cy + r) >> 4, px0 = (cx - r) >> 4, px1 = (cx + r) >> 4, x, y;
     int32_t ri = r - 8, ro = r + 8;
@@ -111,12 +111,12 @@ static void lg_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
         }
     }
 }
-static void lg_ring(int32_t cx, int32_t cy, int32_t r, int32_t w, uint16_t c, uint16_t fill)   /* outline w, filled */
+__attribute__((minsize)) static void lg_ring(int32_t cx, int32_t cy, int32_t r, int32_t w, uint16_t c, uint16_t fill)   /* outline w, filled */
 {
     lg_disc(cx, cy, r, c); lg_disc(cx, cy, r - w, fill);
 }
 /* an anti-aliased line of width w with flat ends (as PIL draws them) */
-static void lg_line(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t w, uint16_t c)
+__attribute__((minsize)) static void lg_line(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t w, uint16_t c)
 {
     int32_t vx = xb - xa, vy = yb - ya, L = (int32_t)lg_isqrt((uint32_t)(vx * vx + vy * vy)), h = w / 2, x, y;
     int32_t px0 = ((xa < xb ? xa : xb) - h - 16) >> 4, px1 = ((xa > xb ? xa : xb) + h + 16) >> 4;
@@ -132,7 +132,7 @@ static void lg_line(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t w, u
         }
 }
 /* a regular hexagon, a vertex up and down (the toggle's nut); ap = the apothem */
-static void lg_hex(int32_t cx, int32_t cy, int32_t ap, uint16_t c)
+__attribute__((minsize)) static void lg_hex(int32_t cx, int32_t cy, int32_t ap, uint16_t c)
 {
     int32_t R = ap * 1183 / 1024 + 16, py0 = (cy - R) >> 4, py1 = (cy + R) >> 4, x, y;
     if (!lg_rows(&py0, &py1)) return;
@@ -147,15 +147,15 @@ static void lg_hex(int32_t cx, int32_t cy, int32_t ap, uint16_t c)
             if (a > 0) sk_blend(x, y, c, a > 16 ? 16 : a);
         }
 }
-static void lg_polar(int32_t cx, int32_t cy, int32_t r, int32_t a, int32_t *x, int32_t *y)   /* a: 256 a turn, 0 up */
+__attribute__((minsize)) static void lg_polar(int32_t cx, int32_t cy, int32_t r, int32_t a, int32_t *x, int32_t *y)   /* a: 256 a turn, 0 up */
 {
     *x = cx + ((r * sk_sin(a)) >> 14);
     *y = cy - ((r * sk_cos(a)) >> 14);
 }
-static int32_t lg_deg(int32_t d10) { return d10 >= 0 ? (d10 * 256 + 1800) / 3600 : -((-d10 * 256 + 1800) / 3600); }   /* 1/10 degrees -> 256 */
+__attribute__((minsize)) static int32_t lg_deg(int32_t d10) { return d10 >= 0 ? (d10 * 256 + 1800) / 3600 : -((-d10 * 256 + 1800) / 3600); }   /* 1/10 degrees -> 256 */
 
 /* ------------------------------------------------------------------ text (2-bit glyphs) */
-static int32_t lg_gi(const lg_font_t *f, uint8_t ch)
+__attribute__((minsize)) static int32_t lg_gi(const lg_font_t *f, uint8_t ch)
 {
     uint32_t g;
     if (ch < 32u) return -1;
@@ -163,13 +163,13 @@ static int32_t lg_gi(const lg_font_t *f, uint8_t ch)
     if (g == 255u && ch >= 'a' && ch <= 'z') g = f->map[ch - 64u];
     return g == 255u ? -1 : (int32_t)g;
 }
-static int32_t lg_tw(const lg_font_t *f, const char *s)    /* width in px; -1: a character the font does not have */
+__attribute__((minsize)) static int32_t lg_tw(const lg_font_t *f, const char *s)    /* width in px; -1: a character the font does not have */
 {
     int32_t w4 = 0, g;
     for (; *s; s++) { if ((g = lg_gi(f, (uint8_t)*s)) < 0) return -1; w4 += f->g[g].adv4; }
     return (w4 + 2) >> 2;
 }
-static void lg_text(int32_t x, int32_t ycap, const lg_font_t *f, const char *s, uint16_t c)   /* x: the pen, ycap: cap top */
+__attribute__((minsize)) static void lg_text(int32_t x, int32_t ycap, const lg_font_t *f, const char *s, uint16_t c)   /* x: the pen, ycap: cap top */
 {
     static const uint8_t A[4] = {0, 5, 11, 16};
     int32_t x4 = x * 4, y0 = ycap - f->top, g;
@@ -196,12 +196,12 @@ static void lg_text(int32_t x, int32_t ycap, const lg_font_t *f, const char *s, 
         x4 += gl->adv4;
     }
 }
-static void lg_textc(int32_t cx16, int32_t ycap, const lg_font_t *f, const char *s, uint16_t c)   /* centred on cx (1/16 px) */
+__attribute__((minsize)) static void lg_textc(int32_t cx16, int32_t ycap, const lg_font_t *f, const char *s, uint16_t c)   /* centred on cx (1/16 px) */
 {
     int32_t w = lg_tw(f, s);
     lg_text((cx16 - w * 8 + 8) >> 4, ycap, f, s, c);
 }
-static void lg_bm(int32_t x, int32_t ycap, const lg_bm_t *b, uint16_t c)   /* x: the pen */
+__attribute__((minsize)) static void lg_bm(int32_t x, int32_t ycap, const lg_bm_t *b, uint16_t c)   /* x: the pen */
 {
     static const uint8_t A[4] = {0, 5, 11, 16};
     int32_t gx, gy, y0 = ycap + b->ty, bpr = (b->w + 3) / 4;
@@ -228,7 +228,7 @@ static const lg_font_t *lg_fit(const lg_font_t *const *ch, uint32_t n, const cha
     return ch[n - 1];
 }
 #define LG_N(a) (sizeof (a) / sizeof (a)[0])
-static int32_t lg_fit_text(const lg_font_t *const *ch, uint32_t n, int32_t cx16, int32_t ycap, const char *s, int32_t maxw, uint16_t c)
+__attribute__((minsize)) static int32_t lg_fit_text(const lg_font_t *const *ch, uint32_t n, int32_t cx16, int32_t ycap, const char *s, int32_t maxw, uint16_t c)
 {
     int ok;
     const lg_font_t *f = lg_fit(ch, n, s, maxw, &ok);
@@ -236,7 +236,7 @@ static int32_t lg_fit_text(const lg_font_t *const *ch, uint32_t n, int32_t cx16,
     return ok;
 }
 /* a label: one line, or split at a space / after a "/" (the narrower longest half) onto two lines; returns lines */
-static int lg_split(const char *s, int32_t maxw, char *a, char *b)
+__attribute__((minsize)) static int lg_split(const char *s, int32_t maxw, char *a, char *b)
 {
     int32_t i, best = -1, bw = 0x7FFF, ws = lg_tw(&LGF_LB14, s), wb = lg_tw(&LGF_BC16, s);
     if ((ws >= 0 && ws <= maxw) || (wb >= 0 && wb <= maxw)) return 1;
@@ -273,7 +273,7 @@ static uint32_t lg_pending SK_BSS;
 
 /* ------------------------------------------------------------------ panel parts */
 #define P16(v) ((int32_t)(v) * 16)
-static void lg_silver(int32_t cx, int32_t cy, int32_t r, int32_t a, int scale)   /* cx, cy, r: 1/16 px */
+__attribute__((minsize)) static void lg_silver(int32_t cx, int32_t cy, int32_t r, int32_t a, int scale)   /* cx, cy, r: 1/16 px */
 {
     int32_t i, kr = r * 86 / 100, cr = kr * 72 / 100, x0, y0, x1, y1, pw = r / 9 > 32 ? r / 9 : 32;
     if (!SK_IN((cy - r - 160) >> 4, (cy + r + 160) >> 4)) return;
@@ -299,7 +299,7 @@ static void lg_silver(int32_t cx, int32_t cy, int32_t r, int32_t a, int scale)  
     lg_polar(cx, cy, cr * 15 / 100, a, &x0, &y0); lg_polar(cx, cy, kr * 98 / 100, a, &x1, &y1);
     lg_line(x0, y0, x1, y1, pw, LG_INK);
 }
-static void lg_selector(int32_t cx, int32_t cy, int32_t r, int32_t n, int32_t pos)   /* MODE-style: knob + dots */
+__attribute__((minsize)) static void lg_selector(int32_t cx, int32_t cy, int32_t r, int32_t n, int32_t pos)   /* MODE-style: knob + dots */
 {
     int32_t span = n == 2 ? 1200 : 1500, i, x, y;
     if (n < 2) n = 2;
@@ -309,14 +309,14 @@ static void lg_selector(int32_t cx, int32_t cy, int32_t r, int32_t n, int32_t po
     }
     lg_silver(cx, cy, r, lg_deg(-span / 2 + span * pos / (n - 1)), 0);
 }
-static void lg_button(int32_t cx, int32_t cy, int32_t w, int32_t h, int led)   /* the 303's tan button (1/16 px) */
+__attribute__((minsize)) static void lg_button(int32_t cx, int32_t cy, int32_t w, int32_t h, int led)   /* the 303's tan button (1/16 px) */
 {
     if (led) lg_disc(cx, cy - h / 2 - 96, 45, led == 2 ? LG_LED_ON : LG_LED_OFF);
     lg_box(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, LG_BTN_LO);
     lg_box(cx - w / 2, cy - h / 2, cx + w / 2 - 16, cy + h / 2 - 24, LG_BTN_HI);
     lg_box(cx - w / 2 + 24, cy - h / 2 + 24, cx + w / 2 - 32, cy + h / 2 - 48, LG_BTN);
 }
-static void lg_dfknob(int32_t cx, int32_t cy, int32_t r, int32_t a)   /* Devil Fish pot: 0 2 4 6 8 scale */
+__attribute__((minsize)) static void lg_dfknob(int32_t cx, int32_t cy, int32_t r, int32_t a)   /* Devil Fish pot: 0 2 4 6 8 scale */
 {
     int32_t i, x0, y0, x1, y1;
     if (!SK_IN((cy - r - 240) >> 4, (cy + r + 200) >> 4)) return;
@@ -341,7 +341,7 @@ static void lg_dfknob(int32_t cx, int32_t cy, int32_t r, int32_t a)   /* Devil F
     lg_polar(cx, cy, r / 10, a, &x0, &y0); lg_polar(cx, cy, r * 95 / 100, a, &x1, &y1);
     lg_line(x0, y0, x1, y1, 32, LG_DFPTR);
 }
-static void lg_toggle(int32_t cx, int32_t cy, int32_t pos, int32_t n)   /* chrome bat toggle: 2 up, 1 centre, 0 down */
+__attribute__((minsize)) static void lg_toggle(int32_t cx, int32_t cy, int32_t pos, int32_t n)   /* chrome bat toggle: 2 up, 1 centre, 0 down */
 {
     int32_t i, dy = pos == 2 ? -1 : pos == 1 ? 0 : 1;
     if (!SK_IN((cy - 260) >> 4, (cy + 260) >> 4)) return;
@@ -359,14 +359,14 @@ static void lg_toggle(int32_t cx, int32_t cy, int32_t pos, int32_t n)   /* chrom
         lg_ring(cx, cy + dy * 240, 48, 13, LG_CHROME_D, LG_CHROME);
     } else lg_ring(cx, cy, 56, 13, LG_CHROME_D, LG_CHROME);
 }
-static void lg_plate(int32_t x0, int32_t y0, int32_t x1, int32_t y1)   /* the Devil Fish plate (px) */
+__attribute__((minsize)) static void lg_plate(int32_t x0, int32_t y0, int32_t x1, int32_t y1)   /* the Devil Fish plate (px) */
 {
     lg_rbox(P16(x0), P16(y0), P16(x1), P16(y1), 80, LG_DFEDGE);
     lg_rbox(P16(x0) + 16, P16(y0) + 16, P16(x1) - 16, P16(y1) - 16, 64, LG_DFPLATE);
 }
 
 /* ------------------------------------------------------------------ painting */
-static void lg_paint_hdr(const lg_hdr_t *h)
+__attribute__((minsize)) static void lg_paint_hdr(const lg_hdr_t *h)
 {
     int32_t w;
     if (!SK_IN(0, 23)) return;
@@ -383,7 +383,7 @@ static const char *lg_vsplit(const char *v)      /* a two-line value: at the spa
     for (i = 0; v[i]; i++) if (v[i] == ' ') { int32_t d = i > n - i - 1 ? i : n - i - 1; if (d < bd) { bd = d; sp = &v[i]; } }   /* (a tie: the longer half below, where smaller fonts are) */
     return sp;
 }
-static void lg_value(const lg_cell_t *c, int32_t cx16, int32_t cw, int df)
+__attribute__((minsize)) static void lg_value(const lg_cell_t *c, int32_t cx16, int32_t cw, int df)
 {
     char a[16], *sp = 0;
     int32_t mw = df ? cw - 4 : cw - 2;
@@ -396,7 +396,7 @@ static void lg_value(const lg_cell_t *c, int32_t cx16, int32_t cw, int df)
     lg_fit_text(LG_FIT_V22, LG_N(LG_FIT_V22), cx16, df ? 96 : 100, a, mw, LG_INK);
     lg_fit_text(LG_FIT_V16, LG_N(LG_FIT_V16), cx16, df ? 113 : 119, sp + 1, mw, LG_INK);
 }
-static void lg_paint_cells(const lg_cells_t *v)
+__attribute__((minsize)) static void lg_paint_cells(const lg_cells_t *v)
 {
     int32_t i, x = 0;
     if (!SK_IN(23, 127)) return;
@@ -445,7 +445,7 @@ static void lg_paint_cells(const lg_cells_t *v)
         lg_value(c, cx, cw, v->dflook);
     }
 }
-static void lg_paint_band(const lg_band_t *b)
+__attribute__((minsize)) static void lg_paint_band(const lg_band_t *b)
 {
     int32_t w;
     char n[8];
@@ -480,7 +480,7 @@ static void lg_paint_band(const lg_band_t *b)
 }
 static const uint8_t LG_WSEMI[8] = {0, 2, 4, 5, 7, 9, 11, 12};
 static const uint8_t LG_BSEMI[5] = {1, 3, 6, 8, 10}, LG_BPOS[5] = {1, 2, 4, 5, 6};
-static void lg_paint_low(const lg_low_t *l)
+__attribute__((minsize)) static void lg_paint_low(const lg_low_t *l)
 {
     int32_t i;
     if (!SK_IN(171, 240)) return;
@@ -513,7 +513,7 @@ static void lg_paint_low(const lg_low_t *l)
         for (i = 0; i < 16; i += 4) { char d[3]; u2s(d, i + 1); lg_textc(P16(4) + i * 232 + 116, 228, &LGF_LB13D, d, LG_PATRED); }
     }
 }
-static void lg_paint_bands(uint32_t mask)
+__attribute__((minsize)) static void lg_paint_bands(uint32_t mask)
 {
     uint32_t b;
     for (b = 0; b < 6u; b++) {
@@ -529,7 +529,7 @@ static void lg_paint_bands(uint32_t mask)
         cv_blit(0, (uint32_t)sk_y0);
     }
 }
-static void lg_present(void)
+__attribute__((minsize)) static void lg_present(void)
 {
     uint32_t b, n = 0;
     if (!lg_valid || memcmp(&lg_h, &lg_h_shown, sizeof lg_h)) lg_pending |= 0x01u;
@@ -543,13 +543,13 @@ static void lg_present(void)
 
 /* ------------------------------------------------------------------ the view from the app state (after sk_build) */
 static const uint8_t LG_W_DF1[4] = {64, 56, 62, 58}, LG_W_DF2[4] = {58, 58, 64, 60}, LG_W_DF3[4] = {62, 70, 56, 52};
-static int lg_is_selector(uint8_t fmt)          /* switch-like settings: a MODE-style selector (DEVILFISH look: a toggle) */
+__attribute__((minsize)) static int lg_is_selector(uint8_t fmt)          /* switch-like settings: a MODE-style selector (DEVILFISH look: a toggle) */
 {
     return fmt == FMT_WAVE || fmt == FMT_OFFON || fmt == FMT_MUF || fmt == FMT_SWEEP || fmt == FMT_ACCSW || fmt == FMT_MODEL ||
            fmt == FMT_SOCT || fmt == FMT_CLOCK || fmt == FMT_SKIN || fmt == FMT_GATE || fmt == FMT_LST || fmt == FMT_MUTATE ||
            fmt == FMT_CHANGE || fmt == FMT_FILL || fmt == FMT_NOTES || fmt == FMT_AUTO;
 }
-static void lg_title_case(char *d, const char *s, uint32_t n)   /* "ACC SW/HI RES" -> "Acc Sw/Hi Res" (the Devil Fish plate) */
+__attribute__((minsize)) static void lg_title_case(char *d, const char *s, uint32_t n)   /* "ACC SW/HI RES" -> "Acc Sw/Hi Res" (the Devil Fish plate) */
 {
     uint32_t i;
     int up = 1;
@@ -561,7 +561,7 @@ static void lg_title_case(char *d, const char *s, uint32_t n)   /* "ACC SW/HI RE
     }
     d[i] = 0;
 }
-static void lg_build(void)
+__attribute__((minsize)) static void lg_build(void)
 {
     const tb_pat_t *p = ui_pat();
     int df = kn[TBK_MODEL] != 0, dfl = df && ui_page >= PG_DF1 && ui_page <= PG_DF3, i;
@@ -651,17 +651,17 @@ static void lg_build(void)
         if (ui_page == PG_DSTEP) lg_l.cur = ui_dstep;
     } else lg_l.keyled = sk_low.keyled;
 }
-static void lg_invalidate(void) { lg_valid = 0; sk_valid = 0; lg_pending = 0; sk_pending = 0; }
+__attribute__((minsize)) static void lg_invalidate(void) { lg_valid = 0; sk_valid = 0; lg_pending = 0; sk_pending = 0; }
 #ifdef DINGHY_HOST
 /* host check (TB_FIT_CHECK=1): every page, both models, every value of every control (wide ranges: ends and middle)
  * - each label and value fits its cell in the LARGE skin; then the paint time of a full screen, LARGE and CLASSIC */
 #include <time.h>
-static int32_t lg_fw(const lg_font_t *const *ch, uint32_t n, const char *s, int32_t maxw)   /* drawn width */
+__attribute__((minsize)) static int32_t lg_fw(const lg_font_t *const *ch, uint32_t n, const char *s, int32_t maxw)   /* drawn width */
 {
     return lg_tw(lg_fit(ch, n, s, maxw, 0), s);
 }
 /* fits = nothing drawn wider than its cell (the neighbours are not touched) */
-static int lg_cell_fits(const lg_cell_t *c, int32_t cw, int dfl, char *why)
+__attribute__((minsize)) static int lg_cell_fits(const lg_cell_t *c, int32_t cw, int dfl, char *why)
 {
     char a[16], b[16];
     int ok;
@@ -695,7 +695,7 @@ static int lg_cell_fits(const lg_cell_t *c, int32_t cw, int dfl, char *why)
     if (w < 0 || w > cw) { s_cpy(why, "value"); return 0; }
     return 1;
 }
-static void lg_fit_check(void)
+__attribute__((minsize)) static void lg_fit_check(void)
 {
     static const char *const MSG[] = {"DROP AT THE NEXT BAR", "DRUMS: RESTORE", "KEYS: MID", "NEW ACID PATTERN", "SAVE: PRESS SAVE AGAIN",
                                       "TRANSPOSE", "BASS ON", "BASS OFF (AMOUNT KEPT)", "v1.4 SAVE: BASS OFF", "v1.3 SAVE: MIGRATED",

@@ -168,7 +168,7 @@ static int32_t text_w(const felucca_font_t *f, const char *s)
 }
 
 /* one-shot: text in a box, cleared to black, blitted */
-static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s,
+__attribute__((minsize)) static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s,
                           uint16_t c, int align)
 {
     int32_t tw = text_w(f, s), tx = 0;

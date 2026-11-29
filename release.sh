@@ -4,8 +4,8 @@
 set -e
 cd "$(dirname "$0")"
 R=release; D=$(date +%Y%m%d); DT=$(date "+%-d %b %Y")
-export TB303_VER=1.8-3030
-V=v1.8
+export TB303_VER=1.9-3030
+V=v1.9
 FM1_ID=FM-1_3030; SMK_ID="SMK-37 Elite_3030"
 rm -rf $R/fm1 $R/smk37 $R/logs; mkdir -p $R/fm1 $R/smk37 $R/logs renders/dsp
 TB303_ID=$FM1_ID ./score.sh fm1 > $R/logs/build-fm1.txt 2>&1
@@ -36,7 +36,8 @@ tests-host/v15_checks.sh > $R/logs/v15-checks.txt
 tests-host/v16_checks.sh > $R/logs/v16-checks.txt     # v1.6: the LARGE skin, DISPLAY, the skin in the save, fit, sound unchanged
 tests-host/v17_checks.sh > $R/logs/v17-checks.txt     # v1.7: pad OFF by default, old saves, ON/OFF save, audio, GENERATE / LOCK, shots
 tests-host/v18_checks.sh > $R/logs/v18-checks.txt     # v1.8: EVOLVE off by default, v4->v5, undo, pattern-end, bit-identical, 3/3 shots
-tests-host/manual_shots.sh > $R/logs/manual-shots.txt  # v1.8: the manual's screen pictures, including EVOLVE 3/3
+tests-host/v19_checks.sh > $R/logs/v19-checks.txt     # v1.9 SCENES: pad OFF identical, v5/v4 -> v6 mapping, v6 round trip, RIFF follows the notes / EVOLVE / ACID GEN, PAD LINK, STOP
+tests-host/manual_shots.sh > $R/logs/manual-shots.txt  # v1.9: the manual's screen pictures, including EVOLVE 3/3
 python3 tools-release/make_flash_page_tb303.py fm1 $R/fm1/TB303-FM1-3030-$V-$D.fwsc $R/fm1/volt.bin $R/fm1/TB303-Flash-FM1-3030-$V-$D.html "$FM1_ID" $TB303_VER "$DT" > $R/logs/page-fm1.txt
 python3 tools-release/make_flash_page_tb303.py smk37 $R/smk37/TB303-SMK37-Elite-3030-$V-$D.fwsc $R/smk37/volt.bin $R/smk37/TB303-Flash-SMK37-Elite-3030-$V-$D.html "$SMK_ID" $TB303_VER "$DT" > $R/logs/page-smk37.txt
 for b in fm1/TB303-Flash-FM1-3030-$V-$D smk37/TB303-Flash-SMK37-Elite-3030-$V-$D; do
@@ -57,4 +58,5 @@ grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v15-checks.txt
 grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v16-checks.txt
 grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v17-checks.txt
 grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v18-checks.txt
+grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v19-checks.txt
 cat $R/SHA256SUMS

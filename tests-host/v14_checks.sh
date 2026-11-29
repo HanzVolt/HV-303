@@ -33,8 +33,8 @@ la = a[1] | a[2] << 8 | a[3] << 16; lb = b[1] | b[2] << 8 | b[3] << 16
 va, = struct.unpack_from('<I', a, 4); vb, = struct.unpack_from('<I', b, 4)
 kna, knb = a[8:8 + 19], b[8:8 + 20]
 log = open(sys.argv[3]).read()
-sw = b[4 + 31]                                     # BASS switch (OFF for a migrated save); v1.8 saves as ver 5
-ok = va == 1 and vb == 5 and kna == knb[:19] and knb[19] == 0 and sw == 0 and 'migrated' in log
+sw = b[4 + 31]                                     # BASS switch (OFF for a migrated save); v1.9 saves as ver 6
+ok = va == 1 and vb == 6 and kna == knb[:19] and knb[19] == 0 and sw == 0 and 'migrated' in log
 print(("PASS" if ok else "FAIL") + f" migration {sys.argv[4]}: v1.3 record ver {va} {la} B -> ver {vb} {lb} B; the 19 v1.3 knobs kept: {kna == knb[:19]}; BASS {knb[19]}, switch {'ON' if sw else 'OFF'}; log: {'migrated' in log}")
 sys.exit(0 if ok else 1)
 PY

@@ -26,7 +26,7 @@ WANT_FM1=19e33470cbf7af7cf00495b42365836c280ea33844e70d11690853210ed8dac4
 WANT_SMK=6d5a754736e63ea60c1a15ebea632eaa440f9146e52e272ff283c2ff8e09c93d
 for b in fm1 smk37; do
   T=../$b; D=""; [ $b = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.8-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.9-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
   H=$W/h_$b
   SEL=3; SAVE=9; ARP=10; PLAY=12; REC=13; ENC=0; K1=2; K3=4
   [ $b = smk37 ] && { SEL=8; SAVE=11; ARP=6; PLAY=16; REC=17; ENC=1; K1=4; K3=6; }
@@ -60,13 +60,13 @@ for b in fm1 smk37; do
   HOST_STORE=$W/sp_$b.bin $H $W/svon_$b $W/svon_$b.txt > $W/svon_$b.log
   HOST_STORE=$W/sp_$b.bin $H $W/rlon_$b $W/pg3_$b.txt > $W/rlon_$b.log
   s1=$(evo $W/rlon_$b.log)
-  grep -q "save: ver 5" $W/svon_$b.log || true
+  grep -q "save: ver 6" $W/svon_$b.log || true
   # reload log is a fresh boot of the saved blob: "evolve ON"
   printf "100 btn $ARP\n200 enc $ENC 1\n300 enc $ENC 1\n400 enc $K1 -1\n800 btn $SAVE\n900 btn $SAVE\n1200 end\n" > $W/svoff_$b.txt
   HOST_STORE=$W/sp_$b.bin $H $W/svoff_$b $W/svoff_$b.txt > $W/svoff_$b.log
   HOST_STORE=$W/sp_$b.bin $H $W/rloff_$b $W/pg3_$b.txt > $W/rloff_$b.log
   s2=$(evo $W/rloff_$b.log)
-  grep -q "save: ver 5" $W/svon_$b.log && grep -q "evo 1 notes 3 auto 2" $W/svon_$b.log
+  grep -q "save: ver 6" $W/svon_$b.log && grep -q "evo 1 notes 3 auto 2" $W/svon_$b.log
   onok=$?
   [ "$s1" = ON ] && [ "$s2" = OFF ] && [ $onok = 0 ] && echo "PASS EVOLVE switch $b: saved ON (NOTES 3, AUTO 8) -> reload $s1; saved OFF -> reload $s2" \
       || { echo "FAIL EVOLVE switch $b: after ON $s1, after OFF $s2 (save log onok=$onok)"; fail=1; }

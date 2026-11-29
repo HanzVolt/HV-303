@@ -53,30 +53,30 @@ static inline void sk_blend(int32_t x, int32_t y, uint32_t c, int32_t a)   /* a 
     i = (uint32_t)y * cv_w + (uint32_t)x;
     cv_px[i] = swap16(a >= 16 ? c : sk_mix(swap16(cv_px[i]), c, a));
 }
-static uint16_t sk_shade(uint32_t c, int32_t d)          /* lighten (d > 0) / darken, d in 5-bit steps */
+__attribute__((minsize)) static uint16_t sk_shade(uint32_t c, int32_t d)          /* lighten (d > 0) / darken, d in 5-bit steps */
 {
     int32_t r = (int32_t)(c >> 11) + d, g = (int32_t)((c >> 5) & 63u) + 2 * d, b = (int32_t)(c & 31u) + d;
     r = r < 0 ? 0 : r > 31 ? 31 : r; g = g < 0 ? 0 : g > 63 ? 63 : g; b = b < 0 ? 0 : b > 31 ? 31 : b;
     return (uint16_t)((r << 11) | (g << 5) | b);
 }
-static void sk_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { if (SK_IN(y, y + h)) cv_rect(x, y, w, h, c); }
-static void sk_panel(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t base)   /* brushed metal: a grain per row */
+__attribute__((minsize)) static void sk_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { if (SK_IN(y, y + h)) cv_rect(x, y, w, h, c); }
+__attribute__((minsize)) static void sk_panel(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t base)   /* brushed metal: a grain per row */
 {
     int32_t r;
     for (r = y; r < y + h; r++)
         if (r >= sk_y0 && r < sk_y1) cv_rect(x, r, w, 1, sk_shade(base, SK_GRAIN[(r * 7 + x) & 63] / 2));
 }
-static void sk_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
+__attribute__((minsize)) static void sk_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 {
     if (SK_IN(y0 < y1 ? y0 : y1, (y0 > y1 ? y0 : y1) + 1)) cv_line(x0, y0, x1, y1, c);
 }
-static void sk_frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+__attribute__((minsize)) static void sk_frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
     sk_fill(x, y, w, 1, c); sk_fill(x, y + h - 1, w, 1, c); sk_fill(x, y, 1, h, c); sk_fill(x + w - 1, y, 1, h, c);
 }
 
 /* ------------------------------------------------------------------ text */
-static int32_t sk_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
+__attribute__((minsize)) static int32_t sk_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     int in = SK_IN(y, y + f->h);
     for (; *s; s++) {
@@ -95,8 +95,8 @@ static int32_t sk_text(int32_t x, int32_t y, const felucca_font_t *f, const char
     }
     return x;
 }
-static void sk_textc(int32_t cx, int32_t y, const felucca_font_t *f, const char *s, uint16_t c) { sk_text(cx - text_w(f, s) / 2, y, f, s, c); }
-static void sk_bm(int32_t x, int32_t y, const sk_bm_t *b, uint16_t c)
+__attribute__((minsize)) static void sk_textc(int32_t cx, int32_t y, const felucca_font_t *f, const char *s, uint16_t c) { sk_text(cx - text_w(f, s) / 2, y, f, s, c); }
+__attribute__((minsize)) static void sk_bm(int32_t x, int32_t y, const sk_bm_t *b, uint16_t c)
 {
     uint32_t gx, gy, bpr = (b->w + 1u) / 2u;
     if (!SK_IN(y, y + b->h)) return;
@@ -109,7 +109,7 @@ static void sk_bm(int32_t x, int32_t y, const sk_bm_t *b, uint16_t c)
         }
     }
 }
-static void sk_tri(int32_t x, int32_t y, uint16_t c)      /* the panel's small up-pointing jack mark */
+__attribute__((minsize)) static void sk_tri(int32_t x, int32_t y, uint16_t c)      /* the panel's small up-pointing jack mark */
 {
     sk_fill(x + 2, y, 1, 1, c); sk_fill(x + 1, y + 1, 3, 1, c); sk_fill(x, y + 2, 5, 1, c);
 }
@@ -117,13 +117,13 @@ static void sk_tri(int32_t x, int32_t y, uint16_t c)      /* the panel's small u
 /* ------------------------------------------------------------------ shapes */
 static inline int32_t sk_sin(int32_t a) { return SK_SIN[a & 255]; }
 static inline int32_t sk_cos(int32_t a) { return SK_SIN[(a + 64) & 255]; }
-static void sk_polar(int32_t cx, int32_t cy, int32_t r, int32_t a, int32_t *x, int32_t *y)
+__attribute__((minsize)) static void sk_polar(int32_t cx, int32_t cy, int32_t r, int32_t a, int32_t *x, int32_t *y)
 {
     *x = cx + ((r * sk_sin(a) + 8192) >> 14);
     *y = cy - ((r * sk_cos(a) + 8192) >> 14);
 }
 /* an anti-aliased disc, shaded from hi (upper left) to lo (lower right); alpha a (16 = opaque) */
-static void sk_disc(int32_t cx, int32_t cy, int32_t r, uint16_t hi, uint16_t lo, int32_t a)
+__attribute__((minsize)) static void sk_disc(int32_t cx, int32_t cy, int32_t r, uint16_t hi, uint16_t lo, int32_t a)
 {
     int32_t rq = r * 16 + 8, r2 = rq * rq, inv = 65536 / (2 * rq), x, y;
     if (!SK_IN(cy - r - 1, cy + r + 2)) return;
@@ -140,12 +140,12 @@ static void sk_disc(int32_t cx, int32_t cy, int32_t r, uint16_t hi, uint16_t lo,
         }
     }
 }
-static void sk_thick(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
+__attribute__((minsize)) static void sk_thick(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 {
     sk_line(x0, y0, x1, y1, c); sk_line(x0 + 1, y0, x1 + 1, y1, c); sk_line(x0, y0 + 1, x1, y1 + 1, c);
 }
 /* tick ring: n ticks over the sweep (256 = a full turn), from radius r0 to r1 */
-static void sk_ticks(int32_t cx, int32_t cy, int32_t r0, int32_t r1, int32_t n, int32_t sweep, uint16_t c)
+__attribute__((minsize)) static void sk_ticks(int32_t cx, int32_t cy, int32_t r0, int32_t r1, int32_t n, int32_t sweep, uint16_t c)
 {
     int32_t i, x0, y0, x1, y1;
     if (!SK_IN(cy - r1 - 1, cy + r1 + 2)) return;
@@ -155,9 +155,9 @@ static void sk_ticks(int32_t cx, int32_t cy, int32_t r0, int32_t r1, int32_t n, 
         sk_line(x0, y0, x1, y1, c);
     }
 }
-static int32_t sk_angle(int32_t v, int32_t lo, int32_t hi) { return hi > lo ? -96 + (v - lo) * 192 / (hi - lo) : -96; }
+__attribute__((minsize)) static int32_t sk_angle(int32_t v, int32_t lo, int32_t hi) { return hi > lo ? -96 + (v - lo) * 192 / (hi - lo) : -96; }
 enum { SKK_CREAM, SKK_BLACK };
-static void sk_knob(int32_t cx, int32_t cy, int32_t r, int32_t a, int style)
+__attribute__((minsize)) static void sk_knob(int32_t cx, int32_t cy, int32_t r, int32_t a, int style)
 {
     int32_t x0, y0, x1, y1;
     if (!SK_IN(cy - r - 2, cy + r + 3)) return;
@@ -175,7 +175,7 @@ static void sk_knob(int32_t cx, int32_t cy, int32_t r, int32_t a, int style)
         sk_line(x0, y0, x1, y1, SK_WHITE);
     }
 }
-static void sk_btn(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t face)   /* raised rectangular button */
+__attribute__((minsize)) static void sk_btn(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t face)   /* raised rectangular button */
 {
     if (!SK_IN(y, y + h + 1)) return;
     sk_fill(x + 1, y + 1, w, h, SK_INK);                               /* shadow */
@@ -183,7 +183,7 @@ static void sk_btn(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t face)   
     sk_fill(x, y, w, 1, sk_shade(face, 4)); sk_fill(x, y, 1, h, sk_shade(face, 3));
     sk_fill(x, y + h - 1, w, 1, sk_shade(face, -6)); sk_fill(x + w - 1, y, 1, h, sk_shade(face, -5));
 }
-static void sk_led(int32_t cx, int32_t cy, int on, int df)
+__attribute__((minsize)) static void sk_led(int32_t cx, int32_t cy, int on, int df)
 {
     uint16_t c = df ? SK_LED_C : SK_LED_R;
     if (on) {
@@ -193,7 +193,7 @@ static void sk_led(int32_t cx, int32_t cy, int on, int df)
         sk_disc(cx, cy, 2, sk_shade(df ? SK_LED_C0 : SK_LED_R0, 2), df ? SK_LED_C0 : SK_LED_R0, 16);
 }
 /* chrome bat-handle toggle: pos 0 up, 1 centre, 2 down */
-static void sk_toggle(int32_t cx, int32_t cy, int pos)
+__attribute__((minsize)) static void sk_toggle(int32_t cx, int32_t cy, int pos)
 {
     if (!SK_IN(cy - 9, cy + 10)) return;
     sk_disc(cx, cy, 4, RGB(250, 250, 250), RGB(110, 110, 112), 16);    /* nut */
@@ -238,12 +238,12 @@ static const char *const SK_TOPL2[6] = {0, "FREQ", 0, 0, 0, 0};
 static const uint8_t SK_DFK[9] = {TBK_DF_DRIVE, TBK_DF_NDECAY, TBK_DF_ADECAY, TBK_DF_TRACK, TBK_DF_SOFTATK, TBK_DF_SLIDE,
                                   TBK_DF_SWEEP, TBK_DF_ACCSW, TBK_DF_MUFFLER};
 
-static int sk_active(const uint8_t *act, uint8_t id) { return act[0] == id || act[1] == id || act[2] == id || act[3] == id; }
-static void sk_mark(int32_t cx, int32_t y)          /* "this knob is on the encoders now": a small red mark */
+__attribute__((minsize)) static int sk_active(const uint8_t *act, uint8_t id) { return act[0] == id || act[1] == id || act[2] == id || act[3] == id; }
+__attribute__((minsize)) static void sk_mark(int32_t cx, int32_t y)          /* "this knob is on the encoders now": a small red mark */
 {
     sk_fill(cx - 3, y, 7, 2, SK_RED);
 }
-static void sk_popbox(int32_t cx, int32_t y, const char *s)
+__attribute__((minsize)) static void sk_popbox(int32_t cx, int32_t y, const char *s)
 {
     int32_t w = text_w(&SKF_S, s) + 6, x = cx - w / 2;
     if (x < 1) x = 1;
@@ -253,16 +253,16 @@ static void sk_popbox(int32_t cx, int32_t y, const char *s)
 }
 
 /* ------------------------------------------------------------------ painting */
-static void sk_saw_icon(int32_t x, int32_t y, uint16_t c)     /* two saw teeth */
+__attribute__((minsize)) static void sk_saw_icon(int32_t x, int32_t y, uint16_t c)     /* two saw teeth */
 {
     sk_line(x, y + 5, x + 4, y, c); sk_line(x + 4, y, x + 4, y + 5, c); sk_line(x + 4, y + 5, x + 8, y, c); sk_line(x + 8, y, x + 8, y + 5, c);
 }
-static void sk_sq_icon(int32_t x, int32_t y, uint16_t c)      /* two square periods */
+__attribute__((minsize)) static void sk_sq_icon(int32_t x, int32_t y, uint16_t c)      /* two square periods */
 {
     sk_line(x, y + 5, x, y, c); sk_line(x, y, x + 3, y, c); sk_line(x + 3, y, x + 3, y + 5, c); sk_line(x + 3, y + 5, x + 5, y + 5, c);
     sk_line(x + 5, y + 5, x + 5, y, c); sk_line(x + 5, y, x + 8, y, c); sk_line(x + 8, y, x + 8, y + 5, c);
 }
-static void sk_paint_top(const sk_top_t *t)
+__attribute__((minsize)) static void sk_paint_top(const sk_top_t *t)
 {
     int32_t i, df = t->model;
     if (SK_IN(0, 11)) {
@@ -309,7 +309,7 @@ static void sk_paint_top(const sk_top_t *t)
     }
 }
 /* TEMPO, TRACK PATT.GROUP and MODE (both skins; the Devil Fish one is narrower) */
-static void sk_paint_mid_left(const sk_mid_t *m)
+__attribute__((minsize)) static void sk_paint_mid_left(const sk_mid_t *m)
 {
     int df = m->model;
     int32_t tx = df ? 19 : 24, tr = df ? 11 : 13, gx = df ? 57 : 70, mx = df ? 87 : 114, sr = df ? 6 : 8, cy = 112;
@@ -351,7 +351,7 @@ static void sk_paint_mid_left(const sk_mid_t *m)
         sk_knob(mx, cy, sr, MODE_A[m->mode_pos & 3], SKK_CREAM);
     }
 }
-static void sk_paint_mid_stock(const sk_mid_t *m)
+__attribute__((minsize)) static void sk_paint_mid_stock(const sk_mid_t *m)
 {
     sk_bm(150, 92, &SKW_HVMID, SK_INK);                                          /* v1.6: HV-303 (was TB-303) */
     sk_bm(143, 106, &SKW_CC, SK_INK);
@@ -362,7 +362,7 @@ static void sk_paint_mid_stock(const sk_mid_t *m)
     sk_text(203, 122, &SKF_T, "OFF", SK_INK); sk_text(228, 122, &SKF_T, "MAX", SK_INK);
     sk_textc(222, 130, &SKF_T, "POWER SW", SK_INK);
 }
-static void sk_dfknob(int32_t cx, int32_t cy, const char *l1, const char *l2, int32_t v, int act)
+__attribute__((minsize)) static void sk_dfknob(int32_t cx, int32_t cy, const char *l1, const char *l2, int32_t v, int act)
 {
     if (l2) { sk_textc(cx, cy - 20, &SKF_T, l1, SK_INK); sk_textc(cx, cy - 14, &SKF_T, l2, SK_INK); }
     else sk_textc(cx, cy - 14, &SKF_T, l1, SK_INK);
@@ -370,7 +370,7 @@ static void sk_dfknob(int32_t cx, int32_t cy, const char *l1, const char *l2, in
     sk_knob(cx, cy, 5, sk_angle(v, 0, 127), SKK_BLACK);
     if (act) sk_fill(cx + 6, cy + 5, 2, 2, SK_RED);                                /* (active: a red dot) */
 }
-static void sk_dftoggle(int32_t cx, int32_t cy, const char *l, const char *l2, const char *top, const char *bot, int pos, int act)
+__attribute__((minsize)) static void sk_dftoggle(int32_t cx, int32_t cy, const char *l, const char *l2, const char *top, const char *bot, int pos, int act)
 {
     if (l2) { sk_textc(cx, cy - 20, &SKF_T, l, SK_INK); sk_textc(cx, cy - 14, &SKF_T, l2, SK_INK); }
     else sk_textc(cx, cy - 14, &SKF_T, l, SK_INK);
@@ -379,7 +379,7 @@ static void sk_dftoggle(int32_t cx, int32_t cy, const char *l, const char *l2, c
     sk_toggle(cx, cy, pos);
     if (act) sk_fill(cx + 4, cy + 6, 2, 2, SK_RED);
 }
-static void sk_paint_mid_df(const sk_mid_t *m)
+__attribute__((minsize)) static void sk_paint_mid_df(const sk_mid_t *m)
 {
     static const char *const L1[5] = {"Over", "Normal", "Accent", "Filter", "Soft"}, *const L2[5] = {"drive", "Decay", "Decay", "Tracking", "Attack"};
     int32_t i, x0 = 103;
@@ -403,7 +403,7 @@ static void sk_paint_mid_df(const sk_mid_t *m)
     sk_textc(225, 134, &SKF_T, "Power Off", SK_INK);
     sk_bm(x0 + 3, 133, &SKW_HVSERIF, SK_DFRED);                                    /* HV-303 in place of the maker's line */
 }
-static void sk_paint_plate(const sk_mid_t *m)      /* an editor page: a black label plate over the middle band */
+__attribute__((minsize)) static void sk_paint_plate(const sk_mid_t *m)      /* an editor page: a black label plate over the middle band */
 {
     int32_t i;
     sk_fill(2, 77, 236, 64, SK_PLATE);
@@ -428,7 +428,7 @@ static void sk_paint_plate(const sk_mid_t *m)      /* an editor page: a black la
         }
     }
 }
-static void sk_paint_mid(const sk_mid_t *m)
+__attribute__((minsize)) static void sk_paint_mid(const sk_mid_t *m)
 {
     if (!SK_IN(76, 142)) return;
     sk_panel(0, 76, 240, 66, SK_PANEL);
@@ -454,7 +454,7 @@ static void sk_paint_mid(const sk_mid_t *m)
 static const uint8_t SK_WHITE_SEMI[8] = {0, 2, 4, 5, 7, 9, 11, 12};
 static const uint8_t SK_BLACK_SEMI[5] = {1, 3, 6, 8, 10};
 static const uint8_t SK_BLACK_POS[5] = {0, 1, 3, 4, 5};         /* the black key sits right of this white key */
-static void sk_paint_low(const sk_low_t *l)
+__attribute__((minsize)) static void sk_paint_low(const sk_low_t *l)
 {
     static const char *const NN[13] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C"};
     int df = l->model;
@@ -531,7 +531,7 @@ static void sk_paint_low(const sk_low_t *l)
 }
 
 /* paint the bands in mask (bit b = rows 40b .. 40b+39) */
-static void sk_paint_bands(uint32_t mask)
+__attribute__((minsize)) static void sk_paint_bands(uint32_t mask)
 {
     uint32_t b;
     for (b = 0; b < 6u; b++) {
@@ -549,7 +549,7 @@ static void sk_paint_bands(uint32_t mask)
 /* compare with what was last painted; repaint the changed bands, at most two per call (a band is a 19 KB
    transfer, ~13 ms at 12 MHz) so the main loop keeps serving keys and MIDI between bands */
 static uint32_t sk_pending SK_BSS;
-static void sk_present(void)
+__attribute__((minsize)) static void sk_present(void)
 {
     uint32_t b, n = 0;
     if (!sk_valid || memcmp(&sk_top, &sk_top_shown, sizeof sk_top)) sk_pending |= 0x03u;

@@ -88,7 +88,7 @@ static void tbd_load_wp(void)
 /* the generator (GENERATE, Drift GEN, ONPLAY): per lane and step the genre's hit share from its sources (TBD_PROB)
  * scaled by DENSITY (SPARSE x0.5 .. FULL x1.5; the steps every source hits stay), then accent / ghost by their shares;
  * the open hat clears the closed hat on its step; trance gets no ghost snares (drum-genre-research.md section 4) */
-static void tbd_generate(tbd_pat_t *d, int g)
+__attribute__((minsize)) static void tbd_generate(tbd_pat_t *d, int g)
 {
     static const uint16_t SC[5] = {128, 192, 256, 320, 384};
     uint32_t l, s, sc = SC[tbd_set.dens % 5u];
@@ -481,6 +481,9 @@ static void tbd_end(uint32_t n)
 /* ---- the mix (core 0): 303 x DUCK x GATE + the drum bus -> the soft limiter. With nothing to duck or gate and a
  * silent bus the 303 passes as v1.3 did (bit-identical). */
 static struct { int32_t duck, duck_t, gate, gctr, glen; uint8_t gpar, gopen; } tbx;
+#ifdef DINGHY_HOST
+static int tb_padonly;
+#endif
 __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, uint32_t n, int drums, int pads)
 {
     uint32_t i, h = 0, s = 0;
@@ -508,6 +511,9 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
                 if (g < 32767) o = (int32_t)(((int64_t)o * g) >> 15);
             }
         }
+#ifdef DINGHY_HOST
+        if (tb_padonly) o = 0; else                      /* (host tests: the pad alone) */
+#endif
         if (drums) o += bus[i];
         if (pads) {                                      /* v1.7: pad bus, ducked a bit deeper than the 303 */
             int32_t p = tbp_bus[i];
@@ -518,6 +524,9 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
             }
             o += p;
         }
+#ifdef DINGHY_HOST
+        if (!tb_padonly)
+#endif
         o = tb_limit(o);
         out[2u * i] = o; out[2u * i + 1u] = o;
     }
@@ -525,7 +534,7 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
 static int tbd_any_voice(void) { uint32_t l; for (l = 0; l < TBD_NL; l++) if (tbd_v[l].on) return 1; return 0; }
 
 /* ---- the main loop's side */
-static void tbd_defaults(void)
+__attribute__((minsize)) static void tbd_defaults(void)
 {
     uint32_t l, p;
     static const uint8_t LV[TBD_NL] = {120, 100, 100, 90, 90, 80, 100, 95};   /* CHOICE: lane levels set for the placeholder kit; not retuned by ear for the 808/909 kit */

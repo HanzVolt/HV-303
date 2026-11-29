@@ -71,7 +71,7 @@ static uint8_t tb_bass_on = 1;          /* v1.5 BASS ON/OFF (FX 3/3 SEL): OFF = 
 static const int32_t *const TB_SW_TAB[5] = {TB_SW_AON, TB_SW_AOFF, TB_SW_VTH, TB_SW_WON, TB_SW_WOFF};
 
 /* knobs -> coefficients (main loop; integer only, 32-bit divides only: no 64-bit libcalls are linked) */
-static void tb_coef_make(const uint8_t *kn, tb_coef_t *c)
+__attribute__((minsize)) static void tb_coef_make(const uint8_t *kn, tb_coef_t *c)
 {
     int df = kn[TBK_MODEL] != 0;
     int32_t p, envf, acc = kn[TBK_ACCENT], res = kn[TBK_RESO];
@@ -134,7 +134,7 @@ static void tb_coef_make(const uint8_t *kn, tb_coef_t *c)
     }
     c->muf_lim = c->muffler == 1 ? TB_MUF_LIM_SOFT : c->muffler == 2 ? TB_MUF_LIM_HARD : 0x7FFFFFFF;
 }
-static void tb_coef_publish(const uint8_t *kn)
+__attribute__((minsize)) static void tb_coef_publish(const uint8_t *kn)
 {
     uint32_t nx = tb_coef_idx ^ 1u;
     tb_coef_make(kn, &tb_coef_buf[nx]);

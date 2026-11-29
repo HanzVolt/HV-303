@@ -94,6 +94,7 @@ for b in fm1 smk37; do
   png $W/pg_$b-1800.ppm "$OUT/$b-large-pad1-off"
   png $W/pg_$b-2400.ppm "$OUT/$b-large-pad1-on"
   png $W/pg_$b-4000.ppm "$OUT/$b-large-pad2"
+  png $W/pg_$b-5000.ppm "$OUT/$b-large-pad3"
   rm -f $W/*.ppm $W/*.wav
 done
 [ $fail = 0 ] && echo "v1.7 checks: ALL PASS" || echo "v1.7 checks: FAIL"

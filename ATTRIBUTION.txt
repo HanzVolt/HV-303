@@ -10,7 +10,7 @@ Package identity and testing
   The package identities are FM-1_3030 (fm1/tools/build.py, FM1_IDENTITY) and SMK-37 Elite_3030
   (smk37/tools/build.py). The update loader keeps the Felucca loader's own name, ota-FM-1_900
   (firmware/loader/loader.c), as Felucca, Dinghy and X0X do.
-  The FM-1_3030 v1.8 package was flashed by Hans on his own real FM-1: it boots and plays.
+  The FM-1_3030 v1.8 package was flashed by Hans on his own real FM-1: it boots and plays. The v1.9 packages have not been flashed on any real device yet.
   The SMK-37 Elite_3030 package has not yet been flashed on a real SMK-37 Elite.
 
 The drum sounds
