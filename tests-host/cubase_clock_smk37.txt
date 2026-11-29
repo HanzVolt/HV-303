@@ -1,0 +1,17 @@
+# v1.4 Cubase-style MIDI clock over USB (Steinberg: "MIDI Clock Follows Project Position" on, "Always Send Start
+# Message" off): SPP 0 then Start, 24 PPQN at 128 BPM, a locate (Stop, SPP 16, Continue), Stop. CLOCK = AUTO (default).
+500 shot
+1000 midi 0xF2 0 0
+1000 midi 0xFA 0 0
+1000 clock 128 384
+3000 shot
+4500 btn 13
+5000 shot
+8500 midi 0xFC 0 0
+8700 midi 0xF2 16 0
+9000 midi 0xFB 0 0
+9000 clock 128 192
+10200 shot
+11300 midi 0xFC 0 0
+11600 shot
+12500 end

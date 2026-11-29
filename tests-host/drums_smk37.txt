@@ -1,0 +1,24 @@
+# v1.4 drum lane demo (SMK-37 Elite): PLAY, PARA (EDIT) = the 8 drum pages, then NOTE REPEAT (SETUP) -> SYSTEM
+100 btn 16
+1500 btn 13
+1800 shot
+2500 enc 1 1
+2800 shot
+3500 enc 1 1
+3800 shot
+4500 enc 1 1
+4800 shot
+5500 enc 1 1
+5800 shot
+6500 enc 1 1
+6800 shot
+7500 enc 1 1
+7800 shot
+8500 enc 1 1
+8800 shot
+9500 enc 1 1
+9800 shot
+10300 btn 7
+10600 enc 1 1
+12100 shot
+14100 end

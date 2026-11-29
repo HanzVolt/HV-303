@@ -1,0 +1,17 @@
+# v1.7 LARGE pad pages (SMK-37): PARA + SELECT (K2) x8 = PAD 1/2, SCALE = ON, SELECT = PAD 2/2
+400 shot
+500 btn 13
+600 enc 1 1
+700 enc 1 1
+800 enc 1 1
+900 enc 1 1
+1000 enc 1 1
+1100 enc 1 1
+1200 enc 1 1
+1300 enc 1 1
+1800 shot
+1900 btn 8
+2400 shot
+3500 enc 1 1
+4000 shot
+4100 end

@@ -1,0 +1,5 @@
+# v1.7 host: DEVILFISH, then SAVE twice -> fixtures/v17-store-fm1.bin.gz
+100 btn 7
+300 btn 9
+500 btn 9
+900 end

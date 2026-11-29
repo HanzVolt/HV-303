@@ -1,0 +1,18 @@
+# v1.5: BASS 127 playing, SCALE on DEVILFISH 3/3 at 4000 ms (OFF) and 6000 ms (ON): the ramp (SMK-37 IDs)
+100 btn 13
+200 btn 8
+300 btn 12
+400 enc 5 40
+600 enc 5 40
+800 btn 14
+900 enc 1 1
+920 enc 1 1
+950 enc 6 60
+980 enc 6 60
+1000 shot
+1500 btn 16
+4000 btn 8
+4100 shot
+6000 btn 8
+6100 shot
+9000 end

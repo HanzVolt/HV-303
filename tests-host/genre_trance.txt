@@ -1,0 +1,42 @@
+# v1.4 demo: TRANCE 1 (drum PATTERN 37) with the 303's default pattern, 125 BPM, the real 808/909 kit (SOUND AUTO)
+300 btn 6
+500 enc 2 1
+650 enc 2 1
+800 enc 2 1
+950 enc 2 1
+1100 enc 2 1
+1250 enc 2 1
+1400 enc 2 1
+1550 enc 2 1
+1700 enc 2 1
+1850 enc 2 1
+2000 enc 2 1
+2150 enc 2 1
+2300 enc 2 1
+2450 enc 2 1
+2600 enc 2 1
+2750 enc 2 1
+2900 enc 2 1
+3050 enc 2 1
+3200 enc 2 1
+3350 enc 2 1
+3500 enc 2 1
+3650 enc 2 1
+3800 enc 2 1
+3950 enc 2 1
+4100 enc 2 1
+4250 enc 2 1
+4400 enc 2 1
+4550 enc 2 1
+4700 enc 2 1
+4850 enc 2 1
+5000 enc 2 1
+5150 enc 2 1
+5300 enc 2 1
+5450 enc 2 1
+5600 enc 2 1
+5750 enc 2 1
+6200 shot
+6400 btn 12
+14400 shot
+16400 end

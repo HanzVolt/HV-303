@@ -1,6 +1,6 @@
-# HV-303
+# HV-303 90s Acid Dream Box
 
-HV-303 — TB-303 circuit-modelled standalone firmware for the M-VAVE FM-1 and SMK-37 Elite by Hans Volt. Original 303 and Devil Fish modes, 808/909 drums, ACID GEN with EVOLVE, pad/chord synth, MIDI clock sync.
+HV-303 90s Acid Dream Box — TB-303 circuit-modelled standalone firmware for the M-VAVE FM-1 and SMK-37 Elite by Hans Volt. Original 303 and Devil Fish modes, 808/909 drums, ACID GEN with EVOLVE, pad/chord synth, MIDI clock sync.
 
 <p>
 <img src="docs/screenshots/fm1-large-home.png" alt="HV-303 LARGE skin, ORIGINAL mode, 303 PANEL 1/2" width="360">
@@ -11,7 +11,9 @@ HV-303 — TB-303 circuit-modelled standalone firmware for the M-VAVE FM-1 and S
 
 - Package identities: **FM-1_3030** (M-VAVE FM-1) and **SMK-37 Elite_3030** (M-VAVE SMK-37 Elite). These are two separate builds. Never flash one device's package on the other.
 - Current release: **v1.8-3030** (27 November 2026).
-- Host tests for this release all pass. **This exact package has not been flashed or played on a real FM-1 or SMK-37 Elite.**
+- Host tests for this release all pass.
+- **FM-1:** Hans flashed this firmware on his own real FM-1, and it boots and plays. Flashing back to another firmware has not been tested yet.
+- **SMK-37 Elite:** this package has not been flashed on a real SMK-37 Elite yet.
 - **This is a test build.** Use a spare unit and flash at your own risk. There is no warranty.
 
 ## Features
@@ -45,3 +47,33 @@ Flashing replaces the firmware. An interruption can leave the unit in update mod
 
 The user manual is in the same release: `TB303-3030-v1.8-Manual.pdf`. EVOLVE is in section 5.1.
 
+## Source
+
+The complete firmware source for both builds is in this repository. The FM-1 and SMK-37 Elite builds do not cross-compile, so each device has its own tree, and the sound engine is shared:
+
+- `common/`: the shared TB-303 engine and app (`tb303_dsp.c`, `tb303_seq.c`, `tb303_app.c`, `tb303_drums.c`, `tb303_pad.c`, the screens, the generated tables, `volt.c`), the table generators, and the engine's host tests (`common/host/`). `common/sync.sh` copies the shared files into both device trees.
+- `fm1/`: the FM-1 build, package identity **FM-1_3030**. `firmware/` holds the app (`src/`), the hardware layer (`hal/`) and the update loader (`loader/`). `tools/` holds the build script and package maker, and `ds-tools/` the scoring and flash-page tools.
+- `smk37/`: the SMK-37 Elite build, package identity **SMK-37 Elite_3030**, same layout.
+- `tests-host/`, `fm1/tests/`, `smk37/tests/`: full-app host runs on a fake board (screens, WAV, save-format and EVOLVE checks) that need no hardware.
+- `tools/`: the drum importer (`import_drums.py`, `drum_kit_map.txt`). `tools-release/`: the flash-page maker. `release.sh`: the maintainer's whole-release script. It uses paths on the maintainer's machine and is not needed to build.
+- `docs/`: the manual source (`MANUAL.md`), controls, the ACID GEN and skins notes, and the modelling choices.
+
+## Build from source
+
+You need the JieLi Linux toolchain and three AC79 SDK files, as for the other FM-1 firmwares.
+
+1. Toolchain: `fm1/tools/get_toolchain.sh` (installs into `~/.jieli`; or set `JIELI_TOOLCHAIN`). Python 3 with Pillow is also needed.
+2. AC79 SDK: put the SDK files of AC79NN_SDK_V1.2.1_2023-12-13 in a directory and set `AC79_SDK` to it. The build uses `cpu/wl82/tools/uboot.boot`, `cpu/wl82/tools/cfg_tool.bin` and `cpu/wl82/tools/cfg/eq_cfg_hw.bin`. `fm1/tools/build.py` checks their sha256 (`SDK_SHA256`) and warns if they differ.
+3. Run `./build.sh` (both devices), `./build.sh fm1` or `./build.sh smk37`.
+4. Output: `fm1/build/volt.fwsc` and `smk37/build/volt-smk37-elite.fwsc`. Install a `.fwsc` through the device's update loader, or make a flash page with `tools-release/make_flash_page_tb303.py`.
+5. `./score.sh fm1` or `./score.sh smk37` builds one device and prints its score. The limit is 590.
+
+Host checks (no hardware): `gcc -O2 -std=c11 -o /tmp/test_tb303 common/host/test_tb303.c -lm && /tmp/test_tb303 out/` and the scripts in `tests-host/` (for example `tests-host/v18_checks.sh`, which covers EVOLVE).
+
+The drum table `common/tb303_drum_samples.h` is committed and is what the firmware is built from. It was generated from Hans's own recordings with `tools/import_drums.py`; the WAV files are not in this repository.
+
+## Licence
+
+- The code is **GPL-3.0-only** (`LICENSE`, and each file's header), the same as P-Vox.
+- **The drum sounds** are Hans Volt's own recordings and are not offered under the GPL (`NOTICE.txt`).
+- Fonts and other notices: `NOTICE.txt` and `ATTRIBUTION.txt`.

@@ -1,0 +1,77 @@
+{
+ "parent": "/workspace/artifacts/Polivoks-Flash-Parity-FM1-20261123.html",
+ "package": "/workspace/scratch/polivoks-playgen-merge-20261125/pkg/Polivoks-Parity-PlayGen-FM1-20261125.fwsc",
+ "out": "/workspace/artifacts/Polivoks-Flash-PlayGen-FM1-20261125.html",
+ "replace": [
+  [
+   "c78cb1373dcced5933d9de6f1a05552f5e499d7eab3b050341d90ff08a029aa9",
+   "22c3ed64bedc24853200856d1858537ed1af12e1e609c3edd65a4668d54485b2",
+   2
+  ],
+  [
+   "c78cb137…9aa9",
+   "22c3ed64…85b2",
+   1
+  ],
+  [
+   "44deae6fab29f736aea02fe9dca0700b837d48f8ff53b7daf28b742113816a40",
+   "2648b1d55e5c066d56aca35683ded729446880d6417c800fab70b7bb84399a5f",
+   2
+  ],
+  [
+   "44deae6f…816a40",
+   "2648b1d5…399a5f",
+   1
+  ],
+  [
+   "APP_SIZE = 157132,",
+   "APP_SIZE = 157472,",
+   1
+  ],
+  [
+   "157,132",
+   "157,472",
+   2
+  ],
+  [
+   "424,432",
+   "424,092",
+   2
+  ],
+  [
+   "424432",
+   "424092",
+   1
+  ],
+  [
+   "12,196 B larger than the Seq64 hub build",
+   "12,536 B larger than the Seq64 hub build (Parity 12,196 B, plus 340 B for DRUM STEP K3 ONPLAY)",
+   1
+  ],
+  [
+   "<title>Polivoks PARITY TEST BUILD (PARITY: PAD REC, the classic arpeggiator, the EG plots, the analyser band, value-only repaint), SEQ64 HUB CANDIDATE (",
+   "<title>Polivoks PLAYGEN (25 Nov 2026) — DRUM STEP K3 ONPLAY on the PARITY TEST BUILD (PARITY + PLAY GEN: PAD REC, the classic arpeggiator, the EG plots, the analyser band, value-only repaint, and DRUM STEP K3 ONPLAY), SEQ64 HUB CANDIDATE (",
+   1
+  ],
+  [
+   "<h1>Polivoks — PARITY TEST BUILD (PARITY: PAD REC, the classic arpeggiator, the EG plots, the analyser band, value-only repaint), SEQ64 HUB CANDIDATE (",
+   "<h1>Polivoks — PLAYGEN (25 Nov 2026): DRUM STEP K3 (ONPLAY / АВТО) writes a fresh generated drum loop on every PLAY into the playing copy only; saved USER patterns stay untouched. PARITY TEST BUILD (PARITY + PLAY GEN: PAD REC, the classic arpeggiator, the EG plots, the analyser band, value-only repaint, and DRUM STEP K3 ONPLAY), SEQ64 HUB CANDIDATE (",
+   1
+  ],
+  [
+   "<p class=\"untested\">NOT YET HARDWARE-TESTED: Hans must flash and re-test this package on his real FM-1. P-Vox FM-1_7869 Parity package (23 Nov 2026)",
+   "<p class=\"untested\">NOT YET HARDWARE-TESTED: Hans must flash and re-test this package on his real FM-1. P-Vox FM-1_7869 Parity + PlayGen package (25 Nov 2026), a scratch build (not a Hub candidate until Hans signs off): the 23 Nov 2026 Parity build plus a DRUM STEP K3 toggle, labelled <strong>ONPLAY</strong> / <strong>АВТО</strong> (the same control as K7 on the SMK-37 Elite). When it is on, each PLAY writes a fresh generated drum loop into the playing copy only. Saved USER patterns, DRUM STEP chance, the PATTERN knob and PAD REC flash slots stay untouched. LOCK on GENERATE still blocks it. Stop, turning K3 off, a PATTERN change, a step edit, or a PAD REC save or load puts the programmed pattern back. The Parity screens, the sound, the presets and the 64-step sequencer behave as in Parity. This exact package has never been flashed.</p>\n<p class=\"untested\">NOT YET HARDWARE-TESTED: Hans must flash and re-test this package on his real FM-1. P-Vox FM-1_7869 Parity package (23 Nov 2026)",
+   1
+  ],
+  [
+   "I understand this Polivoks firmware is an untested prototype: this Parity build&rsquo;s PAD REC (which writes flash sector 0xF4000 on SAVE), classic arp, plots and analyser were never played or seen on an FM-1, this Seq64",
+   "I understand this Polivoks firmware is an untested prototype: this PlayGen K3 ONPLAY control and the fresh-on-PLAY drum loop were never heard on an FM-1, this Parity build&rsquo;s PAD REC (which writes flash sector 0xF4000 on SAVE), classic arp, plots and analyser were never played or seen on an FM-1, this Seq64",
+   1
+  ],
+  [
+   "<tr><td>This build vs Seq64 hub (Parity, 23 Nov 2026)</td>",
+   "<tr><td>This build vs Parity (PlayGen, 25 Nov 2026)</td><td>volt.bin <strong>157,472 bytes</strong> [M] (Parity 157,132 B; +340 B: DRUM STEP K3 ONPLAY, a fresh generated loop on every PLAY written only to the playing copy); spare <strong>424,092 B</strong> [M] (Parity 424,432 B), all 0xFF, at least 512 B. RAM .data+.bss <strong>42,032 B</strong> of 98,304 [M] (unchanged: the two PLAY-GEN bytes fit in the 3-byte tail after st_voice; sizeof xt stays 600). Score <strong>596 [M]</strong> = 37 + 10 + 549, the same as Parity with the same checker (sha 80f18ee7…e424). Host tests (make test): <strong>597 PASS, 0 FAIL</strong> (Parity 584; +13 PLAY GEN checks). make test-san: the same 597 under UBSan, plus test_playgen under ASan, 13 / 13 PASS, 0 FAIL, 0 warnings. All 63 factory presets + report (64 files) render byte-identical to Parity. The 8,247-line drum-hit trace and the 2,489-line sequencer trace are byte-identical with PLAY GEN off. All 24 audio-interrupt, synth, USB and core-2 functions disassemble identically; ramtext, c1text and the loader are byte-identical. DRUM STEP keeps its 16&times;16 grid at 5 px row height; ONPLAY lives in the K3 footer only (EN ONPLAY 48 px, RU АВТО 32 px, no overlap). Nothing ran on an FM-1.</td></tr><tr><td>Parity vs Seq64 hub (23 Nov 2026)</td>",
+   1
+  ]
+ ]
+}

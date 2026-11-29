@@ -1,0 +1,37 @@
+# v1.7 LARGE skin screenshots (SMK-37 Elite): HOME, DEVILFISH, DISPLAY, STEP EDIT, DRUMS, DRUM STEP, PAD 1/2 OFF, PAD 1/2 ON, PAD 2/2
+400 shot
+600 btn 10
+2400 shot
+2500 btn 14
+2600 btn 16
+3000 shot
+3100 btn 14
+3500 shot
+3600 btn 14
+4000 shot
+4100 btn 16
+4200 btn 10
+4300 btn 7
+4400 btn 7
+4500 btn 7
+6000 shot
+6100 btn 15
+6500 shot
+6600 btn 13
+6700 btn 16
+7300 shot
+7400 btn 13
+7500 btn 13
+7600 btn 13
+7700 btn 13
+7800 btn 13
+7900 btn 13
+8300 shot
+8400 btn 13
+8500 btn 13
+9000 shot
+9100 btn 8
+9600 shot
+9700 btn 13
+10200 shot
+10300 end

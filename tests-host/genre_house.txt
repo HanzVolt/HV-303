@@ -1,0 +1,18 @@
+# v1.4 demo: HOUSE 1 (drum PATTERN 13) with the 303's default pattern, 125 BPM, the real 808/909 kit (SOUND AUTO)
+300 btn 6
+500 enc 2 1
+650 enc 2 1
+800 enc 2 1
+950 enc 2 1
+1100 enc 2 1
+1250 enc 2 1
+1400 enc 2 1
+1550 enc 2 1
+1700 enc 2 1
+1850 enc 2 1
+2000 enc 2 1
+2150 enc 2 1
+2600 shot
+2800 btn 12
+10800 shot
+12800 end

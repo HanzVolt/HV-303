@@ -1,0 +1,37 @@
+# v1.7 LARGE skin screenshots (FM-1): HOME, DEVILFISH, DISPLAY, STEP EDIT, DRUMS, DRUM STEP, PAD 1/2 OFF, PAD 1/2 ON, PAD 2/2
+400 shot
+600 btn 7
+2400 shot
+2500 btn 2
+2600 btn 12
+3000 shot
+3100 btn 2
+3500 shot
+3600 btn 2
+4000 shot
+4100 btn 12
+4200 btn 7
+4300 btn 5
+4400 btn 5
+4500 btn 5
+6000 shot
+6100 btn 11
+6500 shot
+6600 btn 6
+6700 btn 12
+7300 shot
+7400 btn 6
+7500 btn 6
+7600 btn 6
+7700 btn 6
+7800 btn 6
+7900 btn 6
+8300 shot
+8400 btn 6
+8500 btn 6
+9000 shot
+9100 btn 3
+9600 shot
+9700 btn 6
+10200 shot
+10300 end

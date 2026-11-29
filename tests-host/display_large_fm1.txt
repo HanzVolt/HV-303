@@ -1,0 +1,10 @@
+# v1.6 DISPLAY page (FM-1): K1 to LARGE; SAVE twice
+300 shot
+400 btn 5
+500 btn 5
+600 btn 5
+700 enc 2 1
+1200 shot
+1300 btn 9
+1500 btn 9
+2000 end

@@ -1,0 +1,15 @@
+# FM-1 skin screenshots: ORIGINAL stopped / playing, DEVILFISH playing on its page / turning a knob / step edit
+400 shot
+600 btn 12
+1000 enc 3 8
+1300 shot
+1500 btn 7
+1600 btn 2
+3300 shot
+3400 enc 2 20
+3600 shot
+3800 btn 11
+4200 shot
+4400 btn 7
+4500 btn 8
+6200 shot

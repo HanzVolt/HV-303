@@ -1,0 +1,43 @@
+# v1.4 kit check (house): the 303 silent (VOLUME 0), drum PATTERN house 1, the 8 lanes auditioned (keys 17-24 on DRUM LANE), stopped
+100 btn 8
+200 btn 8
+300 enc 5 -127
+400 enc 5 -127
+600 btn 6
+700 enc 2 1
+850 enc 2 1
+1000 enc 2 1
+1150 enc 2 1
+1300 enc 2 1
+1450 enc 2 1
+1600 enc 2 1
+1750 enc 2 1
+1900 enc 2 1
+2050 enc 2 1
+2200 enc 2 1
+2350 enc 2 1
+2500 enc 0 1
+2600 enc 0 1
+2700 enc 0 1
+2800 enc 0 1
+2900 enc 0 1
+3000 enc 0 1
+3100 enc 0 1
+3200 shot
+3700 keys 0x10000
+3800 keys 0
+5200 keys 0x20000
+5300 keys 0
+6700 keys 0x40000
+6800 keys 0
+8200 keys 0x80000
+8300 keys 0
+9700 keys 0x100000
+9800 keys 0
+11200 keys 0x200000
+11300 keys 0
+12700 keys 0x400000
+12800 keys 0
+14200 keys 0x800000
+14300 keys 0
+15700 end

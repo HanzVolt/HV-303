@@ -1,0 +1,31 @@
+# v1.4 kit check (acid): the 303 silent (VOLUME 0), drum PATTERN acid 1, the 8 lanes auditioned (keys 17-24 on DRUM LANE), stopped
+100 btn 8
+200 btn 8
+300 enc 5 -127
+400 enc 5 -127
+600 btn 6
+700 enc 0 1
+800 enc 0 1
+900 enc 0 1
+1000 enc 0 1
+1100 enc 0 1
+1200 enc 0 1
+1300 enc 0 1
+1400 shot
+1900 keys 0x10000
+2000 keys 0
+3400 keys 0x20000
+3500 keys 0
+4900 keys 0x40000
+5000 keys 0
+6400 keys 0x80000
+6500 keys 0
+7900 keys 0x100000
+8000 keys 0
+9400 keys 0x200000
+9500 keys 0
+10900 keys 0x400000
+11000 keys 0
+12400 keys 0x800000
+12500 keys 0
+13900 end

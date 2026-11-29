@@ -1,0 +1,1509 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* TB-303 circuit-model firmware: the app (UI, keys, storage, audio entry) for the FM-1 and the SMK-37 Elite.
+ * One source for both boards (BOARD_SMK37 from tools/build.py); each board is built as its own image.
+ * The sound is tb303_dsp.c, the sequencer and the acid generator tb303_seq.c; this file only drives them.
+ *
+ * Controls (docs/TB303-CONTROLS.md has the full map):
+ *   HOME        303 panel: CUTOFF RESO ENVMOD DECAY / again: ACCENT TUNE WAVE VOLUME
+ *   ENV         SEQ setup: TEMPO STEPS TRIPLET PATTERN
+ *   SEQ         STEP editor: SELECT (SMK also LEFT/RIGHT, pads) moves the cursor; K1 pitch, K2 NOTE/TIE/REST,
+ *               K3 accent, K4 slide; SEL toggles NOTE/REST
+ *   ARP         acid GENERATOR (3 pages); SEL on 1/2 and 2/2 generates a new pattern; 3/3 is EVOLVE
+ *   FX          DEVILFISH controls (3 pages); they act in DEVILFISH mode only
+ *   GLO         ORIGINAL / DEVILFISH (GLO lit = DEVILFISH)
+ *   LFO         SETUP: KEY OCTAVE, LIVE ACCENT, MIDI CHANNEL
+ *   screen      the HV-303 panel skins (tb303_skin.c): ORIGINAL = stock panel, DEVILFISH = Devil Fish panel
+ *   PLAY        start / stop.  REC: step record (keys write the cursor step and advance; SEL rest, SEQ tie)
+ *   SAVE        twice: store patterns + sound.  PRESETS: pattern 1..16 (queued to the pattern end while playing)
+ *   ALGORITHM   transpose -12..+12.  OCT- / OCT+: keyboard octave (both: reset)
+ *   keys        stopped: play the voice live (legato = slide); playing: transpose from middle C
+ *   SMK-37      faders: CUTOFF RESO ENVMOD DECAY (FADER BANK: ACCENT TUNE TEMPO VOLUME); pads = the 16 steps;
+ *               velocity >= 100 = accent (live and step record); KNOB BANK = HOME */
+#include "tb303_dsp.c"
+#ifndef RING_PUBLISH
+#define RING_PUBLISH() __asm__ volatile("" ::: "memory")
+#endif
+#ifdef DINGHY_HOST
+static void fm1_wdt_feed(void) {}
+#endif
+/* v1.4: the drum lane hangs on the 303's step events, the MIDI clock sets the drum position (SPP) */
+static void tbd_step(uint32_t off);
+static void tbd_start(void);
+static void tbd_spp(uint32_t steps);
+static void tbp_mark_step(uint32_t off, uint8_t step);   /* v1.7: pad follow (defined in tb303_pad.c, after seq) */
+#ifdef DINGHY_HOST                              /* host only: TB_STEP_LOG=file logs every 303 step (the absolute sample, the step) */
+#include <stdio.h>
+static FILE *tb_steplog;
+static uint32_t tb_host_fr;
+#define TB_SEQ_STEP_HOOK(off) (tbd_step(off), tbp_mark_step(off, tbs.step), tb_steplog ? (void)fprintf(tb_steplog, "%u %u\n", tb_host_fr + (uint32_t)(off), (unsigned)tbs.step) : (void)0)
+#else
+#define TB_SEQ_STEP_HOOK(off) (tbd_step(off), tbp_mark_step(off, tbs.step))
+#endif
+static void tb_evo_on_start(void);
+static void tb_evo_on_wrap(void);
+#define TB_SEQ_START_HOOK() (tbd_start(), tb_evo_on_start())
+#define TB_SEQ_SPP_HOOK(steps) tbd_spp(steps)
+#define TB_SEQ_WRAP_HOOK() tb_evo_on_wrap()
+#include "tb303_seq.c"
+#include "tb303_knob.h"          /* v1.3: knob acceleration */
+static tb_gen_t tb_gen = {TBS_ACID, 0, 55, 30, 25, 20, 15, 16};
+#include "tb303_pad.c"           /* v1.7: pad / chord synth (needs tbs / tb_gen / tb_ev) */
+
+#ifndef DINGHY_HOST
+#include "fm1_cpu1.h"           /* (fm1_cpu1.S, linked by build.py, enters fm1_c1_main; v1.4: core 1 renders the drum lane) */
+#else
+static uint32_t fm1_ticks(void) { return fm1_ms * 24000u; }   /* (host: the 24 MHz wall clock from the ms count) */
+#endif
+#include "tb303_clock.c"         /* v1.4: MIDI clock follow (INT / EXT / AUTO) */
+#include "tb303_drums.c"         /* v1.4: the drum lane */
+
+#ifndef BT_DEADLINE_US
+#define BT_DEADLINE_US 5805u                    /* (host: platform.c's figure) */
+#endif
+/* (no C library is linked: libc.c has memcpy / memset only) */
+static uint32_t s_len(const char *s) { uint32_t n = 0; while (s[n]) n++; return n; }
+static void s_cpy(char *d, const char *s) { while ((*d++ = *s++) != 0) {} }
+static void s_cat(char *d, const char *s) { s_cpy(d + s_len(d), s); }
+
+/* ------------------------------------------------------------------ state */
+enum { TBX_TEMPO = 64, TBX_STEPS, TBX_TRIP, TBX_PAT, TBX_GSCALE, TBX_GROOT, TBX_GDENS, TBX_GOCT, TBX_GACC, TBX_GSLD,
+       TBX_GTIE, TBX_GLEN, TBX_KBOCT, TBX_LIVEACC, TBX_PAL, TBX_MIDICH,
+       /* v1.4: the drum lane (tb303_drums.c), the MIDI clock, the CPU readout */
+       TBX_DPAT, TBX_DLEVEL, TBX_DTUNE, TBX_DDECAY, TBX_DCHANGE, TBX_DEVERY, TBX_DMUTATE, TBX_DPOOL, TBX_DSWING,
+       TBX_DBUSY, TBX_DFILL, TBX_DSTYLE, TBX_DDENS, TBX_DSURP, TBX_DLOCK, TBX_DDRIVE, TBX_DDUCK, TBX_DGATE, TBX_DLANE,
+       TBX_DLST, TBX_DKEYS, TBX_DSTEP, TBX_DCHANCE, TBX_DONPLAY, TBX_DLLEVEL, TBX_DLTUNE, TBX_DLDECAY, TBX_DLSMP,
+       TBX_CLOCK, TBX_CPU0, TBX_CPU1, TBX_CORES, TBX_EXTIN,
+       TBX_SKIN,                                 /* v1.6: SETUP 3/3 DISPLAY: CLASSIC / LARGE */
+       /* v1.7: pad / chord synth */
+       TBX_PLEVEL, TBX_PCHORD, TBX_PFOLLOW, TBX_PTONE, TBX_PLFOR, TBX_PLFOD, TBX_PLOCK, TBX_PMODE,
+       /* v1.8: EVOLVE (ACID GEN 3/3) */
+       TBX_EVO, TBX_ENOTES, TBX_EAUTO,
+       TBX_NONE };
+enum { FMT_NUM, FMT_WAVE, FMT_OFFON, FMT_MUF, FMT_SWEEP, FMT_ACCSW, FMT_SCALE, FMT_ROOT, FMT_PCT, FMT_BPM, FMT_TUNE,
+       FMT_MODEL, FMT_PAT, FMT_SOCT, FMT_PAL, FMT_CH, FMT_BLANK,
+       FMT_DPAT, FMT_SEMI, FMT_DDEC, FMT_CHANGE, FMT_EVERY, FMT_MUTATE, FMT_POOL, FMT_BUSY, FMT_FILL, FMT_STYLE, FMT_DENS,
+       FMT_GATE, FMT_LANE, FMT_LST, FMT_STEP, FMT_CHANCE, FMT_LDEC, FMT_SMP, FMT_CLOCK, FMT_RO, FMT_BASS, FMT_SKIN,
+       FMT_CHORD, FMT_FOLLOW, FMT_PLOCK, FMT_PMODE, FMT_NOTES, FMT_AUTO };
+typedef struct { const char *name; uint8_t id, lo, hi, fmt; } tb_param_t;
+enum { PG_PANEL_A, PG_PANEL_B, PG_SEQ, PG_STEP, PG_GEN1, PG_GEN2, PG_GEN3, PG_DF1, PG_DF2, PG_DF3, PG_SETUP, PG_SETUP2, PG_DISPLAY,
+       PG_DRUMS, PG_DDRIFT, PG_GROOVE, PG_DGEN, PG_DFX, PG_PERF, PG_DSTEP, PG_DLANE, PG_PAD1, PG_PAD2, PG_N };
+static const char *const PG_TITLE[PG_N] = {"303 PANEL 1/2", "303 PANEL 2/2", "SEQUENCER", "STEP EDIT", "ACID GEN 1/2 SEL=NEW",
+                                           "ACID GEN 2/2 SEL=NEW", "ACID GEN 3/3", "DEVILFISH 1/3", "DEVILFISH 2/3", "DEVILFISH 3/3", "SETUP v" APP_VER,
+                                           "SYSTEM", "DISPLAY", "DRUMS", "DRUM DRIFT", "GROOVE", "GENERATE", "DRUM FX", "PERFORM",
+                                           "DRUM STEP", "DRUM LANE", "PAD 1/2", "PAD 2/2 SEL=GEN"};
+static const tb_param_t PG_PARAM[PG_N][4] = {
+    {{"CUTOFF", TBK_CUTOFF, 0, 127, FMT_NUM}, {"RESONANCE", TBK_RESO, 0, 127, FMT_NUM}, {"ENV MOD", TBK_ENVMOD, 0, 127, FMT_NUM}, {"DECAY", TBK_DECAY, 0, 127, FMT_NUM}},
+    {{"ACCENT", TBK_ACCENT, 0, 127, FMT_NUM}, {"TUNING", TBK_TUNE, 0, 127, FMT_TUNE}, {"WAVEFORM", TBK_WAVE, 0, 1, FMT_WAVE}, {"VOLUME", TBK_VOLUME, 0, 127, FMT_NUM}},
+    {{"TEMPO", TBX_TEMPO, 0, 0, FMT_BPM}, {"STEPS", TBX_STEPS, 1, 16, FMT_NUM}, {"TRIPLET", TBX_TRIP, 0, 1, FMT_OFFON}, {"PATTERN", TBX_PAT, 0, 15, FMT_PAT}},
+    {{0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"SCALE", TBX_GSCALE, 0, TBS_N - 1, FMT_SCALE}, {"ROOT", TBX_GROOT, 0, 11, FMT_ROOT}, {"DENSITY", TBX_GDENS, 0, 100, FMT_PCT}, {"OCTAVES", TBX_GOCT, 0, 100, FMT_PCT}},
+    {{"ACCENTS", TBX_GACC, 0, 100, FMT_PCT}, {"SLIDES", TBX_GSLD, 0, 100, FMT_PCT}, {"TIES", TBX_GTIE, 0, 100, FMT_PCT}, {"LENGTH", TBX_GLEN, 1, 16, FMT_NUM}},
+    {{"EVOLVE", TBX_EVO, 0, 1, FMT_OFFON}, {"NOTES", TBX_ENOTES, 1, 4, FMT_NOTES}, {"AUTO", TBX_EAUTO, 0, 3, FMT_AUTO}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"OVERDRIVE", TBK_DF_DRIVE, 0, 127, FMT_NUM}, {"FILT TRACK", TBK_DF_TRACK, 0, 127, FMT_NUM}, {"SOFT ATTACK", TBK_DF_SOFTATK, 0, 127, FMT_NUM}, {"SLIDE TIME", TBK_DF_SLIDE, 0, 127, FMT_NUM}},
+    {{"NORM DECAY", TBK_DF_NDECAY, 0, 127, FMT_NUM}, {"ACC DECAY", TBK_DF_ADECAY, 0, 127, FMT_NUM}, {"SWEEP SPEED", TBK_DF_SWEEP, 0, 2, FMT_SWEEP}, {"MUFFLER", TBK_DF_MUFFLER, 0, 2, FMT_MUF}},
+    {{"ACC SW/HI RES", TBK_DF_ACCSW, 0, 2, FMT_ACCSW}, {"MODEL", TBK_MODEL, 0, 1, FMT_MODEL}, {"BASS", TBK_BASS, 0, 127, FMT_BASS}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"KEY OCTAVE", TBX_KBOCT, 0, 2, FMT_SOCT}, {"LIVE ACCENT", TBX_LIVEACC, 0, 1, FMT_OFFON}, {"CLOCK", TBX_CLOCK, 0, 2, FMT_CLOCK}, {"MIDI CH", TBX_MIDICH, 0, 16, FMT_CH}},
+    {{"CPU CORE 0", TBX_CPU0, 0, 0, FMT_RO}, {"CPU CORE 1", TBX_CPU1, 0, 0, FMT_RO}, {"CORES", TBX_CORES, 0, 0, FMT_RO}, {"CLOCK IN", TBX_EXTIN, 0, 0, FMT_RO}},
+    /* v1.6: the screen skin (global, saved with SAVE): CLASSIC = the v1.5 panel (tb303_skin.c), LARGE = tb303_large.c */
+    {{"SKIN", TBX_SKIN, 0, 1, FMT_SKIN}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    /* v1.4 drums (P-Vox's controls; tb303_drums.c) */
+    {{"PATTERN", TBX_DPAT, 0, TBD_NPAT - 1, FMT_DPAT}, {"LEVEL", TBX_DLEVEL, 0, 127, FMT_NUM}, {"TUNE", TBX_DTUNE, 0, 24, FMT_SEMI}, {"DECAY", TBX_DDECAY, 0, 127, FMT_DDEC}},
+    {{"CHANGE", TBX_DCHANGE, 0, 3, FMT_CHANGE}, {"EVERY", TBX_DEVERY, 0, 5, FMT_EVERY}, {"MUTATE", TBX_DMUTATE, 0, 2, FMT_MUTATE}, {"POOL", TBX_DPOOL, 0, 11, FMT_POOL}},
+    {{"SWING", TBX_DSWING, 50, 75, FMT_PCT}, {"HAT BUSY", TBX_DBUSY, 0, 4, FMT_BUSY}, {"FILL", TBX_DFILL, 0, 3, FMT_FILL}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"STYLE", TBX_DSTYLE, 0, 4, FMT_STYLE}, {"DENSITY", TBX_DDENS, 0, 4, FMT_DENS}, {"SURPRISE", TBX_DSURP, 0, 127, FMT_NUM}, {"LOCK", TBX_DLOCK, 0, 1, FMT_OFFON}},
+    {{"DRIVE", TBX_DDRIVE, 0, 127, FMT_NUM}, {"DUCK", TBX_DDUCK, 0, 127, FMT_NUM}, {"GATE", TBX_DGATE, 0, 2, FMT_GATE}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"LANE", TBX_DLANE, 0, 7, FMT_LANE}, {"STATE", TBX_DLST, 0, 2, FMT_LST}, {"KEYS", TBX_DKEYS, 0, 1, FMT_OFFON}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"LANE", TBX_DLANE, 0, 7, FMT_LANE}, {"STEP", TBX_DSTEP, 0, 15, FMT_STEP}, {"CHANCE", TBX_DCHANCE, 0, 3, FMT_CHANCE}, {"ONPLAY", TBX_DONPLAY, 0, 1, FMT_OFFON}},
+    {{"LEVEL", TBX_DLLEVEL, 0, 127, FMT_NUM}, {"TUNE", TBX_DLTUNE, 0, 24, FMT_SEMI}, {"DECAY", TBX_DLDECAY, 0, 127, FMT_LDEC}, {"SOUND", TBX_DLSMP, 0, TBD_NSMP, FMT_SMP}},
+    /* v1.7 pad / chord synth (EDIT after DRUM LANE) */
+    {{"LEVEL", TBX_PLEVEL, 0, 127, FMT_NUM}, {"CHORD", TBX_PCHORD, 0, TBP_CH_N - 1, FMT_CHORD}, {"FOLLOW", TBX_PFOLLOW, 0, TBP_FOL_N - 1, FMT_FOLLOW}, {"TONE", TBX_PTONE, 0, 127, FMT_NUM}},
+    {{"MODE", TBX_PMODE, 0, TBP_MD_N - 1, FMT_PMODE}, {"LFO RATE", TBX_PLFOR, 0, 127, FMT_NUM}, {"LFO DEPTH", TBX_PLFOD, 0, 127, FMT_NUM}, {"LOCK", TBX_PLOCK, 0, TBP_LOCK_N - 1, FMT_PLOCK}},
+};
+/* sections: the button opens the first page, pressed again (or SELECT turned) the next */
+static const uint8_t SEC_FIRST[] = {PG_PANEL_A, PG_SEQ, PG_STEP, PG_GEN1, PG_DF1, PG_SETUP, PG_DRUMS};
+static const uint8_t SEC_N[] = {2, 1, 1, 3, 3, 3, 10};  /* v1.8: ARP has ACID GEN 3/3 EVOLVE; EDIT still 8 drum + 2 pad */
+enum { SEC_PANEL, SEC_SEQ, SEC_STEP, SEC_GEN, SEC_DF, SEC_SETUP, SEC_DRUM };   /* v1.4: EDIT (SMK: PARA) = the drums */
+
+#define TB_SAVE_VER 5u                           /* v1.8: ver 4 layout + EVOLVE settings */
+#define TB_SAVE_VER4 4u
+#define TB_SAVE_VER3 3u
+#define TBK_N_V1 19u                             /* v1.3's knobs (TBK_BASS is new in v1.4) */
+typedef struct {                                 /* v1.3 (ver 1): read once, then migrated (tb_load) */
+    uint32_t ver;
+    uint8_t kn[TBK_N_V1];
+    uint8_t kboct, liveacc, pal, midich;
+    uint16_t bpm;
+    uint8_t pad[2];
+    tb_gen_t gen;
+    uint32_t seed;
+    tb_bank_t bank;
+} tb_save_v1_t;
+typedef struct {                                 /* v1.4 (ver 2) and v1.5 (ver 3) */
+    uint32_t ver;
+    uint8_t kn[TBK_N];
+    uint8_t kboct, liveacc, pal, midich;
+    uint16_t bpm;
+    uint8_t clock, bass_on;                      /* (ver 2: pad) */
+    tb_gen_t gen;
+    uint32_t seed;
+    tb_bank_t bank;
+    tbd_set_t dset;
+    tbd_pat_t duser[16];
+    tbd_ch_t duch[16];
+    uint8_t dustyle[16];
+} tb_save_v3_t;                                  /* v1.4 (ver 2) and v1.5/v1.6 (ver 3): exact size for blob_load */
+typedef struct {
+    uint32_t ver;
+    uint8_t kn[TBK_N];
+    uint8_t kboct, liveacc, pal, midich;
+    uint16_t bpm;
+    uint8_t clock, bass_on;
+    tb_gen_t gen;
+    uint32_t seed;
+    tb_bank_t bank;
+    tbd_set_t dset;
+    tbd_pat_t duser[16];
+    tbd_ch_t duch[16];
+    uint8_t dustyle[16];
+    tbp_set_t pad;                               /* v1.7 */
+} tb_save_v4_t;                                  /* v1.7 (ver 4): exact size for blob_load */
+typedef struct {
+    uint32_t ver;
+    uint8_t kn[TBK_N];
+    uint8_t kboct, liveacc, pal, midich;
+    uint16_t bpm;
+    uint8_t clock, bass_on;
+    tb_gen_t gen;
+    uint32_t seed;
+    tb_bank_t bank;
+    tbd_set_t dset;
+    tbd_pat_t duser[16];
+    tbd_ch_t duch[16];
+    uint8_t dustyle[16];
+    tbp_set_t pad;
+    uint8_t evo, evo_notes, evo_auto, evo_pad;   /* v1.8 EVOLVE: on, NOTES 1..4, AUTO 0..3 */
+} tb_save_t;
+_Static_assert(TBK_BASS == TBK_N_V1 && TBK_N == TBK_N_V1 + 1u, "v1 -> v2 migration: BASS is the one new knob, last");
+
+static uint8_t kn[TBK_N];
+static uint32_t tb_seed = 0x303u, tb_gen_count;
+/* v1.8 EVOLVE: default OFF. A queued pattern is swapped in at the cycle end (ISR copies 34 B; the mutate itself is in the main loop). */
+static uint8_t tb_evo_on, tb_evo_notes = 2, tb_evo_auto, tb_evo_have_undo;
+static volatile uint8_t tb_evo_ready, tb_evo_applied;
+static volatile uint32_t tb_evo_wraps;
+static tb_pat_t tb_evo_shadow, tb_evo_undo;
+static uint8_t ui_page = PG_PANEL_A, ui_sec = SEC_PANEL, ui_cursor, ui_rec, ui_kboct = 1, ui_liveacc, ui_pal, ui_midich;
+static uint8_t ui_skin;                         /* v1.6: 0 CLASSIC, 1 LARGE (saved in bit 7 of the palette byte) */
+static void lg_invalidate(void);
+#ifdef DINGHY_HOST
+static void lg_fit_check(void);
+#endif
+static uint8_t ui_dlane, ui_dstep;              /* v1.4: the drum lane / step the DRUM pages edit */
+static uint8_t ui_dirty = 7;                    /* 1 header, 2 body, 4 steps */
+static const char *ui_msg;
+static uint32_t ui_msg_until, ui_save_armed_until, ui_rec_t0;
+static uint8_t ui_shown_step = 0xFF, ui_shown_run;
+#if BOARD_SMK37
+static uint8_t ui_fader_bank, ui_fader_last[4], ui_fader_init;
+#endif
+#define TB_NOTE_DEF TBP_MAKE(0, 1, 0, 0)
+
+/* live play: main loop -> audio ISR */
+#define TB_LQ 16u
+typedef struct { int32_t cv; uint8_t type, acc, slid, pad; } tb_live_t;
+static tb_live_t tb_lq[TB_LQ];
+static volatile uint32_t tb_lq_w, tb_lq_r;
+static void tb_live_put(uint8_t type, int32_t cv, int acc, int slid)
+{
+    tb_live_t *e = &tb_lq[tb_lq_w % TB_LQ];
+    if (tb_lq_w - tb_lq_r >= TB_LQ) return;
+    e->type = type; e->cv = cv; e->acc = (uint8_t)(acc != 0); e->slid = (uint8_t)(slid != 0);
+    RING_PUBLISH();
+    tb_lq_w = tb_lq_w + 1u;
+}
+
+/* ------------------------------------------------------------------ audio (ISR) */
+/* noinline: the IRQ's own loop count stays the platform's; tb303_render is the scored synth root (ds-tools/ref_score_tb303.py) */
+/* v1.4: the second core (tb303_drums.c drums_mix): 0 none tried, 1 did not start, 2 failed its self-test, 3 running,
+ * 4 held (it once ran late: one core from then on) */
+enum { TB_C2_NONE, TB_C2_NOSTART, TB_C2_FAILED, TB_C2_OK, TB_C2_HELD };
+static uint8_t tb_c2;
+static volatile uint32_t tb_c2_late, tb_c1_avg;
+static volatile uint8_t tb_drums_c1;            /* this half's drums went to core 1 */
+/* v1.4 order (bit-identical 303 to v1.3): the clock's ring, then one plan (stop / start requests, the live notes, the
+ * sequencer, internal or following the MIDI clock: the 303's events and the drum hits at their offsets), then core 1
+ * renders the drums while core 0 renders the 303, then the mix (DUCK, GATE, + drums, the soft limiter) */
+__attribute__((noinline)) static void app_audio(int32_t *out, uint32_t n)
+{
+    int drums, pads, work, c1 = 0;
+    tbc_begin(fm1_ticks(), n);
+    tbd_begin();
+    tbp_begin();
+    tb_plan_begin();
+    tb_ev_off = 0;
+    if (tb_stop_req) { tb_stop_req = 0; tbc.start_pend = tbc.cont_pend = 0; if (tbs.running) tb_seq_stop(); }
+    if (tb_run_req) {
+        tb_run_req = 0;
+        if (tbc_follow()) { tbc.start_pend = 1; tbc.cont_pend = 0; tbc.pend_at = tbc.S; }   /* starts on the next clock */
+        else tb_seq_start();
+    }
+    while (tb_lq_r != tb_lq_w) {
+        const tb_live_t *e = &tb_lq[tb_lq_r % TB_LQ];
+        if (!tbs.running) {
+            if (e->type) tb_sq_note(e->cv, e->acc, e->slid);
+            else tb_sq_gate_off();
+        }
+        tb_lq_r = tb_lq_r + 1u;
+    }
+    tbc_seq_plan(n);
+    tb_plan_end();
+    tbp_plan(n);
+    drums = tbd_set.on || tbd.nh || tbd_any_voice();
+    pads = tbp_active();
+    work = drums || pads;
+#ifndef DINGHY_HOST
+    if (work && tb_c2 == TB_C2_OK) c1 = fm1_cpu1_run(tbd_job, n);
+#endif
+    tb_block_render(out, n);
+#ifndef DINGHY_HOST
+    if (c1 && fm1_cpu1_wait() != 0) { c1 = 0; tb_c2 = TB_C2_HELD; tb_c2_late++; }   /* (8 ms: held, one core from now) */
+    if (c1) tb_c1_avg += ((int32_t)tbd_c1_ticks - (int32_t)tb_c1_avg) / 16;
+#endif
+    if (work && !c1) tbd_job(n);              /* drums and/or pads on core 0 (tbd_job is a no-pad drums_mix when pad is off) */
+    tb_drums_c1 = (uint8_t)c1;
+    tb_mix(out, tbd_bus, n, drums, pads);
+    tbd_end(n);
+#ifdef DINGHY_HOST
+    tb_host_fr += n;
+#endif
+}
+#ifndef DINGHY_HOST
+static volatile uint32_t tb_c2_test;
+static void tb_c2_selftest(uint32_t seed) { uint32_t i, x = seed; for (i = 0; i < 1000u; i++) x = x * 1664525u + 1013904223u; tb_c2_test = x; }
+/* at power-on, before the audio (platform.c fm1_cstart, APP_CORE2_BOOT; as P-Vox / FORM 1.3): core 1 started with the
+ * PC limits open, then a self-test job; anything wrong: one core (the drums on core 0) */
+static void tb_core2_boot(void)
+{
+    uint32_t i, x = 20261126u;
+    fm1_guard_pc_open();
+    if (fm1_cpu1_start() != 0) { fm1_guard_enable(FM1_GUARD_PC); tb_c2 = TB_C2_NOSTART; return; }
+    fm1_guard_enable(FM1_GUARD_PC);
+    for (i = 0; i < 1000u; i++) x = x * 1664525u + 1013904223u;
+    tb_c2_test = 0;
+    if (!fm1_cpu1_run(tb_c2_selftest, 20261126u) || fm1_cpu1_wait() != 0 || tb_c2_test != x) { fm1_cpu1_hold(); tb_c2 = TB_C2_FAILED; return; }
+    tb_c2 = TB_C2_OK;
+}
+#endif
+
+/* ------------------------------------------------------------------ helpers */
+static void ui_message(const char *m) { ui_msg = m; ui_msg_until = fm1_ms + 1500u; ui_dirty |= 1;
+#ifdef DINGHY_HOST
+    printf("ui: %s\n", m);
+#endif
+}
+static uint8_t ui_edit_pat(void) { return tbs.running ? tbs.cur_pat : (tb_bank.cur < TB_NPAT ? tb_bank.cur : 0); }
+static tb_pat_t *ui_pat(void) { return &tb_bank.pat[ui_edit_pat()]; }
+static void ui_pop(uint8_t id);
+static void tb_publish(void) { tb_coef_publish(kn); ui_dirty |= 3; }
+
+static int pitch_ix_of(const tb_pat_t *p, uint32_t step) { return tb_pitch_index(p, step); }
+/* step edits keep each step's pitch: a step that becomes a NOTE inserts its entry, one that stops being a NOTE
+   removes it (CHOICE: the 303 keeps TIME and PITCH apart; here the editor keeps them in step) */
+static void step_set_time(tb_pat_t *p, uint32_t step, uint8_t t, uint8_t pe)
+{
+    int k;
+    uint32_t i;
+    if (p->time[step] == t) return;
+    if (p->time[step] == TB_NOTE) {             /* remove its pitch */
+        k = pitch_ix_of(p, step);
+        for (i = (uint32_t)k; i < 15u; i++) p->pitch[i] = p->pitch[i + 1u];
+        p->pitch[15] = TB_NOTE_DEF;
+    }
+    p->time[step] = t;
+    if (t == TB_NOTE) {                         /* insert one */
+        k = pitch_ix_of(p, step);
+        for (i = 15u; i > (uint32_t)k; i--) p->pitch[i] = p->pitch[i - 1u];
+        p->pitch[k] = pe;
+    }
+}
+static int32_t semis_cv(int32_t s) { if (s < -24) s = -24; if (s > 36) s = 36; return TB_CV_LOWC_Q16 + s * 65536 / 12; }
+static uint8_t semis_pitch(int32_t s, int acc)
+{
+    int32_t o, k;
+    if (s < -12) s = -12;
+    if (s > 24) s = 24;
+    o = (s + 12) / 12; k = (s + 12) % 12;
+    if (o == 3) { o = 2; k = 12; }
+    return TBP_MAKE((uint32_t)k, (uint32_t)o, acc, 0);
+}
+
+/* ------------------------------------------------------------------ parameters */
+static int param_get(uint8_t id)
+{
+    tb_pat_t *p = ui_pat();
+    if (id < TBK_N) return kn[id];
+    switch (id) {
+    case TBX_TEMPO: return tb_bpm;
+    case TBX_STEPS: return p->len;
+    case TBX_TRIP: return p->trip;
+    case TBX_PAT: return tb_bank.next < TB_NPAT ? tb_bank.next : ui_edit_pat();
+    case TBX_GSCALE: return tb_gen.scale;
+    case TBX_GROOT: return tb_gen.root;
+    case TBX_GDENS: return tb_gen.dens;
+    case TBX_GOCT: return tb_gen.oct;
+    case TBX_GACC: return tb_gen.acc;
+    case TBX_GSLD: return tb_gen.sld;
+    case TBX_GTIE: return tb_gen.tie;
+    case TBX_GLEN: return tb_gen.len;
+    case TBX_KBOCT: return ui_kboct;
+    case TBX_LIVEACC: return ui_liveacc;
+    case TBX_PAL: return ui_pal;
+    case TBX_SKIN: return ui_skin;
+    case TBX_PLEVEL: return tbp_set.level;
+    case TBX_PCHORD: return tbp_set.chord;
+    case TBX_PFOLLOW: return tbp_set.follow;
+    case TBX_PTONE: return tbp_set.tone;
+    case TBX_PLFOR: return tbp_set.lfo_rate;
+    case TBX_PLFOD: return tbp_set.lfo_depth;
+    case TBX_PLOCK: return tbp_set.lock;
+    case TBX_PMODE: return tbp_set.mode;
+    case TBX_EVO: return tb_evo_on;
+    case TBX_ENOTES: return tb_evo_notes;
+    case TBX_EAUTO: return tb_evo_auto;
+    case TBX_MIDICH: return ui_midich;
+    /* v1.4 drums */
+    case TBX_DPAT: return tbd_set.pat;
+    case TBX_DLEVEL: return tbd_set.level;
+    case TBX_DTUNE: return tbd_set.tune + 12;
+    case TBX_DDECAY: return tbd_set.decay;
+    case TBX_DCHANGE: return tbd_set.change;
+    case TBX_DEVERY: return tbd_set.every;
+    case TBX_DMUTATE: return tbd_set.mutate;
+    case TBX_DPOOL: return tbd_set.pool;
+    case TBX_DSWING: return tbd_set.swing;
+    case TBX_DBUSY: return tbd_set.busy;
+    case TBX_DFILL: return tbd_set.fill;
+    case TBX_DSTYLE: return tbd_set.style;
+    case TBX_DDENS: return tbd_set.dens;
+    case TBX_DSURP: return tbd_set.surprise;
+    case TBX_DLOCK: return tbd_set.lock;
+    case TBX_DDRIVE: return tbd_set.drive;
+    case TBX_DDUCK: return tbd_set.duck;
+    case TBX_DGATE: return tbd_set.gate;
+    case TBX_DLANE: return ui_dlane;
+    case TBX_DLST: return tbd_set.lst[ui_dlane & 7u];
+    case TBX_DKEYS: return tbd_set.perf;
+    case TBX_DSTEP: return ui_dstep;
+    case TBX_DCHANCE: return tbd_set.pat ? 0 : (int)tbd_cell(tbd_uch[ui_edit_pat()].c[ui_dlane & 7u], ui_dstep & 15u);
+    case TBX_DONPLAY: return tbd_set.onplay;
+    case TBX_DLLEVEL: return tbd_set.lane[ui_dlane & 7u].level;
+    case TBX_DLTUNE: return tbd_set.lane[ui_dlane & 7u].tune + 12;
+    case TBX_DLDECAY: return tbd_set.lane[ui_dlane & 7u].decay;
+    case TBX_DLSMP: return tbd_set.lane[ui_dlane & 7u].smp;
+    case TBX_CLOCK: return tbc_mode;
+    }
+    return 0;
+}
+static void pattern_select(int v)
+{
+    if (v < 0) v = 0;
+    if (v > (int)TB_NPAT - 1) v = TB_NPAT - 1;
+    tb_evo_ready = 0; tb_evo_have_undo = 0;     /* a slot change drops a queued evolve and the undo */
+    if (tbs.running) { tb_bank.next = (uint8_t)v == tbs.cur_pat ? 0xFF : (uint8_t)v; ui_message(tb_bank.next == 0xFF ? "QUEUE CLEARED" : "QUEUED: AT PATTERN END"); }
+    else { tb_bank.cur = (uint8_t)v; tb_bank.next = 0xFF; }
+    ui_dirty |= 7;
+}
+static void param_set(const tb_param_t *pp, int v)
+{
+    tb_pat_t *p = ui_pat();
+    uint8_t id = pp->id;
+    ui_pop(id);
+    if (id == TBX_TEMPO) { if (v < 40) v = 40; if (v > 300) v = 300; tb_bpm = (uint16_t)v; ui_dirty |= 3; return; }
+    if (v < pp->lo) v = pp->lo;
+    if (v > pp->hi) v = pp->hi;
+    if (id < TBK_N) { kn[id] = (uint8_t)v; tb_publish(); return; }
+    switch (id) {
+    case TBX_STEPS: p->len = (uint8_t)v; if (p->trip && p->len > 15u) p->len = 15; break;
+    case TBX_TRIP: p->trip = (uint8_t)v; if (p->trip && p->len > 15u) p->len = 15; break;
+    case TBX_PAT: pattern_select(v); return;
+    case TBX_GSCALE: tb_gen.scale = (uint8_t)v; break;
+    case TBX_GROOT: tb_gen.root = (uint8_t)v; break;
+    case TBX_GDENS: tb_gen.dens = (uint8_t)v; break;
+    case TBX_GOCT: tb_gen.oct = (uint8_t)v; break;
+    case TBX_GACC: tb_gen.acc = (uint8_t)v; break;
+    case TBX_GSLD: tb_gen.sld = (uint8_t)v; break;
+    case TBX_GTIE: tb_gen.tie = (uint8_t)v; break;
+    case TBX_GLEN: tb_gen.len = (uint8_t)v; break;
+    case TBX_KBOCT: ui_kboct = (uint8_t)v; break;
+    case TBX_LIVEACC: ui_liveacc = (uint8_t)v; break;
+    case TBX_PAL: ui_pal = (uint8_t)v; palette_set(ui_pal); ui_dirty |= 7; break;
+    case TBX_SKIN: ui_skin = (uint8_t)(v & 1); lg_invalidate(); ui_dirty |= 7; break;   /* (a full repaint in the new skin) */
+    case TBX_PLEVEL: tbp_set.level = (uint8_t)v; tbp_publish(); break;
+    case TBX_PCHORD: tbp_set.chord = (uint8_t)v; if (tbp_have) tbp_set_chord(tbp_pc_of_cv(tbp_root_cv), 0); break;
+    case TBX_PFOLLOW: tbp_set.follow = (uint8_t)v; break;
+    case TBX_PTONE: tbp_set.tone = (uint8_t)v; tbp_publish(); break;
+    case TBX_PLFOR: tbp_set.lfo_rate = (uint8_t)v; tbp_publish(); break;
+    case TBX_PLFOD: tbp_set.lfo_depth = (uint8_t)v; tbp_publish(); break;
+    case TBX_PLOCK: tbp_set.lock = (uint8_t)v; break;
+    case TBX_PMODE: tbp_set.mode = (uint8_t)v; tbp_publish(); break;
+    case TBX_EVO: tb_evo_on = (uint8_t)(v != 0); tb_evo_wraps = 0; if (!tb_evo_on) tb_evo_ready = 0; ui_dirty |= 1; break;
+    case TBX_ENOTES: tb_evo_notes = (uint8_t)(v < 1 ? 1 : v > 4 ? 4 : v); break;
+    case TBX_EAUTO: tb_evo_auto = (uint8_t)(v > 3 ? 0 : v); tb_evo_wraps = 0; break;
+    case TBX_MIDICH: ui_midich = (uint8_t)v; break;
+    /* v1.4 drums: heard from the next beat (PATTERN, as P-Vox) or at once */
+    case TBX_DPAT: tbd_set.pat = (uint8_t)v; tbd.wgen = 0; tbd.reload = 1; break;
+    case TBX_DLEVEL: tbd_set.level = (uint8_t)v; break;
+    case TBX_DTUNE: tbd_set.tune = (int8_t)(v - 12); break;
+    case TBX_DDECAY: tbd_set.decay = (uint8_t)v; break;
+    case TBX_DCHANGE: tbd_set.change = (uint8_t)v; break;
+    case TBX_DEVERY: tbd_set.every = (uint8_t)v; break;
+    case TBX_DMUTATE: tbd_set.mutate = (uint8_t)v; break;
+    case TBX_DPOOL: tbd_set.pool = (uint8_t)v; break;
+    case TBX_DSWING: tbd_set.swing = (uint8_t)v; break;
+    case TBX_DBUSY: tbd_set.busy = (uint8_t)v; break;
+    case TBX_DFILL: tbd_set.fill = (uint8_t)v; break;
+    case TBX_DSTYLE: tbd_set.style = (uint8_t)v; break;
+    case TBX_DDENS: tbd_set.dens = (uint8_t)v; break;
+    case TBX_DSURP: tbd_set.surprise = (uint8_t)v; break;
+    case TBX_DLOCK: tbd_set.lock = (uint8_t)v; break;
+    case TBX_DDRIVE: tbd_set.drive = (uint8_t)v; break;
+    case TBX_DDUCK: tbd_set.duck = (uint8_t)v; break;
+    case TBX_DGATE: tbd_set.gate = (uint8_t)v; break;
+    case TBX_DLANE: ui_dlane = (uint8_t)v; break;
+    case TBX_DLST: tbd_set.lst[ui_dlane & 7u] = (uint8_t)v; break;
+    case TBX_DKEYS: tbd_set.perf = (uint8_t)v; break;
+    case TBX_DSTEP: ui_dstep = (uint8_t)v; break;
+    case TBX_DCHANCE: {
+        uint32_t pp = ui_edit_pat(), l = ui_dlane & 7u;
+        (void)tbd_edit_user(pp);
+        tbd_uch[pp].c[l] = tbd_put(tbd_uch[pp].c[l], ui_dstep & 15u, (uint32_t)v);
+        tbd_edit_done(pp);
+    } break;
+    case TBX_DONPLAY: tbd_set.onplay = (uint8_t)v; if (!v) tbd_restore(); break;
+    case TBX_DLLEVEL: tbd_set.lane[ui_dlane & 7u].level = (uint8_t)v; break;
+    case TBX_DLTUNE: tbd_set.lane[ui_dlane & 7u].tune = (int8_t)(v - 12); break;
+    case TBX_DLDECAY: tbd_set.lane[ui_dlane & 7u].decay = (uint8_t)v; break;
+    case TBX_DLSMP: tbd_set.lane[ui_dlane & 7u].smp = (uint8_t)v; tbd_audition(ui_dlane & 7u, 2); break;
+    case TBX_CLOCK: tbc_mode = (uint8_t)v; break;
+    default: return;                            /* (read-only) */
+    }
+    ui_dirty |= 6;
+}
+static void param_turn(const tb_param_t *pp, int32_t e)
+{
+    int step = (pp->fmt == FMT_NUM || pp->fmt == FMT_TUNE) && pp->hi > 100 ? 1 : 1;
+    if (pp->id == TBX_NONE) return;
+    param_set(pp, param_get(pp->id) + e * step);
+}
+static void sk_cpy(char *d, const char *s, uint32_t n);
+static void sk_dpat_name(char *b, uint32_t v);
+static void tb_ro_text(uint8_t id, char *b);
+static const char *const NOTE_NAME[13] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C"};
+static void u2s(char *b, int v)                 /* small itoa, signed */
+{
+    char t[12];
+    int n = 0, neg = v < 0;
+    uint32_t u = neg ? (uint32_t)-v : (uint32_t)v;
+    do { t[n++] = (char)('0' + u % 10u); u /= 10u; } while (u);
+    if (neg) *b++ = '-';
+    while (n) *b++ = t[--n];
+    *b = 0;
+}
+static void param_text(const tb_param_t *pp, char *b)
+{
+    int v = param_get(pp->id);
+    static const char *const MUF[] = {"OFF", "SOFT", "HARD"}, *const SWP[] = {"FAST", "NORMAL", "SLOW"},
+                             *const ACS[] = {"OFF+HI RES", "ON+HI RES", "ON NORMAL"};
+    b[0] = 0;
+    switch (pp->fmt) {
+    case FMT_NUM: u2s(b, v); break;
+    case FMT_BASS: if (tb_bass_on) u2s(b, v); else { s_cpy(b, "OFF "); u2s(b + 4, v); } break;   /* v1.5: OFF keeps the amount */
+    case FMT_WAVE: s_cpy(b, v ? "SQUARE" : "SAW"); break;
+    case FMT_OFFON: s_cpy(b, v ? "ON" : "OFF"); break;
+    case FMT_MUF: s_cpy(b, MUF[v % 3]); break;
+    case FMT_SWEEP: s_cpy(b, SWP[v % 3]); break;
+    case FMT_ACCSW: s_cpy(b, ACS[v % 3]); break;
+    case FMT_SCALE: s_cpy(b, TB_SCALE_NAME[v % TBS_N]); break;
+    case FMT_ROOT: s_cpy(b, NOTE_NAME[v % 12]); break;
+    case FMT_PCT: u2s(b, v); s_cat(b, "%"); break;
+    case FMT_BPM: u2s(b, v); break;
+    case FMT_TUNE: { int c = (v - 64) * 700 / 64; if (c > 0) { b[0] = '+'; u2s(b + 1, c); } else u2s(b, c); s_cat(b, "C"); } break;
+    case FMT_MODEL: s_cpy(b, v ? "DEVILFISH" : "ORIGINAL"); break;
+    case FMT_PAT: u2s(b, v + 1); if (tb_bank.next < TB_NPAT) s_cat(b, " NEXT"); break;
+    case FMT_SOCT: s_cpy(b, v == 0 ? "DOWN" : v == 1 ? "MID" : "UP"); break;
+    case FMT_PAL: s_cpy(b, PALETTES[v % NPALETTES].name); break;
+    case FMT_CH: if (v) u2s(b, v); else s_cpy(b, "OMNI"); break;
+    /* v1.4 */
+    case FMT_DPAT:
+        if (!v) { s_cpy(b, "USER "); u2s(b + 5, ui_edit_pat() + 1); }
+        else sk_dpat_name(b, (uint32_t)v);
+        break;
+    case FMT_SEMI: if (v > 12) { b[0] = '+'; u2s(b + 1, v - 12); } else u2s(b, v - 12); break;
+    case FMT_DDEC: u2s(b, v - 64); if (v == 64) s_cpy(b, "AS SET"); break;
+    case FMT_CHANGE: { static const char *const T[] = {"OFF", "NEXT", "RANDOM", "GEN"}; s_cpy(b, T[v & 3]); } break;
+    case FMT_EVERY: if (!v) s_cpy(b, "PATTERN"); else { u2s(b, 4 << (v - 1)); s_cat(b, " BARS"); } break;
+    case FMT_MUTATE: { static const char *const T[] = {"OFF", "SHIFT", "MORPH"}; s_cpy(b, T[v % 3]); } break;
+    case FMT_POOL: if (v >= 11) s_cpy(b, "ALL 48"); else { s_cpy(b, "1-"); u2s(b + 2, v + 2); } break;
+    case FMT_BUSY: { static const char *const T[] = {"OFF", "HALF", "AS IS", "8THS", "16THS"}; s_cpy(b, T[v % 5]); } break;
+    case FMT_FILL: { static const char *const T[] = {"OFF", "ROLL", "TOMS", "AUTO"}; s_cpy(b, T[v & 3]); } break;
+    case FMT_STYLE: if (!v) s_cpy(b, "AUTO"); else s_cpy(b, TBD_GENRE_NAME[(v - 1) & 3]); break;
+    case FMT_DENS: { static const char *const T[] = {"SPARSE", "LOW", "MID", "HIGH", "FULL"}; s_cpy(b, T[v % 5]); } break;
+    case FMT_GATE: { static const char *const T[] = {"OFF", "1/16", "1/8"}; s_cpy(b, T[v % 3]); } break;
+    case FMT_LANE: u2s(b, v + 1); s_cat(b, " "); s_cat(b, TBD_LANE_NAME[v & 7]); break;
+    case FMT_LST: { static const char *const T[] = {"PLAY", "MUTE", "SOLO"}; s_cpy(b, T[v % 3]); } break;
+    case FMT_STEP: u2s(b, v + 1); break;
+    case FMT_CHANCE: { static const char *const T[] = {"100%", "75%", "50%", "25%"}; s_cpy(b, T[v & 3]); } break;
+    case FMT_LDEC: if (v >= 127) s_cpy(b, "NATURAL"); else u2s(b, v); break;
+    case FMT_SMP:                               /* 0 AUTO (+ the genre's sound now), 1.. a sound */
+        if (v == 0 || v > (int)TBD_NSMP) { s_cpy(b, "AUTO "); sk_cpy(b + 5, TBD_SMP[tbd_lane_smp(ui_dlane)].name, 9); }
+        else sk_cpy(b, TBD_SMP[v - 1].name, 14);
+        break;
+    case FMT_CLOCK: { static const char *const T[] = {"INT", "EXT", "AUTO"}; s_cpy(b, T[v % 3]); } break;
+    case FMT_RO: tb_ro_text(pp->id, b); break;
+    case FMT_SKIN: s_cpy(b, v ? "LARGE" : "CLASSIC"); break;
+    case FMT_CHORD: { static const char *const T[] = {"AUTO", "5TH", "MIN", "MAJ", "SUS2", "SUS4", "MIN7", "7TH"}; s_cpy(b, T[v % TBP_CH_N]); } break;
+    case FMT_FOLLOW: { static const char *const T[] = {"NOTE", "1/8", "1/4", "BAR", "HOLD", "PROG"}; s_cpy(b, T[v % TBP_FOL_N]); } break;
+    case FMT_PLOCK: { static const char *const T[] = {"OFF", "SOUND", "ALL"}; s_cpy(b, T[v % TBP_LOCK_N]); } break;
+    case FMT_PMODE: { static const char *const T[] = {"PAD", "STAB", "STRUM", "ARP"}; s_cpy(b, T[v % TBP_MD_N]); } break;
+    case FMT_NOTES: u2s(b, (int)(v < 1u ? 1u : v > 4u ? 4u : v)); break;
+    case FMT_AUTO: { static const char *const T[] = {"OFF", "4 BARS", "8 BARS", "16 BARS"}; s_cpy(b, T[v & 3u]); } break;
+    default: break;
+    }
+}
+
+/* ------------------------------------------------------------------ screen: the HV-303 panel skins (tb303_skin.c) */
+#include "tb303_skin.c"
+static uint8_t ui_pop_id SK_BSS;                 /* (parameter id + 1; 0 = none) */
+static uint32_t ui_pop_until SK_BSS;
+static void ui_pop(uint8_t id) { ui_pop_id = (uint8_t)(id + 1u); ui_pop_until = fm1_ms + 1200u; }
+static const tb_param_t TB_P_TEMPO = {"TEMPO", TBX_TEMPO, 0, 0, FMT_BPM}, TB_P_VOL = {"VOLUME", TBK_VOLUME, 0, 127, FMT_NUM};
+static const tb_param_t *param_find(uint8_t id)
+{
+    uint32_t pg, i;
+    if (id == TBX_TEMPO) return &TB_P_TEMPO;
+    if (id == TBK_VOLUME) return &TB_P_VOL;
+    for (pg = 0; pg < PG_N; pg++)
+        for (i = 0; i < 4u; i++)
+            if (PG_PARAM[pg][i].id == id) return &PG_PARAM[pg][i];
+    return 0;
+}
+static void sk_cpy(char *d, const char *s, uint32_t n) { uint32_t i = 0; while (s[i] && i + 1u < n) { d[i] = s[i]; i++; } d[i] = 0; }
+static void sk_dpat_name(char *b, uint32_t v)   /* a factory drum pattern: ACID 1 .. TRANCE 12 */
+{
+    s_cpy(b, TBD_GENRE_NAME[((v - 1u) / TBD_NFAC) & 3u]); s_cat(b, " "); u2s(b + s_len(b), (int)((v - 1u) % TBD_NFAC) + 1);
+}
+static void u2s_pct(char *b, uint32_t num, uint32_t den) { u2s(b, den ? (int)((num * 100u + den / 2u) / den) : 0); s_cat(b, "%"); }
+/* the SYSTEM page: CPU per core (the block timer: the share of the 5.8 ms half), the cores, the clock input */
+static void tb_ro_text(uint8_t id, char *b)
+{
+    b[0] = 0;
+    switch (id) {
+    case TBX_CPU0:
+#ifndef DINGHY_HOST
+        u2s_pct(b, (uint32_t)bt.avg_all, BT_DEADLINE_US * 24u); s_cat(b, " MAX ");
+        u2s_pct(b + s_len(b), bt.max_all, BT_DEADLINE_US * 24u);
+#else
+        s_cpy(b, "(HOST)");
+#endif
+        break;
+    case TBX_CPU1:
+        if (tb_c2 != TB_C2_OK) s_cpy(b, "OFF");
+        else if (!tb_drums_c1) s_cpy(b, "IDLE");
+        else u2s_pct(b, tb_c1_avg, BT_DEADLINE_US * 24u);
+        break;
+    case TBX_CORES:
+        s_cpy(b, tb_c2 == TB_C2_OK ? "2 CORES" : tb_c2 == TB_C2_HELD ? "1 CORE LATE" : tb_c2 == TB_C2_NONE ? "1 CORE" : "1 CORE FAIL");
+        break;
+    case TBX_EXTIN:
+        if (tbc_follow() && tbc.T > 0) { uint32_t x = tbc_bpm_x10(); s_cpy(b, "EXT "); u2s(b + 4, (int)(x / 10u)); s_cat(b, "."); u2s(b + s_len(b), (int)(x % 10u)); }
+        else if (tbc_mode == TBC_EXT) s_cpy(b, "EXT: WAITING");
+        else s_cpy(b, "INT");
+        break;
+    }
+}
+static int sk_ext(void) { return tbc_mode != TBC_INT && tbc_follow() && tbc.T > 0; }
+static uint32_t sk_bpm(void) { return sk_ext() ? (tbc_bpm_x10() + 5u) / 10u : tb_bpm; }
+/* the drum grid: the programmed pattern (DRUM STEP: what it edits) or the playing copy; 1 hit, 2 ghost, |4 accent,
+ * |8 a chance below 100 % */
+static void sk_drum_steps(uint8_t *st, int programmed)
+{
+    uint32_t l = ui_dlane & 7u, i, w, ch = 0;
+    if (!programmed) w = tbd.wp.v[l];
+    else if (tbd_set.pat) w = TBD_FAC[tbd_set.pat - 1u].v[l];
+    else { w = tbd_user[ui_edit_pat()].v[l]; ch = tbd_uch[ui_edit_pat()].c[l]; }
+    for (i = 0; i < 16u; i++) {
+        uint32_t v = tbd_cell(w, i);
+        st[i] = (uint8_t)((v == 1u ? 2u : v ? 1u : 0u) | (v == 3u ? 4u : 0u) | (tbd_cell(ch, i) ? 8u : 0u));
+    }
+}
+static void sk_step_code(const tb_pat_t *p, uint32_t i, uint8_t *code, uint8_t *pe_out)
+{
+    uint8_t t = p->time[i], c = (uint8_t)(t == TB_NOTE ? 1u : t == TB_TIE ? 2u : 0u);
+    int k = pitch_ix_of(p, i);
+    *pe_out = 0;
+    if (t == TB_NOTE && k >= 0) { uint8_t pe = p->pitch[k & 15]; *pe_out = pe; if (pe & TBP_ACC) c |= 4u; if (pe & TBP_SLD) c |= 8u; }
+    if (i >= tb_len(p)) c |= 0x80u;
+    *code = c;
+}
+/* the overlay title, fitted to the screen's 23 characters (sk_mid.title[24]; SKF_S is ~9.7 px a character on the
+ * 226 px line). v1.4: the suffix (REC/PLAY, the pattern, EXT) is kept whole; to fit, " PLAY" goes first, then a
+ * leading "DRUM " (PERFORM: "PERF"), and only then is the page name cut. (v1.3 wrote "SETUP  v1.3-3030 PLAY P16" into a 24-byte buffer:
+ * 26 bytes, a 2-byte stack overrun on the SETUP page while playing patterns 10..16; fixed here.) */
+#define TB_TITLE_MAX 23u
+static void tb_title(char *b, int ext)          /* b: 48 bytes; out: <= TB_TITLE_MAX characters */
+{
+    char base[32], suf[20];
+    uint32_t nb, ns;
+    s_cpy(base, PG_TITLE[ui_page]);
+    if (ui_page >= PG_DF1 && ui_page <= PG_DF2 && !kn[TBK_MODEL]) s_cat(base, " OFF");   /* (ORIGINAL: they act in DEVILFISH only; BASS on 3/3 acts in both) */
+    if (ui_page == PG_DRUMS) s_cat(base, tbd_set.on ? " ON" : " OFF");
+    if (ui_page == PG_DDRIFT) s_cat(base, tbd_set.drift ? " ON" : " OFF");
+    if (ui_page == PG_PAD1 || ui_page == PG_PAD2) s_cat(base, tbp_set.on ? " ON" : " OFF");
+    if (ui_page == PG_GEN3) {                                      /* SEL=NEW / SEL=EVOLVE, shortened to fit 23 chars */
+        s_cpy(base, tb_evo_on ? "ACID GEN 3/3 SEL=EVOLVE" : "ACID GEN 3/3 SEL=NEW");
+    }
+    if (ui_page == PG_GROOVE && tbd.brk) s_cat(base, tbd.brk == 1u ? " BREAK" : " BUILD");
+    if (ui_page == PG_PERF || ui_page == PG_DSTEP || ui_page == PG_DLANE) { s_cat(base, " "); s_cat(base, TBD_LANE_NAME[ui_dlane & 7u]); }
+    s_cpy(suf, ui_rec ? " REC P" : tbs.running ? " PLAY P" : " P");
+    u2s(suf + s_len(suf), ui_edit_pat() + 1);
+    if (ext) s_cat(suf, " EXT");
+    nb = s_len(base); ns = s_len(suf);
+    if (nb + ns > TB_TITLE_MAX && !ui_rec && tbs.running) { s_cpy(suf, suf + 5); ns = s_len(suf); }   /* " PLAY P3" -> " P3" */
+    if (nb + ns > TB_TITLE_MAX && nb > 5u && base[0] == 'D' && base[1] == 'R' && base[2] == 'U' && base[3] == 'M' && base[4] == ' ') { s_cpy(base, base + 5); nb -= 5u; }
+    if (nb + ns > TB_TITLE_MAX && ui_page == PG_PERF) { s_cpy(base + 4, base + 7); nb -= 3u; }     /* "PERFORM O-HAT" -> "PERF O-HAT" */
+    if (nb + ns > TB_TITLE_MAX && ui_page == PG_GEN3) {
+        s_cpy(base, tb_evo_on ? "GEN 3/3 SEL=EVOLVE" : "GEN 3/3 SEL=NEW"); nb = s_len(base);
+        if (nb + ns > TB_TITLE_MAX) { s_cpy(base, "ACID GEN 3/3"); nb = s_len(base); }
+    }
+    if (nb + ns > TB_TITLE_MAX) { nb = TB_TITLE_MAX - ns; base[nb] = 0; }
+    s_cpy(b, base); s_cat(b, suf);
+}
+#ifdef DINGHY_HOST
+static void tb_title_check(void)                /* every page x REC/PLAY/stop x pattern 1..16 x lane x EXT x on/off states */
+{
+    char b[48], worst[48] = "";
+    uint8_t sp = ui_page, sr = ui_rec, sl = ui_dlane, so = tbd_set.on, sd = tbd_set.drift, sb = tbd.brk, sm = kn[TBK_MODEL], run = tbs.running;
+    uint8_t sc = tb_bank.cur, scp = tbs.cur_pat, spo = tbp_set.on, se = tb_evo_on;
+    uint32_t n = 0, cut = 0, mx = 0, pg, m, pat, l, e, v;
+    for (pg = 0; pg < PG_N; pg++) for (m = 0; m < 3; m++) for (pat = 0; pat < 16; pat++) for (l = 0; l < 8; l++) for (e = 0; e < 2; e++) for (v = 0; v < 3; v++) {
+        ui_page = (uint8_t)pg; ui_rec = m == 2; tbs.running = m >= 1; tb_bank.cur = (uint8_t)pat; tbs.cur_pat = (uint8_t)pat; ui_dlane = (uint8_t)l;
+        tbd_set.on = tbd_set.drift = (uint8_t)(v & 1); tbd.brk = (uint8_t)v; kn[TBK_MODEL] = (uint8_t)(v & 1); tbp_set.on = (uint8_t)(v & 1);
+        tb_evo_on = (uint8_t)(v & 1);
+        tb_title(b, (int)e); n++;
+        if (s_len(b) > mx) { mx = s_len(b); s_cpy(worst, b); }
+        if (s_len(b) > TB_TITLE_MAX) cut++;
+        if (pg == PG_DSTEP && m == 2 && pat == 15 && l == 4 && e == 1 && v == 0) printf("title: worst-case DRUM STEP: \"%s\"\n", b);
+        if (pg == PG_SETUP && m == 1 && pat == 15 && e == 1 && l == 0 && v == 0) printf("title: SETUP playing P16 EXT: \"%s\"\n", b);
+        if (pg == PG_PERF && m == 2 && pat == 15 && l == 4 && e == 1 && v == 0) printf("title: PERFORM REC P16 EXT: \"%s\"\n", b);
+    }
+    printf("title: %u combinations, longest %u chars (\"%s\"), %u over %u: %s\n", n, mx, worst, cut, TB_TITLE_MAX, cut ? "FAIL" : "PASS");
+    ui_page = sp; ui_rec = sr; ui_dlane = sl; tbd_set.on = so; tbd_set.drift = sd; tbd.brk = sb; kn[TBK_MODEL] = sm; tbs.running = run; tb_bank.cur = sc; tbs.cur_pat = scp; tbp_set.on = spo; tb_evo_on = se;
+}
+#endif
+static void sk_build(void)
+{
+    const tb_pat_t *p = ui_pat();
+    int df = kn[TBK_MODEL] != 0, skin_page, i, overlay;
+    uint8_t pe = 0, code = 0;
+    const tb_param_t *pp;
+    char b[48];
+    if (ui_pop_id && (int32_t)(ui_pop_until - fm1_ms) <= 0) ui_pop_id = 0;
+    if (ui_msg && (int32_t)(ui_msg_until - fm1_ms) <= 0) ui_msg = 0;
+    skin_page = ui_page <= PG_PANEL_B || (df && ui_page >= PG_DF1 && ui_page <= PG_DF3);
+    overlay = !skin_page;
+    memset(&sk_top, 0, sizeof sk_top); memset(&sk_mid, 0, sizeof sk_mid); memset(&sk_low, 0, sizeof sk_low);
+    /* top */
+    sk_top.model = (uint8_t)df; sk_top.wave = kn[TBK_WAVE];
+    for (i = 0; i < 6; i++) sk_top.k[i] = kn[SK_TOPK[i]];
+    for (i = 0; i < 4; i++) sk_top.act[i] = skin_page ? PG_PARAM[ui_page][i].id : SK_NONE;
+    sk_top.pop_id = SK_NONE; sk_mid.pop_id = SK_NONE;
+    if (ui_pop_id && (pp = param_find((uint8_t)(ui_pop_id - 1u))) != 0) {
+        param_text(pp, b);
+        sk_top.pop_id = (uint8_t)(ui_pop_id - 1u); sk_cpy(sk_top.pop, b, sizeof sk_top.pop);
+        sk_mid.pop_id = (uint8_t)(ui_pop_id - 1u); sk_cpy(sk_mid.pop, b, sizeof sk_mid.pop);
+    }
+    /* middle */
+    sk_mid.model = (uint8_t)df; sk_mid.overlay = (uint8_t)overlay; sk_mid.vol = kn[TBK_VOLUME]; sk_mid.bpm = (uint16_t)sk_bpm();
+    sk_mid.ext = (uint8_t)sk_ext();
+    sk_mid.mode_pos = (uint8_t)(ui_rec || ui_page == PG_STEP ? 3u : 2u);           /* PLAY or WRITE (PATTERN) */
+    for (i = 0; i < 9; i++) sk_mid.df[i] = kn[SK_DFK[i]];
+    for (i = 0; i < 4; i++) sk_mid.act[i] = sk_top.act[i];
+    if (ui_msg) sk_cpy(sk_mid.msg, ui_msg, sizeof sk_mid.msg);
+    sk_mid.ncur = 0xFF; sk_mid.nplay = 0xFF;
+    if (overlay) {
+        tb_title(b, sk_ext());
+        sk_cpy(sk_mid.title, b, sizeof sk_mid.title);
+        if (ui_page == PG_STEP) {
+            uint32_t s = ui_cursor;
+            int k = pitch_ix_of(p, s);
+            sk_cpy(sk_mid.name[0], "CURSOR", 18); s_cpy(b, ""); u2s(b, (int)s + 1); s_cat(b, "/"); u2s(b + s_len(b), tb_len(p)); sk_cpy(sk_mid.val[0], b, 14);
+            sk_cpy(sk_mid.name[1], "K2 TIME", 18); sk_cpy(sk_mid.val[1], p->time[s] == TB_NOTE ? "NOTE" : p->time[s] == TB_TIE ? "TIE" : "REST", 14);
+            sk_cpy(sk_mid.name[2], "K1 PITCH", 18); sk_cpy(sk_mid.name[3], "K3 ACC  K4 SLIDE", 18);
+            if (k >= 0) {
+                uint8_t q = p->pitch[k];
+                s_cpy(b, NOTE_NAME[TBP_KEY(q) % 13u]); s_cat(b, TBP_OCT(q) == 0 ? " DOWN" : TBP_OCT(q) == 2 ? " UP" : "");
+                if (TBP_KEY(q) == 12u) s_cat(b, "+");
+                sk_cpy(sk_mid.val[2], b, 14);
+                s_cpy(b, (q & TBP_ACC) ? "ACC " : ""); s_cat(b, (q & TBP_SLD) ? "SLIDE" : ""); if (!b[0]) s_cpy(b, "-");
+                sk_cpy(sk_mid.val[3], b, 14);
+            } else { sk_cpy(sk_mid.val[2], "-", 14); sk_cpy(sk_mid.val[3], "-", 14); }
+            sk_mid.ncur = (uint8_t)s;
+        } else
+            for (i = 0; i < 4; i++) {
+                pp = &PG_PARAM[ui_page][i];
+                if (pp->id == TBX_NONE) continue;
+                sk_cpy(sk_mid.name[i], pp->name, 18);
+                param_text(pp, b); sk_cpy(sk_mid.val[i], b, 14);
+            }
+        if (ui_page == PG_STEP || ui_page == PG_SEQ) {
+            sk_mid.grid = 1;
+            for (i = 0; i < 16; i++) { sk_step_code(p, (uint32_t)i, &code, &pe); sk_mid.steps[i] = code; }
+            if (tbs.running) sk_mid.nplay = tbs.play_step;
+        }
+        if (ui_page >= PG_DRUMS && ui_page <= PG_DLANE) {  /* v1.4 drum grid; v1.7: not on the PAD pages */
+            sk_mid.grid = 1;
+            sk_drum_steps(sk_mid.steps, ui_page == PG_DSTEP);
+            if (tbs.running) sk_mid.nplay = tbd.pos;
+            if (ui_page == PG_DSTEP) sk_mid.ncur = ui_dstep;
+        }
+    }
+    /* keyboard LEDs: playing (or editing a step) = that step's note, accent, slide, up / down;
+       stopped = the pattern on the white keys (1..8) and its section (A = 1..8, B = 9..16) */
+    sk_low.model = (uint8_t)df;
+    if (tbs.running || ui_page == PG_STEP) {
+        uint32_t s = tbs.running ? tbs.play_step : ui_cursor;
+        if (s < 16u) {
+            sk_step_code(p, s, &code, &pe);
+            if ((code & 3u) == 1u) {
+                sk_low.keyled = (uint16_t)(1u << (TBP_KEY(pe) % 13u));
+                if (TBP_OCT(pe) == 2u) sk_low.leds |= SKL_UP;
+                if (TBP_OCT(pe) == 0u) sk_low.leds |= SKL_DOWN;
+                if (code & 4u) sk_low.leds |= SKL_ACC;
+                if (code & 8u) sk_low.leds |= SKL_SLD;
+            }
+        }
+    } else {
+        uint32_t pt = ui_edit_pat();
+        sk_low.keyled = (uint16_t)(1u << SK_WHITE_SEMI[pt & 7u]);
+    }
+    sk_low.leds |= (uint8_t)(ui_edit_pat() < 8u ? SKL_SECA : SKL_SECB);
+    if (tbs.running && tbs.ht < 6u) sk_low.leds |= SKL_RUN;
+    if (!ui_rec) sk_low.leds |= SKL_NORMAL;
+}
+#include "tb303_large.c"         /* v1.6: the LARGE skin */
+#if BOARD_SMK37
+static void pads_update(void)       /* SMK-37 pads: the 16 steps, as before */
+{
+    const tb_pat_t *p = ui_pat();
+    uint32_t i, n = tb_len(p);
+    int k = 0;
+    if (ui_sec == SEC_DRUM) {           /* v1.4: the lane's steps: dim ghost, lit hit, bright accent; white = the drum position */
+        static const uint8_t LC[8][3] = {{90, 20, 0}, {70, 70, 0}, {90, 0, 60}, {0, 70, 70}, {0, 40, 90}, {50, 50, 90}, {0, 90, 20}, {80, 40, 20}};
+        uint8_t st[16];
+        uint32_t l = ui_dlane & 7u;
+        sk_drum_steps(st, 1);
+        for (i = 0; i < 16u; i++) {
+            uint32_t sh = (st[i] & 3u) == 2u ? 3u : (st[i] & 4u) ? 0u : (st[i] & 3u) ? 1u : 8u;
+            uint8_t r = sh < 8u ? (uint8_t)(LC[l][0] >> sh) : 0, g = sh < 8u ? (uint8_t)(LC[l][1] >> sh) : 0, b = sh < 8u ? (uint8_t)(LC[l][2] >> sh) : 0;
+            if (tbs.running && tbd.pos == i) { r = 120; g = 120; b = 120; }
+            else if (ui_page == PG_DSTEP && ui_dstep == i) { r = (uint8_t)(r | 30); g = (uint8_t)(g | 30); b = (uint8_t)(b | 30); }
+            padled_set(i, r, g, b);
+        }
+        padled_flush();
+        return;
+    }
+    for (i = 0; i < 16u; i++) {
+        uint8_t t = p->time[i], r = 0, g = 0, b = 0;
+        if (i < n && t == TB_NOTE) { uint8_t pe = p->pitch[k++ & 15]; g = 40; if (pe & TBP_ACC) { r = 90; g = 10; } if (pe & TBP_SLD) b = 70; }
+        else if (i < n && t == TB_TIE) { g = 12; b = 12; }
+        if (tbs.running && tbs.play_step == i) { r = 120; g = 120; b = 120; }
+        else if (ui_page == PG_STEP && ui_cursor == i) { r = r ? r : 30; g = g ? g : 30; b = 60; }
+        padled_set(i, r, g, b);
+    }
+    padled_flush();
+}
+#endif
+static void ui_draw(void)
+{
+#if BOARD_SMK37
+    if (ui_dirty & 4) pads_update();
+#endif
+    sk_build();
+    if (ui_skin) { lg_build(); lg_present(); }    /* v1.6: LARGE (tb303_large.c) */
+    else sk_present();
+    ui_dirty = 0;
+}
+
+/* ------------------------------------------------------------------ storage */
+static void tb_defaults(void)
+{
+    uint32_t i;
+    static const uint8_t KN0[TBK_N] = {
+        [TBK_CUTOFF] = 40, [TBK_RESO] = 100, [TBK_ENVMOD] = 70, [TBK_DECAY] = 50, [TBK_ACCENT] = 90, [TBK_TUNE] = 64,
+        [TBK_WAVE] = 0, [TBK_VOLUME] = 100,
+        /* DEVILFISH defaults: the DFM p.8 "stock sound" settings (overdrive low, tracking 0, soft attack 0 = 0.3 ms,
+           slide at the stock time, decays at their stock-like points, muffler off, sweep normal, accent sweep on) */
+        [TBK_DF_DRIVE] = 25, [TBK_DF_TRACK] = 0, [TBK_DF_SOFTATK] = 0, [TBK_DF_SLIDE] = 0, [TBK_DF_NDECAY] = 90,
+        [TBK_DF_ADECAY] = 60, [TBK_DF_VEGDECAY] = 64, [TBK_DF_MUFFLER] = 0, [TBK_DF_SWEEP] = 1, [TBK_DF_ACCSW] = 2,
+        [TBK_MODEL] = 0, [TBK_BASS] = 0};       /* v1.4: BASS 0 = v1.3's sound (Hans) */
+    memcpy(kn, KN0, sizeof kn);
+    tb_bass_on = 1;                             /* v1.5 CHOICE: a fresh unit has BASS ON (at 0), so the knob acts at once */
+    tb_bpm = 125;
+    tbc_mode = TBC_AUTO;
+    tbd_defaults();
+    tbp_defaults();                             /* v1.7: pad OFF */
+    tb_evo_on = 0; tb_evo_notes = 2; tb_evo_auto = 0; tb_evo_have_undo = 0; tb_evo_ready = 0; tb_evo_applied = 0; tb_evo_wraps = 0;
+    for (i = 0; i < TB_NPAT; i++) {             /* factory: 16 generated acid lines, fixed seeds (the same on every unit) */
+        tb_gen_t g = tb_gen;
+        g.scale = (uint8_t)(i % TBS_N);
+        g.root = (uint8_t)((i * 5u) % 12u);
+        if (i == 0) { g.scale = TBS_ACID; g.root = 0; }
+        tb_generate(&tb_bank.pat[i], &g, 0x303u + i * 7919u);
+    }
+    tb_bank.cur = 0; tb_bank.next = 0xFF; tb_bank.transpose = 0;
+}
+#define TB_BLOB 2u      /* FM-1 0xF6000, SMK 0xA0000: not used by P-Vox (blobs 0, 5, 6, 7 + settings); STORE_MAGIC "T303" */
+static tb_save_t tb_sv;
+static uint8_t tb_migrated;                     /* loaded an older record (the screen says so once): 1 v1.3, 2 v1.4 */
+static int tb_load_drums(void)                  /* v2: the drum lane's settings and the 16 USER patterns, checked */
+{
+    uint32_t l;
+    tbd_set = tb_sv.dset;
+    if (tbd_set.pat >= TBD_NPAT) tbd_set.pat = 1;
+    if (tbd_set.tune < -12 || tbd_set.tune > 12) tbd_set.tune = 0;
+    if (tbd_set.change > 3u) tbd_set.change = 0;
+    if (tbd_set.every > 5u) tbd_set.every = 2;
+    if (tbd_set.mutate > 2u) tbd_set.mutate = 0;
+    if (tbd_set.pool > 11u) tbd_set.pool = 10;
+    if (tbd_set.swing < 50u || tbd_set.swing > 75u) tbd_set.swing = 50;
+    if (tbd_set.busy > 4u) tbd_set.busy = 2;
+    if (tbd_set.fill > 3u) tbd_set.fill = TBD_FILL_AUTO;
+    if (tbd_set.style > 4u) tbd_set.style = 0;
+    if (tbd_set.dens > 4u) tbd_set.dens = 2;
+    if (tbd_set.gate > 2u) tbd_set.gate = 0;
+    tbd_set.onplay = 0; tbd_set.perf = 0;       /* (not kept, as P-Vox) */
+    for (l = 0; l < TBD_NL; l++) {
+        if (tbd_set.lane[l].smp > TBD_NSMP) tbd_set.lane[l].smp = 0;   /* (SOUND AUTO) */
+        if (tbd_set.lane[l].tune < -12 || tbd_set.lane[l].tune > 12) tbd_set.lane[l].tune = 0;
+        if (tbd_set.lst[l] > 2u) tbd_set.lst[l] = 0;
+    }
+    memcpy(tbd_user, tb_sv.duser, sizeof tbd_user);
+    memcpy(tbd_uch, tb_sv.duch, sizeof tbd_uch);
+    for (l = 0; l < 16u; l++) tbd_ustyle[l] = tb_sv.dustyle[l] & 3u;
+    tbc_mode = tb_sv.clock < TBC_NMODE ? tb_sv.clock : TBC_AUTO;
+    tbd.reload = 1;
+    return 0;
+}
+static int tb_load(void)
+{
+    {
+        tb_save_v3_t v3;
+        if (blob_load(TB_BLOB, &tb_sv, sizeof tb_sv) == 0 && tb_sv.ver == TB_SAVE_VER) {
+            tb_load_drums();
+            tbp_set = tb_sv.pad;
+            tbp_clamp_set();
+            tbp_publish();
+        } else {
+        tb_save_v4_t v4;
+        if (blob_load(TB_BLOB, &v4, sizeof v4) == 0 && v4.ver == TB_SAVE_VER4) {
+            memset(&tb_sv, 0, sizeof tb_sv);
+            memcpy(&tb_sv, &v4, sizeof v4);
+            tb_sv.ver = TB_SAVE_VER;
+            tb_sv.evo = 0; tb_sv.evo_notes = 2; tb_sv.evo_auto = 0;   /* v1.8: older saves load EVOLVE OFF */
+            tb_load_drums();
+            tbp_set = tb_sv.pad;
+            tbp_clamp_set();
+            tbp_publish();
+#ifdef DINGHY_HOST
+            printf("save: v1.7 record (ver 4, %u B) migrated to ver %u, EVOLVE OFF\n", (unsigned)sizeof v4, (unsigned)TB_SAVE_VER);
+#endif
+        } else if (blob_load(TB_BLOB, &v3, sizeof v3) == 0 && (v3.ver == 2u || v3.ver == TB_SAVE_VER3)) {
+            memset(&tb_sv, 0, sizeof tb_sv);
+            memcpy(&tb_sv, &v3, sizeof v3);     /* prefix is the v3 record */
+            if (v3.ver == 2u) {                 /* v1.4: BASS OFF (Hans), the amount kept */
+                tb_sv.bass_on = 0; tb_migrated = 2;
+#ifdef DINGHY_HOST
+                printf("save: v1.4 record (ver 2, %u B) migrated to ver %u, BASS OFF (amount %u kept)\n", (unsigned)sizeof v3, (unsigned)TB_SAVE_VER, (unsigned)tb_sv.kn[TBK_BASS]);
+#endif
+            }
+            tb_sv.ver = TB_SAVE_VER;
+            tb_load_drums();
+            tbp_defaults();                     /* v1.7: older saves load with the pad OFF */
+        } else {                                /* v1.3 (ver 1, a shorter record): migrate, the v1.4 parts at their defaults */
+        static tb_save_v1_t v1;
+        if (blob_load(TB_BLOB, &v1, sizeof v1) || v1.ver != 1u) return -1;
+        memset(&tb_sv, 0, sizeof tb_sv);
+        tb_sv.ver = TB_SAVE_VER;
+        memcpy(tb_sv.kn, v1.kn, TBK_N_V1);
+        tb_sv.kn[TBK_BASS] = 0;                 /* BASS 0: the v1.3 sound */
+        tb_sv.kboct = v1.kboct; tb_sv.liveacc = v1.liveacc; tb_sv.pal = v1.pal; tb_sv.midich = v1.midich;
+        tb_sv.bpm = v1.bpm; tb_sv.gen = v1.gen; tb_sv.seed = v1.seed; tb_sv.bank = v1.bank;
+        tbd_defaults();
+        tbc_mode = TBC_AUTO;
+        tb_sv.bass_on = 0;                      /* v1.5: BASS OFF, as a v1.4 save */
+        tb_migrated = 1;
+#ifdef DINGHY_HOST
+        printf("save: v1.3 record (ver 1, %u B) migrated to ver %u (%u B), BASS 0, drums at defaults\n", (unsigned)sizeof v1, (unsigned)TB_SAVE_VER, (unsigned)sizeof tb_sv);
+#endif
+            tbp_defaults();
+        }
+        }   /* v4 / v3 / v1 */
+    }
+    memcpy(kn, tb_sv.kn, sizeof kn);
+    if (kn[TBK_BASS] > 127u) kn[TBK_BASS] = 0;
+    tb_bass_on = tb_sv.bass_on & 1u;
+    ui_kboct = tb_sv.kboct > 2u ? 1u : tb_sv.kboct;
+    ui_liveacc = tb_sv.liveacc & 1u;
+    ui_pal = (uint8_t)((tb_sv.pal & 0x7Fu) % NPALETTES);
+    ui_skin = (uint8_t)(tb_sv.pal >> 7);          /* v1.6: bit 7 (v1.3..v1.5 saves: 0 = CLASSIC, as they were) */
+    ui_midich = tb_sv.midich > 16u ? 0u : tb_sv.midich;
+    tb_bpm = tb_sv.bpm < 40u || tb_sv.bpm > 300u ? 125u : tb_sv.bpm;
+    tb_gen = tb_sv.gen;
+    tb_seed = tb_sv.seed;
+    tb_bank = tb_sv.bank;
+    tb_bank.next = 0xFF;
+    if (tb_bank.cur >= TB_NPAT) tb_bank.cur = 0;
+    tb_evo_on = tb_sv.evo & 1u;
+    tb_evo_notes = tb_sv.evo_notes < 1u || tb_sv.evo_notes > 4u ? 2u : tb_sv.evo_notes;
+    tb_evo_auto = tb_sv.evo_auto > 3u ? 0u : tb_sv.evo_auto;
+    tb_evo_have_undo = 0; tb_evo_ready = 0; tb_evo_applied = 0; tb_evo_wraps = 0;
+    return 0;
+}
+static int tb_save(void)
+{
+    int r;
+    memset(&tb_sv, 0, sizeof tb_sv);
+    tb_sv.ver = TB_SAVE_VER;
+    memcpy(tb_sv.kn, kn, sizeof kn);
+    tb_sv.kboct = ui_kboct; tb_sv.liveacc = ui_liveacc; tb_sv.pal = (uint8_t)(ui_pal | (ui_skin & 1u) << 7); tb_sv.midich = ui_midich;
+    tb_sv.bpm = tb_bpm; tb_sv.gen = tb_gen; tb_sv.seed = tb_seed; tb_sv.bank = tb_bank;
+    tb_sv.clock = tbc_mode;
+    tb_sv.bass_on = tb_bass_on;
+    tb_sv.dset = tbd_set; tb_sv.dset.onplay = 0; tb_sv.dset.perf = 0;
+    memcpy(tb_sv.duser, tbd_user, sizeof tb_sv.duser);
+    memcpy(tb_sv.duch, tbd_uch, sizeof tb_sv.duch);
+    memcpy(tb_sv.dustyle, tbd_ustyle, sizeof tb_sv.dustyle);
+    tb_sv.pad = tbp_set;
+    tb_sv.evo = tb_evo_on; tb_sv.evo_notes = tb_evo_notes; tb_sv.evo_auto = tb_evo_auto;
+#ifdef DINGHY_HOST
+    printf("save: ver %u %u B evo %u notes %u auto %u\n", (unsigned)tb_sv.ver, (unsigned)sizeof tb_sv, (unsigned)tb_sv.evo, (unsigned)tb_sv.evo_notes, (unsigned)tb_sv.evo_auto);
+#endif
+#ifndef DINGHY_HOST
+    {   /* silence first (out_mute.h), as P-Vox does around a flash write */
+        uint32_t t0 = fm1_ms;
+        out_mute_req = 1u;
+        while (out_mute_g != 0 && fm1_ms - t0 < 20u) fm1_wdt_feed();
+    }
+#endif
+    fm1_wdt_feed();
+    r = blob_save(TB_BLOB, &tb_sv, sizeof tb_sv);
+#ifndef DINGHY_HOST
+    out_mute_req = 0u;
+#endif
+    return r;
+}
+_Static_assert(sizeof(tb_save_t) <= 4096u - 12u, "save fits one blob");
+
+/* ------------------------------------------------------------------ input */
+static void open_section(int sec)
+{
+    if (ui_sec == sec) ui_page = (uint8_t)(SEC_FIRST[sec] + (ui_page - SEC_FIRST[sec] + 1) % SEC_N[sec]);
+    else { ui_sec = (uint8_t)sec; ui_page = SEC_FIRST[sec]; }
+    ui_dirty |= 7;
+}
+static void cursor_move(int d)
+{
+    int c = (int)ui_cursor + d, n = (int)tb_len(ui_pat());
+    while (c < 0) c += n;
+    ui_cursor = (uint8_t)(c % n);
+    ui_dirty |= 6;
+}
+#ifdef DINGHY_HOST
+static uint32_t tb_evo_hash(const tb_pat_t *p, int time_only)
+{
+    uint32_t i, h = 2166136261u, n = 0;
+    for (i = 0; i < 16u; i++) { h ^= p->time[i]; h *= 16777619u; n += p->time[i] == TB_NOTE; if (!time_only) { h ^= p->pitch[i]; h *= 16777619u; } }
+    h ^= p->len; h *= 16777619u; h ^= p->trip; h *= 16777619u;
+    return time_only ? h : (h ^ n);
+}
+#endif
+static void tb_evo_on_start(void) { tb_evo_wraps = 0; }
+static void tb_evo_on_wrap(void)
+{
+    if (tb_evo_ready) {
+        tb_bank.pat[tbs.cur_pat] = tb_evo_shadow;
+        tb_evo_ready = 0;
+        tb_evo_applied = 1;
+        tb_evo_wraps = 0;
+    } else tb_evo_wraps++;
+}
+static void tb_evo_prepare(const tb_pat_t *src, int snap_undo)
+{
+    tb_pat_t tmp = *src;
+    uint32_t n = tb_evo_notes < 1u ? 2u : (tb_evo_notes > 4u ? 4u : tb_evo_notes);
+    if (snap_undo && !tb_evo_ready) { tb_evo_undo = *src; tb_evo_have_undo = 1; }
+    tb_evolve(&tmp, &tb_gen, n);
+    tb_evo_shadow = tmp;
+    RING_PUBLISH();
+    tb_evo_ready = 1;
+}
+static void evolve_request(void)
+{
+    tb_pat_t *p = ui_pat();
+    if (tbs.running) {
+        tb_evo_prepare(tb_evo_ready ? &tb_evo_shadow : p, 1);
+        ui_message("QUEUED: EVOLVE AT END");
+#ifdef DINGHY_HOST
+        printf("evolve request: queued notes %u time %08x pat %08x\n", (unsigned)tb_evo_notes, tb_evo_hash(p, 1), tb_evo_hash(&tb_evo_shadow, 0));
+#endif
+    } else {
+        if (!tb_evo_ready) { tb_evo_undo = *p; tb_evo_have_undo = 1; }
+        tb_evo_ready = 0;
+        tb_evolve(p, &tb_gen, tb_evo_notes < 1u ? 2u : (tb_evo_notes > 4u ? 4u : tb_evo_notes));
+        ui_message("MELODY EVOLVED");
+#ifdef DINGHY_HOST
+        printf("evolve request: now notes %u time %08x pat %08x\n", (unsigned)tb_evo_notes, tb_evo_hash(p, 1), tb_evo_hash(p, 0));
+#endif
+    }
+    ui_dirty |= 7;
+}
+static void evolve_undo(void)
+{
+    if (tb_evo_ready) {
+        tb_evo_ready = 0;
+        ui_message("MELODY RESTORED");
+#ifdef DINGHY_HOST
+        printf("evolve undo: cancelled queue time %08x pat %08x\n", tb_evo_hash(ui_pat(), 1), tb_evo_hash(ui_pat(), 0));
+#endif
+        ui_dirty |= 7;
+        return;
+    }
+    if (!tb_evo_have_undo) { ui_message("NOTHING TO UNDO"); ui_dirty |= 7; return; }
+    if (tbs.running) {
+        tb_evo_shadow = tb_evo_undo;
+        RING_PUBLISH();
+        tb_evo_ready = 1;
+        tb_evo_have_undo = 0;
+        ui_message("QUEUED: UNDO AT END");
+#ifdef DINGHY_HOST
+        printf("evolve undo: queued time %08x pat %08x\n", tb_evo_hash(&tb_evo_shadow, 1), tb_evo_hash(&tb_evo_shadow, 0));
+#endif
+    } else {
+        *ui_pat() = tb_evo_undo;
+        tb_evo_have_undo = 0;
+        ui_message("MELODY RESTORED");
+#ifdef DINGHY_HOST
+        printf("evolve undo: now time %08x pat %08x\n", tb_evo_hash(ui_pat(), 1), tb_evo_hash(ui_pat(), 0));
+#endif
+    }
+    ui_dirty |= 7;
+}
+static void tb_evo_service(void)
+{
+    if (tb_evo_applied) {
+        tb_evo_applied = 0;
+        ui_message("MELODY EVOLVED");
+        ui_dirty |= 7;
+#ifdef DINGHY_HOST
+        {
+            const tb_pat_t *p = ui_pat();
+            uint32_t i, n = 0, h = 2166136261u;
+            for (i = 0; i < 16u; i++) { h ^= p->time[i]; h *= 16777619u; h ^= p->pitch[i]; h *= 16777619u; n += p->time[i] == TB_NOTE; }
+            printf("evolve applied: notes %u time %08x pat %08x hash %08x\n", n, tb_evo_hash(p, 1), tb_evo_hash(p, 0), h);
+        }
+#endif
+    }
+    if (tb_evo_on && tb_evo_auto && tbs.running && !tb_evo_ready) {
+        uint32_t nbar = 4u << (tb_evo_auto - 1u);
+        uint32_t w = tb_evo_wraps;
+        if (nbar && (w + 1u) % nbar == 0u) tb_evo_prepare(ui_pat(), 1);
+    }
+}
+static void generate_now(void)
+{
+    tb_pat_t tmp;
+    if (!tb_evo_ready) { tb_evo_undo = *ui_pat(); tb_evo_have_undo = 1; }
+    tb_evo_ready = 0;                           /* a full generate cancels a queued evolve */
+    tb_gen_count++;
+    tb_seed = tb_seed * 1664525u + 1013904223u + fm1_ms;
+    tb_generate(&tmp, &tb_gen, tb_seed);
+    *ui_pat() = tmp;
+    ui_message("NEW ACID PATTERN");
+    ui_dirty |= 7;
+}
+static void step_knob(int k, int32_t e)
+{
+    tb_pat_t *p = ui_pat();
+    uint32_t s = ui_cursor;
+    int ix = pitch_ix_of(p, s);
+    if (k == 0) {
+        if (ix < 0) { step_set_time(p, s, TB_NOTE, TB_NOTE_DEF); return; }
+        {
+            uint8_t pe = p->pitch[ix];
+            int32_t v = (int32_t)TBP_OCT(pe) * 13 + (int32_t)TBP_KEY(pe) + e;
+            if (v < 0) v = 0;
+            if (v > 38) v = 38;
+            p->pitch[ix] = (uint8_t)((pe & (TBP_ACC | TBP_SLD)) | TBP_MAKE((uint32_t)(v % 13), (uint32_t)(v / 13), 0, 0));
+        }
+    } else if (k == 1) {
+        int t = (int)p->time[s];
+        static const uint8_t ORD[3] = {TB_NOTE, TB_TIE, TB_REST};
+        int o = t == TB_NOTE ? 0 : t == TB_TIE ? 1 : 2;
+        o += e > 0 ? 1 : 2;
+        step_set_time(p, s, ORD[o % 3], TB_NOTE_DEF);
+    } else if (ix >= 0) {
+        uint8_t bit = k == 2 ? TBP_ACC : TBP_SLD;
+        if (e > 0) p->pitch[ix] |= bit; else p->pitch[ix] &= (uint8_t)~bit;
+    }
+    ui_dirty |= 6;
+}
+static tba_t knob_acc[4] __attribute__((section(".bss.mr")));   /* v1.3: knob acceleration (tb303_knob.h) */
+static void knob_turn(int k, int32_t e)
+{
+    if (ui_page == PG_STEP) step_knob(k, e);
+    else {
+        const tb_param_t *pp = &PG_PARAM[ui_page][k];
+        int32_t range = pp->id == TBX_TEMPO ? 300 - 40 : (int32_t)pp->hi - (int32_t)pp->lo;
+        param_turn(pp, tba_accel(&knob_acc[k], e, range, fm1_ms));
+    }
+}
+static void rec_write(uint8_t t, int32_t s, int acc)
+{
+    tb_pat_t *p = ui_pat();
+    if (t == TB_NOTE) {
+        int ix;
+        step_set_time(p, ui_cursor, TB_NOTE, TB_NOTE_DEF);
+        ix = pitch_ix_of(p, ui_cursor);
+        if (ix >= 0) p->pitch[ix] = semis_pitch(s, acc);
+    } else step_set_time(p, ui_cursor, t, TB_NOTE_DEF);
+    cursor_move(1);
+}
+
+/* keys: semitones from the 303's middle C (the LOWC CV) */
+static uint64_t key_prev;
+static int32_t key_last = -100;
+static int key_semis(uint32_t k)
+{
+#if BOARD_SMK37
+    return (int)k - 12 + ((int)ui_kboct - 1) * 12;      /* 37 keys = the 303's three octaves, C to C */
+#else
+    return (int)k - 7 + ((int)ui_kboct - 1) * 12;       /* bit 7 = C4 = middle C */
+#endif
+}
+static int key_accent(uint32_t k)
+{
+#if BOARD_SMK37
+    return fm1_in.key_vel[k] >= 100u || ui_liveacc;     /* CHOICE: velocity >= 100 = accent */
+#else
+    (void)k;
+    return ui_liveacc;
+#endif
+}
+/* ---- v1.4: the drum pages' keys (both boards, by key number from the lowest key): 1-16 = the selected lane's steps
+ * (DRUM STEP / DRUM LANE), or with PERFORM KEYS on: 1-8 mute, 9-16 solo; 17-24 = lanes 1-8 (select, play; live REC
+ * writes them); 25 FILL (held), 26 RESTORE, 27 NEW BEAT. Elsewhere the keys play the 303 as before. */
+static uint8_t ui_fill_key, ui_fill_rec;         /* FILL held: key 25, REC on DRUMS / PERFORM */
+static uint8_t ui_drec;                          /* drum live REC (REC on DRUM STEP / LANE / GENERATE / DRUM FX) */
+static int drum_keys_active(void)
+{
+    return ui_sec == SEC_DRUM && ui_page <= PG_DLANE && (ui_page == PG_DSTEP || ui_page == PG_DLANE || ui_drec || (ui_page == PG_PERF && tbd_set.perf));
+}
+static void drum_step_toggle(uint32_t st, uint32_t vel)
+{
+    uint32_t pp = ui_edit_pat(), l = ui_dlane & 7u;
+    tbd_pat_t *u = tbd_edit_user(pp);
+    u->v[l] = tbd_put(u->v[l], st, tbd_cell(u->v[l], st) ? 0u : vel);
+    if (l == TBD_OH && tbd_cell(u->v[l], st)) u->v[TBD_CH] = tbd_put(u->v[TBD_CH], st, 0);   /* (as the generator: the open hat's step) */
+    tbd_edit_done(pp);
+    ui_dstep = (uint8_t)st;
+    ui_dirty |= 6;
+}
+static void drum_lane_hit(uint32_t l, uint32_t vel)
+{
+    ui_dlane = (uint8_t)l;
+    if (ui_drec && tbs.running) {                /* live REC: the nearest step (past half the step: the next one) */
+        uint32_t pp = ui_edit_pat(), late = tbs.ht >= tb_ht_per_step(&tb_bank.pat[tbs.cur_pat & 15u]) / 2u;
+        uint32_t st = (tbd.pos + late) & 15u;
+        tbd_pat_t *u = tbd_edit_user(pp);
+        u->v[l] = tbd_put(u->v[l], st, vel);
+        tbd_edit_done(pp);
+        if (late) { ui_dirty |= 6; return; }     /* (the pattern plays it at the next step: not twice) */
+    }
+    tbd_audition(l, vel);
+    ui_dirty |= 6;
+}
+static void drum_key(uint32_t k, int vel_acc)
+{
+    uint32_t vel = vel_acc ? 3u : 2u;
+    if (k < 16u) {
+        if (ui_page == PG_PERF && tbd_set.perf) {
+            uint32_t l = k & 7u, solo = k >= 8u;
+            tbd_set.lst[l] = (uint8_t)(tbd_set.lst[l] == (solo ? 2u : 1u) ? 0u : solo ? 2u : 1u);
+            ui_dlane = (uint8_t)l;
+            ui_message(tbd_set.lst[l] == 2u ? "SOLO" : tbd_set.lst[l] == 1u ? "MUTE" : "PLAY");
+        } else if (ui_page == PG_DSTEP || ui_page == PG_DLANE) drum_step_toggle(k, vel);
+        return;
+    }
+    if (k < 24u) { drum_lane_hit(k - 16u, vel); return; }
+    if (k == 25u) { tbd_restore(); ui_message("DRUMS: RESTORE"); }
+    if (k == 26u) ui_message(tbd_generate_user(ui_edit_pat()) ? "NEW BEAT" : "GENERATE LOCKED");
+}
+static void keys_service(uint64_t now)
+{
+    uint64_t on = now & ~key_prev, off = key_prev & ~now;
+    uint32_t k;
+    if (drum_keys_active() || ((key_prev >> 24) & 1u)) {
+        for (k = 0; k < 27u; k++) if ((on >> k) & 1u) drum_key(k, key_accent(k));
+        ui_fill_key = (uint8_t)(drum_keys_active() && ((now >> 24) & 1u));      /* key 25: FILL while held */
+        key_prev = now;
+        return;
+    }
+    for (k = 0; k < 64u; k++) {
+        if (!((on >> k) & 1u)) continue;
+        if (ui_rec) { rec_write(TB_NOTE, key_semis(k), key_accent(k)); ui_dirty |= 7; continue; }
+        if (tbs.running) {                              /* CHOICE: playing, a key transposes from middle C */
+            int t = key_semis(k);
+            while (t > 12) t -= 12;
+            while (t < -12) t += 12;
+            tb_bank.transpose = (int8_t)t;
+            ui_message("TRANSPOSE");
+            continue;
+        }
+        tb_live_put(1, semis_cv(key_semis(k)), key_accent(k), (key_prev & ~off) != 0);   /* legato = slide */
+        key_last = (int32_t)k;
+    }
+    if (off && !tbs.running && !ui_rec) {
+        uint64_t held = now;
+        if (!held) tb_live_put(0, 0, 0, 0);
+        else if (key_last >= 0 && ((off >> key_last) & 1u)) {     /* back to the highest key still held, gliding */
+            for (k = 63u; k > 0u && !((held >> k) & 1u); k--) {}
+            tb_live_put(1, semis_cv(key_semis(k)), 0, 1);
+            key_last = (int32_t)k;
+        }
+    }
+    key_prev = now;
+}
+static void midi_service(void)
+{
+    uint8_t st, d1, d2;
+    while (midi_get(&st, &d1, &d2) != 0) {
+        uint32_t ty = st & 0xF0u;
+#ifdef DINGHY_HOST
+        if (st >= 0xF8u || st == 0xF2u) tbc_rx(st, st == 0xF2u ? (uint32_t)d1 | (uint32_t)d2 << 7 : 0u);   /* (host: no TIMER5) */
+#endif
+        /* v1.4: clock, Start / Continue / Stop and SPP go to tb303_clock.c from the USB / TRS receivers (TIMER5,
+           time-stamped); here only CLOCK INT acts on Start / Continue / Stop, as v1.3 did */
+        if (tbc_mode == TBC_INT && (st == 0xFAu || st == 0xFBu)) { tb_run_req = 1; ui_dirty |= 7; continue; }
+        if (tbc_mode == TBC_INT && st == 0xFCu) { tb_stop_req = 1; ui_dirty |= 7; continue; }
+        if (st >= 0xF0u) { if (st == 0xFAu || st == 0xFBu || st == 0xFCu) ui_dirty |= 7; continue; }
+        if (ui_midich && (st & 15u) + 1u != ui_midich) continue;
+        if (ty == 0x90u && d2) {
+            int32_t s = (int32_t)d1 - 48;               /* MIDI C3 (48) = middle C */
+            if (tbs.running) { while (s > 12) s -= 12; while (s < -12) s += 12; tb_bank.transpose = (int8_t)s; continue; }
+            tb_live_put(1, semis_cv(s), d2 >= 100u || ui_liveacc, key_last == 1000);
+            key_last = 1000;                            /* (a MIDI note: legato follows the next one) */
+        } else if (ty == 0x80u || (ty == 0x90u && !d2)) {
+            if (!tbs.running && key_last == 1000) { tb_live_put(0, 0, 0, 0); key_last = -100; }
+        }
+    }
+}
+static void transport(int on)
+{
+    if (on) tb_run_req = 1; else tb_stop_req = 1;
+    ui_dirty |= 7;
+}
+static void controls(void)
+{
+    uint32_t b, rel;
+    int32_t e;
+    int k;
+#if BOARD_SMK37
+    static const int KN_ENC[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
+#else
+    static const int KN_ENC[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
+#endif
+    b = fm1_input_edges(&rel);
+    (void)rel;
+    if (b & (1u << BTN_SAVE)) {
+        if ((int32_t)(ui_save_armed_until - fm1_ms) > 0) { ui_save_armed_until = fm1_ms; ui_message(tb_save() == 0 ? "SAVED" : "SAVE FAILED"); }
+        else { ui_save_armed_until = fm1_ms + 3000u; ui_message("SAVE: PRESS SAVE AGAIN"); }
+    }
+    if ((b & (1u << BTN_OCT_DOWN)) && (b & (1u << BTN_OCT_UP))) { ui_kboct = 1; ui_message("KEYS: MID"); }
+    else if (b & (1u << BTN_OCT_DOWN)) { if (ui_kboct > 0) ui_kboct--; ui_message(ui_kboct == 0 ? "KEYS: DOWN" : "KEYS: MID"); }
+    else if (b & (1u << BTN_OCT_UP)) { if (ui_kboct < 2) ui_kboct++; ui_message(ui_kboct == 2 ? "KEYS: UP" : "KEYS: MID"); }
+    if (b & (1u << BTN_HOME)) open_section(SEC_PANEL);
+#if BOARD_SMK37
+    if (b & (1u << BTN_KNOB_BANK)) open_section(SEC_PANEL);
+    if (b & (1u << BTN_FADER_BANK)) { ui_fader_bank ^= 1u; ui_message(ui_fader_bank ? "FADERS: ACC TUNE TEMPO VOL" : "FADERS: CUT RES ENV DEC"); }
+    if (b & (1u << BTN_LEFT)) { if (ui_page == PG_STEP) cursor_move(-1); else open_section(ui_sec); }
+    if (b & (1u << BTN_RIGHT)) { if (ui_page == PG_STEP) cursor_move(1); else open_section(ui_sec); }
+#endif
+    if (b & (1u << BTN_ENV)) open_section(SEC_SEQ);
+    if (b & (1u << BTN_SEQ)) { if (ui_rec) rec_write(TB_TIE, 0, 0); else open_section(SEC_STEP); }
+    if (b & (1u << BTN_ARP)) open_section(SEC_GEN);
+    if (b & (1u << BTN_FX)) open_section(SEC_DF);
+    if (b & (1u << BTN_LFO)) open_section(SEC_SETUP);
+    if (b & (1u << BTN_EDIT)) open_section(SEC_DRUM);                             /* v1.4: the drum pages (was a second HOME) */
+    if (b & (1u << BTN_GLO)) { kn[TBK_MODEL] ^= 1u; tb_publish(); ui_message(kn[TBK_MODEL] ? "MODEL: DEVILFISH" : "MODEL: ORIGINAL"); }
+    if (b & (1u << BTN_PLAY)) transport(!tbs.running);
+    if (ui_sec == SEC_DRUM) {                   /* v1.4: REC on the drum pages (P-Vox's) */
+        int held = (fm1_in.buttons >> BTN_REC) & 1u;
+        ui_fill_rec = (uint8_t)((ui_page == PG_DRUMS || ui_page == PG_PERF) && held);   /* FILL while REC is down */
+        if (b & (1u << BTN_REC)) {
+            if (ui_page == PG_DDRIFT) { tbd_restore(); ui_message("DRUMS: RESTORE"); }
+            else if (ui_page == PG_GROOVE) { ui_message(tbd_break_press() ? (tbd.brk ? "BUILD, THEN THE DROP" : "BREAK FROM THE NEXT BAR") : "BREAK: PLAY FIRST"); ui_rec_t0 = fm1_ms; }
+            else if (ui_page != PG_DRUMS && ui_page != PG_PERF && ui_page != PG_PAD1 && ui_page != PG_PAD2) { ui_drec ^= 1u; ui_message(ui_drec ? "DRUM REC: LANE KEYS 17-24" : "DRUM REC OFF"); }
+            ui_dirty |= 7;
+        }
+        if (ui_page == PG_GROOVE && held && (tbd.brk || tbd.brk_req) && fm1_ms - ui_rec_t0 >= 600u && ui_rec_t0) { tbd.brk_req = 3; ui_rec_t0 = 0; ui_message("DROP AT THE NEXT BAR"); }
+        b &= ~(1u << BTN_REC);
+    }
+    if ((b & (1u << BTN_REC)) && ui_page == PG_GEN3) {   /* v1.8: REC on ACID GEN 3/3 = one-step undo */
+        evolve_undo();
+        b &= ~(1u << BTN_REC);
+    }
+    if (b & (1u << BTN_REC)) {
+        ui_rec ^= 1u;
+        if (ui_rec) { ui_sec = SEC_STEP; ui_page = PG_STEP; ui_cursor = 0; }
+        ui_message(ui_rec ? "REC: KEY/SEL=REST/SEQ=TIE" : "STEP REC OFF");
+        ui_dirty |= 7;
+    }
+    if (b & (1u << BTN_SEL)) {
+        if (ui_rec) rec_write(TB_REST, 0, 0);
+        else if (ui_page == PG_GEN1 || ui_page == PG_GEN2) generate_now();
+        else if (ui_page == PG_GEN3) { if (tb_evo_on) evolve_request(); else generate_now(); }
+        else if (ui_page == PG_DF3) {           /* v1.5: BASS ON/OFF; the knob keeps its amount (ramped in tb303_render) */
+            tb_bass_on ^= 1u; tb_publish();
+            ui_message(tb_bass_on ? "BASS ON" : "BASS OFF (AMOUNT KEPT)"); ui_dirty |= 7;
+        }
+        else if (ui_page == PG_DRUMS) { tbd_set.on ^= 1u; ui_message(tbd_set.on ? "DRUMS ON" : "DRUMS OFF"); ui_dirty |= 7; }
+        else if (ui_page == PG_PAD1) { tbp_set.on ^= 1u; tbp_publish(); ui_message(tbp_set.on ? "PAD ON" : "PAD OFF"); ui_dirty |= 7; }
+        else if (ui_page == PG_PAD2) {
+            if (tbp_set.lock != TBP_LOCK_OFF) ui_message("SOUND LOCKED");
+            else { tbp_generate(); ui_message("NEW PAD SOUND"); }
+            ui_dirty |= 7;
+        }
+        else if (ui_page == PG_DDRIFT) { tbd_set.drift ^= 1u; ui_message(tbd_set.drift ? "DRUM DRIFT ON" : "DRUM DRIFT OFF"); ui_dirty |= 7; }
+        else if (ui_page == PG_GROOVE || ui_page == PG_DGEN) { ui_message(tbd_generate_user(ui_edit_pat()) ? "NEW DRUM BEAT (USER)" : "GENERATE LOCKED"); ui_dirty |= 7; }
+        else if (ui_page == PG_PERF) { tbd_set.perf ^= 1u; ui_message(tbd_set.perf ? "PERFORM KEYS ON" : "PERFORM KEYS OFF"); ui_dirty |= 7; }
+        else if (ui_page == PG_DSTEP) {          /* the cursor step: off, hit, accent, ghost, off */
+            static const uint8_t NX[4] = {2, 0, 3, 1};
+            uint32_t pp = ui_edit_pat(), l = ui_dlane & 7u;
+            tbd_pat_t *u = tbd_edit_user(pp);
+            u->v[l] = tbd_put(u->v[l], ui_dstep & 15u, NX[tbd_cell(u->v[l], ui_dstep & 15u)]);
+            tbd_edit_done(pp);
+            ui_dirty |= 6;
+        } else if (ui_page == PG_DLANE) { ui_dlane = (uint8_t)((ui_dlane + 1u) & 7u); tbd_audition(ui_dlane, 2); ui_dirty |= 7; }
+        else if (ui_page == PG_STEP) {
+            tb_pat_t *p = ui_pat();
+            step_set_time(p, ui_cursor, p->time[ui_cursor] == TB_NOTE ? TB_REST : TB_NOTE, TB_NOTE_DEF);
+            ui_dirty |= 6;
+        }
+    }
+    e = fm1_enc_take(ENC_SELECT);
+    if (e) { if (ui_page == PG_STEP) cursor_move(e); else if (SEC_N[ui_sec] > 1) { ui_page = (uint8_t)(SEC_FIRST[ui_sec] + ((int)(ui_page - SEC_FIRST[ui_sec]) + (e > 0 ? 1 : (int)SEC_N[ui_sec] - 1)) % SEC_N[ui_sec]); ui_dirty |= 7; } }
+    e = fm1_enc_take(ENC_PRESETS);
+    if (e) pattern_select((tb_bank.next < TB_NPAT ? tb_bank.next : ui_edit_pat()) + e);
+    e = fm1_enc_take(ENC_ALGORITHM);
+    if (e) { int t = tb_bank.transpose + e; if (t < -12) t = -12; if (t > 12) t = 12; tb_bank.transpose = (int8_t)t; ui_message("TRANSPOSE"); }
+    for (k = 0; k < 4; k++) {
+        e = fm1_enc_take((uint32_t)KN_ENC[k]);
+        if (e) knob_turn(k, e);
+    }
+#if BOARD_SMK37
+    {   /* faders: a fader that moves takes its parameter over (no jump at boot) */
+        static const uint8_t FA[2][4] = {{TBK_CUTOFF, TBK_RESO, TBK_ENVMOD, TBK_DECAY}, {TBK_ACCENT, TBK_TUNE, TBX_TEMPO, TBK_VOLUME}};
+        for (k = 0; k < 4; k++) {
+            uint8_t v = fm1_in.fader[k];
+            if (!ui_fader_init) { ui_fader_last[k] = v; continue; }
+            if (v == ui_fader_last[k]) continue;
+            ui_fader_last[k] = v;
+            ui_pop(FA[ui_fader_bank][k]);
+            if (FA[ui_fader_bank][k] == TBX_TEMPO) { tb_bpm = (uint16_t)(60u + v * 120u / 127u); ui_dirty |= 3; }
+            else { kn[FA[ui_fader_bank][k]] = v; tb_publish(); }
+        }
+        ui_fader_init = 1;
+    }
+    {   /* pads = the 16 steps: a hit moves the cursor there (and opens STEP); on the cursor it toggles NOTE / REST */
+        int32_t pe;
+        while ((pe = smk_pad_take()) >= 0) {
+            uint32_t pad = (uint32_t)pe >> 8 & 15u;
+            if (!(pe & 0x7F)) continue;
+            if (ui_sec == SEC_DRUM) {           /* v1.4: DRUM STEP / LANE: the lane's 16 steps; else pads 1-8 play lanes 1-8 */
+                if (ui_page == PG_DSTEP || ui_page == PG_DLANE) drum_step_toggle(pad, (pe & 0x7F) >= 100 ? 3u : 2u);
+                else if (pad < 8u) drum_lane_hit(pad, (pe & 0x7F) >= 100 ? 3u : 2u);
+                ui_dirty |= 7;
+                continue;
+            }
+            if (ui_page == PG_STEP && ui_cursor == pad) {
+                tb_pat_t *p = ui_pat();
+                step_set_time(p, pad, p->time[pad] == TB_NOTE ? TB_REST : TB_NOTE, TB_NOTE_DEF);
+            } else { ui_sec = SEC_STEP; ui_page = PG_STEP; ui_cursor = (uint8_t)pad; }
+            ui_dirty |= 7;
+        }
+        while (smk_extkey_take() >= 0) {}
+    }
+#endif
+}
+static void leds(void)
+{
+    fm1_led_key(BTN_HOME, ui_sec == SEC_PANEL);
+    fm1_led_key(BTN_ENV, ui_sec == SEC_SEQ);
+    fm1_led_key(BTN_SEQ, ui_sec == SEC_STEP);
+    fm1_led_key(BTN_ARP, ui_sec == SEC_GEN);
+    fm1_led_key(BTN_FX, ui_sec == SEC_DF);
+    fm1_led_key(BTN_LFO, ui_sec == SEC_SETUP);
+    fm1_led_key(BTN_GLO, kn[TBK_MODEL] != 0);
+    fm1_led_key(BTN_PLAY, tbs.running && tbs.ht < 6u);  /* (blinks with the steps) */
+    fm1_led_key(BTN_REC, ui_rec);
+}
+
+static void app_main(void)
+{
+    uint32_t last_ms = 0;
+#if BOARD_SMK37
+    smk_pad_events = 1;         /* the pads are the 16 steps (hardware pad 0..7 top row = steps 1..8, 8..15 = 9..16) */
+#endif
+    tb_voice_reset();
+    tbd.rng = 0x89ABCDEu;                       /* (the drums' own random numbers, never the 303 generator's) */
+    if (tb_load() != 0) { tb_defaults(); ui_skin = 1; }   /* v1.6: a fresh unit starts in LARGE; a saved one keeps its skin */
+    if (tb_migrated) ui_message(tb_migrated == 2u ? "v1.4 SAVE: BASS OFF" : "v1.3 SAVE: MIGRATED");
+#ifdef DINGHY_HOST
+    if (getenv("TB_SKIN")) ui_skin = (uint8_t)(getenv("TB_SKIN")[0] == '1' || getenv("TB_SKIN")[0] == 'L');   /* (host: CLASSIC / LARGE screenshots) */
+    if (getenv("TB_TITLE_CHECK")) tb_title_check();
+    if (getenv("TB_FIT_CHECK")) lg_fit_check();
+    if (getenv("TB_STEP_LOG")) tb_steplog = fopen(getenv("TB_STEP_LOG"), "w");
+#endif
+    palette_set(ui_pal);
+    tb_coef_publish(kn);
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    ui_dirty = 7;
+#ifdef DINGHY_HOST
+    printf("TB-303 app: model %s, pattern %u, %u BPM, skin %s (palette byte %u), pad %s, evolve %s\n", kn[TBK_MODEL] ? "DEVILFISH" : "ORIGINAL", tb_bank.cur + 1u, tb_bpm,
+           ui_skin ? "LARGE" : "CLASSIC", (unsigned)ui_pal, tbp_set.on ? "ON" : "OFF", tb_evo_on ? "ON" : "OFF");
+#endif
+    for (;;) {
+        uint64_t keys;
+        platform_poll();
+        midi_service();
+        controls();
+        tb_evo_service();
+#if BOARD_SMK37
+#ifdef DINGHY_HOST
+        keys = (uint64_t)fm1_in.notes << SMK_KEY_F3;    /* (the host script sets the 27 FM-1 note bits) */
+#else
+        keys = fm1_in.keys;
+#endif
+#else
+        keys = fm1_in.notes;
+#endif
+        keys_service(keys);
+        tbd.fill_hold = (uint8_t)(ui_fill_key | ui_fill_rec);
+        if (tbs.running != ui_shown_run) { ui_shown_run = tbs.running; ui_dirty |= 5; }
+        if (tbs.running && tbs.play_step != ui_shown_step) { ui_shown_step = tbs.play_step; ui_dirty |= 4; if (tbs.play_step == 0) ui_dirty |= 1; }
+        if (ui_msg && (int32_t)(ui_msg_until - fm1_ms) <= 0) ui_dirty |= 1;
+        if (fm1_ms - last_ms >= 15u) { last_ms = fm1_ms; ui_draw(); }   /* (sk_present repaints only changed bands) */
+        tbm_step();                             /* v1.3: the USB screen mirror sends what changed (tb303_mirror.c) */
+        leds();
+    }
+}

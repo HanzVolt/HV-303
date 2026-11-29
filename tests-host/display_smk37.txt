@@ -1,0 +1,11 @@
+# v1.6 DISPLAY page (SMK-37 Elite: NOTE REPEAT = LFO, K5 = KNOB 1, BT = SAVE): LFO three times = SETUP 3/3 DISPLAY; K1 to CLASSIC; SAVE twice
+300 shot
+400 btn 7
+500 btn 7
+600 btn 7
+1000 shot
+1100 enc 4 -1
+1600 shot
+1700 btn 11
+1900 btn 11
+2400 end

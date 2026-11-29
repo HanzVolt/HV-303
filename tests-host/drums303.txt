@@ -1,0 +1,4 @@
+# v1.4 demo: the 303 pattern + the drum lane (ACID 1, the defaults), resonance up a little
+400 enc 3 20
+1000 btn 12
+17000 end

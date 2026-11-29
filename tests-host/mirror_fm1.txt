@@ -1,0 +1,26 @@
+# v1.3 screen mirror cases (fm1): the host's 0x50 requests as FM1Mirror sends them; shots are the goldens
+# A full refresh: 0x50/2 on the stopped screen
+200 mirror 2
+1200 shot
+# B one band: a knob turn
+1300 enc 3 8
+1900 shot
+1950 mirror 1
+# C playhead: PLAY, steady play 2600..3600 (the playhead and what moves with it), then stop
+2000 btn 12
+3600 shot
+3700 btn 12
+3900 mirror 1
+4300 shot
+# D GLO: ORIGINAL -> DEVILFISH
+4400 btn 7
+5000 shot
+5050 mirror 1
+# E a lost frame: the next mirror frame never arrives (seq gap), then the viewer's 0x50/2
+5100 mirrordrop 1
+5110 enc 3 -8
+5600 shot
+5700 mirror 2
+6700 shot
+6800 mirror 0
+7000 end

@@ -1,0 +1,16 @@
+100 btn 6
+200 btn 3
+300 btn 8
+400 btn 12
+2000 enc 2 10
+2500 enc 3 -20
+3000 enc 4 15
+3500 btn 7
+4000 enc 2 -30
+6000 btn 12
+6500 keys 0x80
+6900 keys 0x180
+7300 keys 0
+7600 keys 0x10
+8000 keys 0
+9000 end

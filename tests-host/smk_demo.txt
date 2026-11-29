@@ -1,0 +1,38 @@
+# SMK-37 Elite TB-303 host demo: faders, pads, fader bank, pattern play, DEVILFISH, generator
+400 shot
+600 btn 16
+1500 fader 0 30
+1600 fader 1 120
+2600 fader 0 90
+3000 shot
+4000 btn 10
+4200 shot
+4400 btn 14
+4600 shot
+5000 btn 10
+5200 btn 6
+5300 btn 8
+5500 shot
+6500 pad 3 100
+6600 pad 3 0
+6700 shot
+6800 btn 3
+6900 shot
+7000 pad 4 100
+7100 pad 4 0
+7200 shot
+8000 btn 16
+8300 btn 1
+8400 fader 2 64
+8500 shot
+8700 vel 120
+8800 keys 0x80
+9000 keys 0x0
+9200 vel 80
+9300 keys 0x80
+9450 keys 0x4080
+9600 keys 0x0
+9800 btn 11
+9900 btn 11
+10000 shot
+10500 end

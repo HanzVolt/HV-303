@@ -1,0 +1,14 @@
+# BASS 0 at high resonance, drums off (SMK-37 IDs): PARA, SCALE (drums off), PATCH, RESONANCE (K6) up, FX -> DEVILFISH 3/3, PATCH, PLAY
+100 btn 13
+200 btn 8
+300 btn 12
+400 enc 5 40
+600 enc 5 40
+800 btn 14
+900 enc 1 1
+920 enc 1 1
+1000 shot
+1100 btn 12
+1200 shot
+1500 btn 16
+9000 end

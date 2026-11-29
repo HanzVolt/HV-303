@@ -1,0 +1,5 @@
+# v1.7 host: DEVILFISH, then SAVE twice -> fixtures/v17-store-smk37.bin.gz
+100 btn 7
+300 btn 11
+500 btn 11
+900 end

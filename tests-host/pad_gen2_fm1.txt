@@ -1,0 +1,15 @@
+100 btn 6
+200 enc 0 1
+300 enc 0 1
+400 enc 0 1
+500 enc 0 1
+600 enc 0 1
+700 enc 0 1
+800 enc 0 1
+900 enc 0 1
+1000 btn 3
+1100 enc 0 1
+1200 btn 3
+1300 btn 3
+2000 btn 12
+9000 end

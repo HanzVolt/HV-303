@@ -1,0 +1,18 @@
+# v1.5: BASS 127 playing, SEL on DEVILFISH 3/3 at 4000 ms (OFF) and 6000 ms (ON): the ramp (FM-1 IDs)
+100 btn 6
+200 btn 3
+300 btn 8
+400 enc 3 40
+600 enc 3 40
+800 btn 2
+900 enc 0 1
+920 enc 0 1
+950 enc 4 60
+980 enc 4 60
+1000 shot
+1500 btn 12
+4000 btn 3
+4100 shot
+6000 btn 3
+6100 shot
+9000 end

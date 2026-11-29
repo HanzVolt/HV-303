@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""TB-303 flash page, derived from the board's last P-Vox flash page (read only), as P-Vox pages were derived
+(ds-tools/derive_flash_page.py): the embedded .fwsc is swapped and every package constant is replaced with a counted,
+asserted replacement; the P-Vox description blocks (title, h1, banners, note, facts, untested) are replaced with
+TB-303 text. The OTA protocol code, the port selection and the 23 in-page simulations are not touched.
+usage: make_flash_page_tb303.py fm1|smk37 PACKAGE.fwsc APP.bin OUT.html [IDENTITY] [VERSION] [DATE]"""
+import base64, hashlib, re, sys, html
+board, pkg_path, app_path, out = sys.argv[1:5]
+IDENT = sys.argv[5] if len(sys.argv) > 5 else {"fm1": "FM-1_3030", "smk37": "SMK-37 Elite_3030"}[board]
+VER = sys.argv[6] if len(sys.argv) > 6 else "1.4-3030"
+DATE = sys.argv[7] if len(sys.argv) > 7 else "26 Nov 2026"
+PARENT = {"fm1": "/workspace/pvox-rel/fm1/Polivoks-Flash-Parity-7869.html",
+          "smk37": "/workspace/pvox-rel/smk/Polivoks-Flash-PlayGen-SMK37-20261124.html"}[board]
+s = open(PARENT, encoding="utf-8").read()
+pkg, app = open(pkg_path, "rb").read(), open(app_path, "rb").read()
+m = re.search(r"(data:application/octet-stream;base64,)([A-Za-z0-9+/=]{1000,})", s)
+assert m and len(re.findall(r"[A-Za-z0-9+/=]{100000,}", s)) == 1
+old_pkg = base64.b64decode(m.group(2))
+s = s[:m.start(2)] + base64.b64encode(pkg).decode() + s[m.end(2):]
+
+def const(name):
+    mm = re.search(r"const " + name + r" = '?([^',;]+)'?", s); assert mm, name; return mm.group(1)
+o_sha, o_app_sha = const("EXPECTED_SHA"), const("APP_SHA")
+o_app_size = int(re.search(r"const APP_SIZE = (\d+)", s).group(1))
+slot = int(re.search(r"APP_SLOT = (\d+)", s).group(1))
+o_prod = const("EXPECTED_PRODUCT")
+assert hashlib.sha256(old_pkg).hexdigest() == o_sha and len(old_pkg) == len(pkg), "same package size expected"
+n_sha, n_app_sha = hashlib.sha256(pkg).hexdigest(), hashlib.sha256(app).hexdigest()
+n_prod = IDENT
+o_spare, n_spare = slot - o_app_size, slot - len(app)
+dev = {"fm1": "FM-1", "smk37": "SMK-37 Elite"}[board]
+
+def sub(pat, rep, lo=1, regex=False):
+    global s
+    n = len(re.findall(pat, s)) if regex else s.count(pat)
+    assert n >= lo, f"{pat[:70]!r}: {n} found"
+    s = re.sub(pat, rep, s) if regex else s.replace(pat, rep)
+    return n
+counts = {}
+counts["pkg sha"] = sub(o_sha, n_sha)
+counts["pkg sha short"] = sub(re.escape(o_sha[:8]) + "…([0-9a-f]{4,6})", lambda mm: n_sha[:8] + "…" + n_sha[-len(mm.group(1)):], 0, True)
+counts["app sha"] = sub(o_app_sha, n_app_sha)
+counts["app sha short"] = sub(re.escape(o_app_sha[:8]) + "…([0-9a-f]{4,6})", lambda mm: n_app_sha[:8] + "…" + n_app_sha[-len(mm.group(1)):], 0, True)
+counts["APP_SIZE"] = sub(f"const APP_SIZE = {o_app_size},", f"const APP_SIZE = {len(app)},")
+counts["app size text"] = sub(f"{o_app_size:,}", f"{len(app):,}", 0)
+counts["spare"] = sub(f"{o_spare:,}", f"{n_spare:,}", 0) + sub(str(o_spare), str(n_spare), 0)
+# the running-app identity only: a loader name ("ota-...") keeps its value (OUR_LOADER tests)
+if o_prod != n_prod: counts["identity"] = sub(r"(?<!ota-)" + re.escape(o_prod), n_prod, 1, True)
+counts["button"] = sub("FLASH POLIVOKS", "FLASH TB-303")
+counts["app sha comment"] = sub(r"(const APP_SHA = '[0-9a-f]{64}';)[^\n]*", r"\1 // volt.bin, the TB-303 circuit model (ORIGINAL / DEVILFISH)", 1, True)
+if board == "smk37":   # (v1.6: the inherited port-picker placeholder named the wrong device)
+    counts["picker placeholder"] = sub("Select the spare FM-1…", "Select the spare SMK-37 Elite…", 1)
+for a, b in (("// Polivoks graphical adapter", "// TB-303 page adapter"), ("// Polivoks SMK-37 Elite adapter", "// TB-303 SMK-37 Elite page adapter"),
+             ("The Polivoks SMK-37 Elite adapter", "The TB-303 SMK-37 Elite page adapter"), ("The Polivoks adapter", "The TB-303 page adapter")):
+    counts["wording " + a[:14]] = sub(a, b, 0)
+
+# P-Vox description blocks -> TB-303 text
+TITLE = f"TB-303 v{VER} circuit model (ORIGINAL / DEVILFISH) for the M-VAVE {dev}, identity {n_prod}: NOT HARDWARE-TESTED"
+store = {"fm1": "one 4 KiB flash sector, blob 2 at 0xF6000 (SAVE pressed twice; nothing is written otherwise)",
+         "smk37": "one 4 KiB flash sector, blob 2 at 0xA0000 of the SMK store (SAVE pressed twice), and the platform's SMK owner-tag check at boot (family VOLT: data of other VOLT-family firmware is not cleared)"}[board]
+facts = (f"<h2>What is inside (facts and their limits)</h2><table class=\"facts\">"
+         f"<tr><td>Package</td><td><strong>{html.escape(pkg_path.split('/')[-1])}</strong>, {len(pkg):,} bytes, SHA-256 {n_sha[:8]}…{n_sha[-4:]}, identity <strong>{n_prod}</strong>, the platform's update loader unchanged.</td></tr>"
+         f"<tr><td>App</td><td>volt.bin {len(app):,} B of the {slot:,} B app slot ({n_spare:,} B spare), SHA-256 {n_app_sha[:8]}…{n_app_sha[-6:]}.</td></tr>"
+         f"<tr><td>Sound</td><td>One TB-303 voice modelled from the service notes and the circuit reference: saw core + Q8 square, 24 dB diode ladder (C18 ratio), MEG / VEG, BA662 VCA, accent (R119/C36 path, C13 sweep), slide (C35 RC), 16-pattern sequencer with NOTE / TIE / REST, random acid generator, ORIGINAL / DEVILFISH toggle (GLO). v1.4: BASS (resonance bass compensation, default 0 = the v1.3 sound).</td></tr>"
+         f"<tr><td>Drums (v1.4)</td><td>An 8-lane drum lane with the drum controls of the earlier drum firmware (ACID / HOUSE / TECHNO / TRANCE, 48 factory patterns, 16 USER patterns). The drum sounds are 26 of Hans Volt's own Roland TR-808 / TR-909 recordings (909 sounds by default for ACID / TECHNO / TRANCE, 808 for HOUSE).</td></tr>"
+         f"<tr><td>MIDI clock (v1.4)</td><td>Follows MIDI clock (24 PPQN, Start / Continue / Stop / Song Position Pointer; CLOCK INT / EXT / AUTO, default AUTO; EXT on screen), for Cubase as in docs/CONTROLS.md. Tested in simulation only.</td></tr>"
+         f"<tr><td>BASS ON/OFF (v1.5)</td><td>On FX &rarr; DEVILFISH 3/3, SEL (SMK-37: SCALE) switches BASS on or off. OFF sounds exactly like BASS 0 and keeps the amount; the switch is saved. Saves from v1.4 and v1.3 load with BASS OFF.</td></tr>"
+         f"<tr><td>Screen (v1.6)</td><td>Two HV-303 panel skins drawn in code, chosen on the DISPLAY page (SETUP 3/3, K1{' / K5' if board == 'smk37' else ''} SKIN): LARGE, the page's four controls as big silver knobs, selectors and buttons with large labels and values (DEVILFISH mode: the Devil Fish plate, pots, toggles, MEG and Gate LEDs), and CLASSIC, the v1.5 small-text panel. A fresh unit starts in LARGE; a unit with a save from v1.5 or earlier keeps CLASSIC until changed. The skin is saved with SAVE. The screen says HV-303 everywhere.</td></tr>"
+         f"<tr><td>Pad / chord synth (v1.7)</td><td>A 6-oscillator pad that follows the 303 pattern and the ACID GEN key (EDIT pages after DRUM LANE). SEL on PAD 1/2 turns it on or off (off by default). SEL on PAD 2/2 generates a new timbre; LOCK can keep the sound and only change the notes, or freeze both. Modes: PAD, STAB, STRUM, ARP. FOLLOW includes a 4-bar progression. It runs on core 1 after the drums and is mixed on core 0; the kick can duck it. Saves from v1.6 and earlier load with the pad OFF. USB MIDI out of the chords is not in this version.</td></tr>"
+         f"<tr><td>Flash writes</td><td>{store}.</td></tr>"
+         f"<tr><td>Tested</td><td>Host model only (DSP checks, the whole app on the host board model, screens, simulated MIDI clock). Never run on a {dev}; the second core (drums and pad) and the CPU load are not measured on hardware.</td></tr></table>")
+blocks = [(r"<title>.*?</title>", f"<title>{TITLE}</title>"),
+          (r"<h1>.*?</h1>", f"<h1>TB-303 for the M-VAVE {dev} — ORIGINAL / DEVILFISH circuit model v{VER} ({DATE}), identity {n_prod}</h1>"),
+          (r"<p class=\"note\">.*?</p>\n", f"<p class=\"note\">Standalone TB-303 firmware for the <strong>M-VAVE {dev}</strong>: one monophonic TB-303 voice, a 303-style pattern sequencer, a random acid pattern generator, (v1.4) a drum lane with 808 / 909 sounds that follows MIDI clock, and (v1.7) a pad / chord synth that follows the 303. Built on the box from /workspace/tb303-firmware/{board}; a separate image for this board only.</p>\n"),
+          (r"<h2>What is inside \(facts and their limits\)</h2><table class=\"facts\">.*?</table>", facts)]
+for pat, rep in blocks:
+    n = len(re.findall(pat, s, flags=re.S)); assert n == 1, (pat, n); counts[pat[:12]] = n
+    s = re.sub(pat, lambda _m, r=rep: r, s, count=1, flags=re.S)
+# banners: all P-Vox ones go; one TB-303 banner (flash write warning first)
+bn = re.findall(r"<p class=\"banner\">.*?</p>\n", s, flags=re.S); assert bn
+first = s.index(bn[0])
+for b in bn: s = s.replace(b, "", 1)
+s = s[:first] + (f"<p class=\"banner\">NOT YET HARDWARE-TESTED: Hans must flash and test this package on a spare {dev}. "
+                 f"THIS FIRMWARE WRITES TO {dev.upper()} FLASH only when SAVE is pressed twice: {store}. That write path has only run against a computer model.</p>\n") + s[first:]
+counts["banners removed"] = len(bn)
+un = re.findall(r"<p class=\"untested\">.*?</p>", s, flags=re.S)
+for u in un: s = s.replace(u, f"<p class=\"untested\">NOT YET HARDWARE-TESTED: TB-303 v{VER} {n_prod} package ({DATE}), built and checked on the box only.</p>", 1)
+counts["untested"] = len(un)
+left = [w for w in ("Polivoks", "P-Vox", "POLIVOKS", "ПОЛИВОКС", "PVox", "pvox") if w in s]
+assert not re.search(r"(?<!ota-)" + re.escape(o_prod), s) or o_prod == n_prod, "old identity left"
+open(out, "w", encoding="utf-8").write(s)
+print("parent", PARENT, "package", len(old_pkg), o_sha)
+print("new package", len(pkg), n_sha, "app", len(app), n_app_sha, "identity", n_prod)
+print("replacements", counts)
+print("P-Vox words left anywhere in the page:", left)
+print("other-device text left:", [w for w in (["spare FM-1"] if board == "smk37" else ["spare SMK"]) if w in s])
+print("wrote", out, len(s.encode()), "B")

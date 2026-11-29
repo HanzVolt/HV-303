@@ -1,0 +1,10 @@
+# v1.4 save fixture (SMK-37, written by the v1.4 host build): FX -> DEVILFISH 3/3, BASS turned up (to 127) (K7), SAVE (BT) twice
+100 btn 14
+200 enc 1 1
+300 enc 1 1
+400 enc 6 40
+500 enc 6 24
+800 shot
+900 btn 11
+1000 btn 11
+1500 end

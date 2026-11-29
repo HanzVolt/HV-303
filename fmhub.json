@@ -1,5 +1,5 @@
 {
-  "what": "A TB-303-style acid synthesizer for the M-VAVE FM-1, with ORIGINAL and DEVILFISH models, ACID GEN, EVOLVE for slow melody changes, a six-oscillator pad, LARGE and CLASSIC skins, and Hans Volt's own 808 and 909 drum recordings.",
+  "what": "HV-303 90s Acid Dream Box: TB-303-style acid synth for the M-VAVE FM-1. ORIGINAL and DEVILFISH models, ACID GEN with EVOLVE, six-oscillator pad, LARGE and CLASSIC skins, and Hans Volt's own 808 and 909 drum recordings.",
   "author": "Hans Volt",
   "kinds": [
     "synth"
@@ -8,7 +8,7 @@
   "sounds": "own",
   "cheat": "https://github.com/HanzVolt/HV-303/releases/download/v1.8-3030/TB303-3030-v1.8-Manual.pdf",
   "smk37": {
-    "what": "HV-303 on the SMK-37 Elite \u2014 37 velocity keys, 16 RGB pads, 8 encoders, 4 faders, two wheels. Same engine as the FM-1 build: ORIGINAL and DEVILFISH, ACID GEN, EVOLVE, pad synth, LARGE and CLASSIC skins. Elite package only.",
+    "what": "HV-303 90s Acid Dream Box on the SMK-37 Elite: 37 velocity keys, 16 RGB pads, 8 encoders, 4 faders, two wheels. Same engine as the FM-1 build: ORIGINAL and DEVILFISH, ACID GEN, EVOLVE, pad synth, LARGE and CLASSIC skins.",
     "install": "https://github.com/HanzVolt/HV-303/releases/download/v1.8-3030/TB303-Flash-SMK37-Elite-3030-v1.8-20261127.html",
     "guide": "https://github.com/HanzVolt/HV-303/releases/download/v1.8-3030/TB303-3030-v1.8-Manual.pdf"
   }

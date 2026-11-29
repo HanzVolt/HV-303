@@ -1,0 +1,67 @@
+# v1.4 kit check (trance): the 303 silent (VOLUME 0), drum PATTERN trance 1, the 8 lanes auditioned (keys 17-24 on DRUM LANE), stopped
+100 btn 8
+200 btn 8
+300 enc 5 -127
+400 enc 5 -127
+600 btn 6
+700 enc 2 1
+850 enc 2 1
+1000 enc 2 1
+1150 enc 2 1
+1300 enc 2 1
+1450 enc 2 1
+1600 enc 2 1
+1750 enc 2 1
+1900 enc 2 1
+2050 enc 2 1
+2200 enc 2 1
+2350 enc 2 1
+2500 enc 2 1
+2650 enc 2 1
+2800 enc 2 1
+2950 enc 2 1
+3100 enc 2 1
+3250 enc 2 1
+3400 enc 2 1
+3550 enc 2 1
+3700 enc 2 1
+3850 enc 2 1
+4000 enc 2 1
+4150 enc 2 1
+4300 enc 2 1
+4450 enc 2 1
+4600 enc 2 1
+4750 enc 2 1
+4900 enc 2 1
+5050 enc 2 1
+5200 enc 2 1
+5350 enc 2 1
+5500 enc 2 1
+5650 enc 2 1
+5800 enc 2 1
+5950 enc 2 1
+6100 enc 0 1
+6200 enc 0 1
+6300 enc 0 1
+6400 enc 0 1
+6500 enc 0 1
+6600 enc 0 1
+6700 enc 0 1
+6800 shot
+7300 keys 0x10000
+7400 keys 0
+8800 keys 0x20000
+8900 keys 0
+10300 keys 0x40000
+10400 keys 0
+11800 keys 0x80000
+11900 keys 0
+13300 keys 0x100000
+13400 keys 0
+14800 keys 0x200000
+14900 keys 0
+16300 keys 0x400000
+16400 keys 0
+17800 keys 0x800000
+17900 keys 0
+19300 end

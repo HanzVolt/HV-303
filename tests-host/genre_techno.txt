@@ -1,0 +1,30 @@
+# v1.4 demo: TECHNO 1 (drum PATTERN 25) with the 303's default pattern, 125 BPM, the real 808/909 kit (SOUND AUTO)
+300 btn 6
+500 enc 2 1
+650 enc 2 1
+800 enc 2 1
+950 enc 2 1
+1100 enc 2 1
+1250 enc 2 1
+1400 enc 2 1
+1550 enc 2 1
+1700 enc 2 1
+1850 enc 2 1
+2000 enc 2 1
+2150 enc 2 1
+2300 enc 2 1
+2450 enc 2 1
+2600 enc 2 1
+2750 enc 2 1
+2900 enc 2 1
+3050 enc 2 1
+3200 enc 2 1
+3350 enc 2 1
+3500 enc 2 1
+3650 enc 2 1
+3800 enc 2 1
+3950 enc 2 1
+4400 shot
+4600 btn 12
+12600 shot
+14600 end

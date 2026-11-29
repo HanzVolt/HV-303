@@ -1,0 +1,10 @@
+# v1.4 save fixture (FM-1, written by the v1.4 host build): FX -> DEVILFISH 3/3, BASS turned up (to 127), SAVE twice
+100 btn 2
+200 enc 0 1
+300 enc 0 1
+400 enc 4 40
+500 enc 4 24
+800 shot
+900 btn 9
+1000 btn 9
+1500 end

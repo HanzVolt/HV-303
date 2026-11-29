@@ -1,0 +1,138 @@
+# TB-303 firmware: controls
+
+The section buttons follow the earlier VOLT-family firmware layout (as in Hans's earlier builds). HOME is the main page, the section buttons open their pages, pressing a button again (or turning SELECT) steps to the next page, K1–K4 edit the four values on screen, PRESETS picks the slot, SAVE is pressed twice, and OCT−/OCT+ shift the keys.
+
+| Control | FM-1 | SMK-37 Elite | Action |
+|---|---|---|---|
+| HOME | HOME | HOME (also KNOB BANK) | 303 PANEL 1/2: CUTOFF, RESONANCE, ENV MOD, DECAY. Press again for 2/2: ACCENT, TUNING, WAVEFORM, VOLUME |
+| EDIT (v1.4, v1.7) | EDIT | EDIT (printed PARA) | **The drum lane** (8 pages, below) and, after DRUM LANE, **PAD 1/2** and **PAD 2/2** (v1.7 pad / chord synth). Press again or turn SELECT for the next page. (v1.3: a second HOME) |
+| ENV | ENV | ENV | SEQUENCER: TEMPO, STEPS (1–16, triplet 1–15), TRIPLET, PATTERN |
+| SEQ | SEQ | SEQ | STEP EDIT. K1 pitch (C..C' over 3 octaves), K2 NOTE/TIE/REST, K3 accent, K4 slide. SEL toggles NOTE/REST. SELECT moves the cursor (SMK: LEFT/RIGHT too) |
+| ARP | ARP | ARP | ACID GEN 1/2: SCALE, ROOT, DENSITY, OCTAVES. 2/2: ACCENTS %, SLIDES %, TIES %, LENGTH. **3/3 (v1.8): EVOLVE, NOTES, AUTO.** SEL on 1/2 and 2/2 (and on 3/3 when EVOLVE is off) generates a new pattern into the pattern being edited. On 3/3 with EVOLVE on, SEL makes a small change (at the pattern end while playing). REC on 3/3 only is undo |
+| FX | FX | FX | DEVILFISH 1/3: OVERDRIVE, FILT TRACK, SOFT ATTACK, SLIDE TIME. 2/3: NORM DECAY, ACC DECAY, SWEEP SPEED, MUFFLER. 3/3: ACC SW/HI RES, MODEL, **BASS** (v1.4, K3; 0..127, default 0 = the v1.3 sound; it gives back the low end that high RESONANCE takes away, in ORIGINAL and DEVILFISH). **v1.5: SEL on 3/3 (SMK: SCALE) = BASS ON/OFF**: the cell shows the amount when ON and "OFF 127" when OFF; OFF is bit-identical to BASS 0 and keeps the amount (the knob still sets it, silently); the change is ramped (≈6 ms one-pole, no click; the knob is ramped the same way now); saved with SAVE; a new unit starts ON, v1.4 / v1.3 saves load OFF. While step REC is on, SEL still writes a REST. The title of 1/3 and 2/3 shows "OFF" while ORIGINAL is selected (3/3 acts in both) |
+| GLO | GLO | GLO | **ORIGINAL ↔ DEVILFISH**. The GLO LED is lit in DEVILFISH |
+| LFO | LFO | LFO (printed NOTE REPEAT) | SETUP 1/3: KEY OCTAVE, LIVE ACCENT, **CLOCK** (v1.4: INT / EXT / AUTO, default AUTO), MIDI CH (OMNI/1–16). 2/3 **SYSTEM** (v1.4, read-only): CPU CORE 0 (average and MAX share of the 5.8 ms audio block), CPU CORE 1 (the drum job's share; IDLE without drum voices, OFF on one core), CORES (2 CORES; 1 CORE; 1 CORE LATE = core 1 missed its 8 ms wait once and the drums went to core 0 for good; 1 CORE FAIL = core 1's start self-test failed), CLOCK IN (INT, EXT 128.0 = the followed tempo, EXT: WAITING) (v1.1: COLOUR removed; the screen is the HV-303 panel skin, docs/GUI-SKINS.md). 3/3 **DISPLAY** (v1.6): K1 (SMK: K5) **SKIN** = CLASSIC (the v1.5 panel, small text) / LARGE (the page's four controls as big silver knobs, selectors and buttons with large labels and values; DEVILFISH mode: the Devil Fish plate, pots, toggles, MEG and Gate LEDs); global, saved with SAVE (bit 7 of the save's palette byte); a new unit starts LARGE, a save from v1.5 or earlier loads CLASSIC |
+| PLAY | PLAY | PLAY | Start / stop (the LED blinks with the steps) |
+| REC | REC | REC | Step record. Keys write the cursor step and advance; SEL writes a REST, SEQ writes a TIE |
+| SAVE | SAVE | SAVE | Press twice within 3 s: saves the 16 patterns, the knobs and the settings |
+| PRESETS turn | PRESETS | PRESETS | Pattern 1–16. While playing it is queued to the pattern end |
+| ALGORITHM turn | ALGORITHM | ALGORITHM | Transpose −12..+12 |
+| OCT− / OCT+ | yes | yes | Key octave DOWN / MID / UP (press both: MID) |
+| Keys | 27 keys, C4 = middle C | 37 keys = the 303's three octaves C..C | Stopped: play live (legato = slide). Playing: transpose from middle C |
+| Faders | — | 1–4 | CUTOFF, RESONANCE, ENV MOD, DECAY. FADER BANK: ACCENT, TUNING, TEMPO, VOLUME. A fader acts only once it moves |
+| Pads | — | 16 | Steps 1–8 (top row) and 9–16 (bottom row). A hit moves the cursor and opens STEP EDIT; a hit on the cursor step toggles NOTE/REST. Colours: green = note, red = accent, blue = slide, dim = tie, white = playhead |
+| MASTER | pot | K1 encoder | Output level (platform) |
+| K1–K4 turn speed (v1.3) | yes | K5–K8 | **Knob acceleration.** Slow turns move 1 per detent. In a fast turn the step grows from the 3rd detent on: ×2 below 80 ms a detent, ×4 below 45 ms, ×6 below 30 ms, ×8 below 20 ms (on 0..127; scaled to the range, e.g. TEMPO up to ×16). A quick spin goes 0→127 in 18 detents, under one turn. Ranges of 24 or less (switches, STEPS, PATTERN), STEP EDIT, PRESETS, ALGORITHM, SELECT, MASTER and the SMK faders are not accelerated. Values map to the sound as before |
+| MIDI in | USB / TRS | USB | Notes play live, or transpose while playing (velocity ≥ 100 = accent). v1.4: **MIDI clock is followed** (24 PPQN; FM-1 on USB and TRS, SMK-37 on USB): Start = from step 1, Continue = from the Song Position Pointer, Stop, SPP while stopped. CLOCK on SETUP: AUTO (default) follows a clock when one runs and plays on its own after 0.5 s without one; EXT waits for a clock; INT ignores clock, Start/Continue/Stop act as in v1.3. While following, the panel's TEMPO knob is replaced by a red **EXT** and page titles end in EXT. Cubase set-up: below |
+
+Screen: the header shows HV-303, the model and the BPM (v1.4: EXT while a clock is followed); the title line shows the page, PLAY/REC and the pattern (v1.4: and EXT; a long title drops PLAY first, then "DRUM ", to fit 23 characters); below are four value cells and the 16-step strip. In the strip, a filled cell is a NOTE with its note letter (lower case = sharp), a dim cell is a TIE, a dark cell is a REST, "A" marks an accent, an underline marks a slide, a line above a cell means octave up and a line below means octave down, the white bar is the playhead, and the bottom line is the cursor.
+
+## v1.4: the drum lane (EDIT)
+
+Eight lanes, one per sound: 1 KICK, 2 SNARE, 3 CLAP, 4 C-HAT, 5 O-HAT, 6 RIDE, 7 TOM, 8 PERC. The drums follow the 303's
+steps (16 a bar; the 303 pattern's length does not change the drum bar) and its transport and clock. **The samples are
+Hans Volt's own Roland TR-808 / TR-909 recordings** (26 WAVs, 44.1 kHz). Both devices carry the same 26 sounds (7.08 s, 436,467 B: 20 as 16-bit
+PCM, 6 as IMA ADPCM). Re-import with `tools/import_drums.py --wav DIR --map tools/drum_kit_map.txt` (it checks the flash
+budget of both devices).
+
+SOUND (DRUM LANE K4) is **AUTO** by default: the lane plays its genre's sound, shown as "AUTO <name>". The genre is STYLE's,
+or with STYLE AUTO the playing pattern's (stopped: the programmed PATTERN's). 909 for ACID / TECHNO / TRANCE, 808 for
+HOUSE (reasons in tools/drum_kit_map.txt):
+
+| Lane | ACID | HOUSE | TECHNO | TRANCE | Other choices |
+|---|---|---|---|---|---|
+| KICK | BD909A | BD808-3 | BD909B | BD909-5 | BD808-1, BD808-2, BD808-4 |
+| SNARE | SD909A | SD808-1 | SD909A | SD909B | SD808-15 |
+| CLAP | CP909 | CP808 | CP909 | CP909 | |
+| C-HAT | CH909A | CH808 | CH909A | CH909A | HH909B |
+| O-HAT | OH909C | OH808 | OH909C | OH909C | |
+| RIDE | RIDE909 | RIDE909 (no 808 ride in the kit) | RIDE909 | RIDE909 | |
+| TOM | TOM909 | HT808 | TOM909 | TOM909 | LT808 |
+| PERC | RIM909 | CL808 (claves) | RIM909 | RIM909 | CB808 (cowbell), LC808 (conga) |
+
+Any lane can pick any of the 26 sounds by hand (SOUND 1..26); turning back to 0 returns to AUTO.
+
+The controls follow P-Vox's drum lane; the genres are ACID, HOUSE, TECHNO, TRANCE (12 factory patterns each, 48;
+research and sources in tb303-research/drum-genre-research.md).
+
+| Page | K1 | K2 | K3 | K4 | SEL | REC |
+|---|---|---|---|---|---|---|
+| DRUMS | PATTERN (USER = this 303 pattern's own; ACID 1..TRANCE 12) | LEVEL (default 90 ≈ −6 dB) | TUNE ±12 | DECAY (64 = as set) | drums ON/OFF | FILL while held |
+| DRUM DRIFT | CHANGE (OFF/NEXT/RANDOM/GEN) | EVERY (PATTERN, 4..128 BARS) | MUTATE (OFF/SHIFT/MORPH) | POOL (1-2..1-12 of the genre, ALL 48) | DRIFT ON/OFF | RESTORE (back to the programmed pattern) |
+| GROOVE | SWING 50..75 % (odd 16ths, not the kick; not in triplet mode) | HAT BUSY (OFF/HALF/AS IS/8THS/16THS) | FILL (OFF/ROLL/TOMS/AUTO) | — | NEW BEAT (USER) | BREAK, press again: BUILD; hold 0.6 s: DROP at the next bar |
+| GENERATE | STYLE (AUTO = the pattern's genre, or ACID/HOUSE/TECHNO/TRANCE) | DENSITY (SPARSE..FULL) | SURPRISE 0..127 | LOCK | NEW BEAT (USER) | live REC on/off |
+| DRUM FX | DRIVE | DUCK (the 303 under the kick) | GATE (OFF, 1/16, 1/8; while playing) | — | — | live REC on/off |
+| PERFORM | LANE | STATE (PLAY/MUTE/SOLO) | KEYS (PERFORM KEYS) | — | PERFORM KEYS on/off | FILL while held |
+| DRUM STEP | LANE | STEP (cursor) | CHANCE (100/75/50/25 %) | ONPLAY (fresh pattern at PLAY; off = restore) | the cursor step: off → hit → accent → ghost → off | live REC on/off |
+| DRUM LANE | LEVEL | TUNE ±12 | DECAY (127 = NATURAL) | SOUND (AUTO = the genre's, or 1 of 26) | next lane (and hear it) | live REC on/off |
+
+Keys on the drum pages, counted from the lowest key (both boards; the FM-1's 27 keys cover them all):
+- **1–16**: on DRUM STEP and DRUM LANE, the lane's 16 steps (a key toggles the step; with LIVE ACCENT / velocity ≥ 100 it
+  writes an accent). On PERFORM with PERFORM KEYS on: 1–8 mute lanes 1–8, 9–16 solo them (press again: play).
+- **17–24**: lanes 1–8: select and hear; with live REC on and playing, write the hit to the nearest step.
+- **25** FILL while held, **26** RESTORE, **27** NEW BEAT (a generated USER pattern; LOCK refuses).
+- Elsewhere (and on the other drum pages without REC/PERFORM KEYS) the keys play the 303 as before.
+
+Editing a factory pattern first copies it into USER for the current 303 pattern (as P-Vox). The 16 USER patterns, their
+chances, and all drum settings (but not ONPLAY and PERFORM KEYS) are saved with SAVE. SMK-37 Elite: on DRUM STEP and
+DRUM LANE the 16 pads are the lane's steps; on the other drum pages pads 1–8 play lanes 1–8; the pad colours show the
+lanes. The step strip shows the lane's steps (dim = ghost, lit = hit, bright = accent; white = the drum position).
+
+
+## v1.7: the pad / chord synth (EDIT, after DRUM LANE)
+
+A 6-oscillator pad that follows the 303 pattern and the ACID GEN key, mixed under the 303 and the drums. It starts
+**OFF**. SEL on PAD 1/2 turns it on or off; SEL on PAD 2/2 generates a new timbre (unless LOCK is on). Both skins
+draw the pages. The pad is saved with SAVE; saves from v1.6 and earlier load with the pad OFF.
+
+| Page | K1 | K2 | K3 | K4 | SEL |
+|---|---|---|---|---|---|
+| PAD 1/2 | LEVEL (default 80) | CHORD (AUTO / 5TH / MIN / MAJ / SUS2 / SUS4 / MIN7 / 7TH) | FOLLOW (NOTE / 1/8 / 1/4 / BAR / HOLD / PROG) | TONE | pad ON/OFF |
+| PAD 2/2 | MODE (PAD / STAB / STRUM / ARP) | LFO RATE | LFO DEPTH | LOCK (OFF / SOUND / ALL) | GENERATE (SOUND LOCKED if LOCK is not OFF) |
+
+FOLLOW PROG is a 4-bar i – bVII – bVI – bVII in the ACID GEN key. LOCK SOUND keeps the timbre and still follows notes;
+LOCK ALL freezes notes and timbre. If DRUM FX DUCK is up, the pad ducks under the kick (a little more than the 303).
+Runs on core 1 after the drums; mixed on core 0. USB MIDI out of the chords is not in this version.
+
+## v1.8: EVOLVE (ACID GEN 3/3)
+
+A slow change to the current 303 melody, added alongside the full random generate (which is unchanged). EVOLVE is
+always **OFF** on a new unit and when a save from v1.7 or earlier (ver ≤ 4) is loaded. The save version is 5.
+
+| Page | FM-1 | SMK-37 Elite | Meaning |
+|---|---|---|---|
+| ACID GEN 3/3 | K1 EVOLVE OFF/ON (default OFF), K2 NOTES 1–4 (default 2), K3 AUTO OFF/4/8/16 BARS (default OFF) | K5 / K6 / K7 | Same |
+| SEL on 3/3 | SEL | SCALE | EVOLVE on: move NOTES sounding pitches by one scale neighbour (and occasionally one accent, slide or octave). The TIME row is kept. Stopped: at once. Playing: at the pattern end. EVOLVE off: the usual immediate full generate |
+| SEL on 1/2 and 2/2 | SEL | SCALE | Always the usual immediate full generate, even if EVOLVE is on |
+| REC on 3/3 only | REC | SEQ REC | One-step undo (MELODY RESTORED). Elsewhere REC is still step record |
+
+AUTO counts 303 pattern cycles, not a fixed 16-step drum bar. The pad follows the new notes. With EVOLVE off, audio and
+pattern output are the same as v1.7.
+
+## v1.4: MIDI clock from Cubase
+
+Sources (read 26 Nov 2026): Steinberg, Cubase 15 help, Project Synchronization Setup, **Destinations page**
+(https://www.steinberg.help/r/cubase-artist/15.0/en/cubase_nuendo/topics/synchronization/synchronization_setup_sync_outputs_r.html):
+MIDI Clock Destinations, MIDI Clock Follows Project Position, Always Send Start Message ("activate this if a MIDI
+device does not recognize the continue command"), Send MIDI Clock in Stop Mode. Steinberg forum posts
+(https://forums.steinberg.net/t/ju-06a-sequencer-starts-when-transport-plays/693919,
+https://forums.steinberg.net/t/midi-song-position-pointer-messages/980561,
+https://forums.steinberg.net/t/latency-issue-with-external-midi-devices/595561): Follows Project Position sends SPP when
+Cubase locates and when the transport starts; Always Send Start replaces Continue with Start, and with it on Cubase
+sends no SPP; since Cubase 11 clock sent to an External Instrument is latency-compensated. MIDI 1.0: SPP counts 16ths
+(6 clocks), https://midi.org/summary-of-midi-1-0-messages.
+
+1. Connect the FM-1 / SMK-37 by USB (the FM-1 also takes clock on its TRS MIDI input).
+2. Cubase: **Transport > Project Synchronization Setup…**, **Destinations** page: under **MIDI Clock Destinations**
+   tick the device's MIDI port (or, Cubase 11 and later, set the device up as an External Instrument and send the
+   clock to it, for latency compensation; forum source, not tested here).
+3. Tick **MIDI Clock Follows Project Position**, leave **Always Send Start Message** OFF: then Play from the middle of
+   the project sends SPP + Continue and the pattern and the drums land on the right 16th. With it ON, every Play is a
+   Start and the device starts from step 1. **Send MIDI Clock in Stop Mode** may be on or off: a clock while stopped
+   only sets the tempo (the screen shows EXT).
+4. On the device: SETUP (LFO) → CLOCK = AUTO (default) or EXT. Press Play in Cubase: the panel shows EXT and both the
+   303 and the drums follow; Stop in Cubase stops them. In AUTO, if the clock stops for 0.5 s while playing, the device
+   carries on at the last external tempo on its own clock. INT ignores the clock.
+
+Hardware use with Cubase is **not tested** (no device or DAW on the build box); the clock was tested in simulation
+(release/logs/test-clock.txt, and the whole app with tests-host/cubase_clock.txt in release/logs/v14-checks.txt).

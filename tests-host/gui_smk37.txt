@@ -1,0 +1,15 @@
+# SMK-37 Elite skin screenshots: ORIGINAL stopped / playing, DEVILFISH playing on its page / turning a knob / step edit
+400 shot
+600 btn 16
+1000 enc 5 8
+1300 shot
+1500 btn 10
+1600 btn 14
+3300 shot
+3400 enc 4 20
+3600 shot
+3800 btn 15
+4200 shot
+4400 btn 10
+4500 btn 12
+6200 shot

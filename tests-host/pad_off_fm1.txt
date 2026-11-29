@@ -1,0 +1,12 @@
+# v1.7: visit PAD 1/2, leave OFF, PLAY ~6 s (pattern 1 + drums, pad silent)
+100 btn 6
+200 enc 0 1
+300 enc 0 1
+400 enc 0 1
+500 enc 0 1
+600 enc 0 1
+700 enc 0 1
+800 enc 0 1
+900 enc 0 1
+1000 btn 12
+8000 end

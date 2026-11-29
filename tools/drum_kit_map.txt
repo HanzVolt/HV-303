@@ -1,0 +1,73 @@
+# v1.4 drum kit: Hans's 808 / 909 samples (supplied 26 Nov 2026; /workspace/tb303-research/drum-samples/, the "808 909"
+# folder of his zip; the MaxV files are named "MaxV - Roland808/909 - ..."). Hans Volt's own recordings.
+# Run: python3 tools/import_drums.py --wav /workspace/tb303-research/drum-samples --map tools/drum_kit_map.txt
+# S | home lane | name (<= 8) | file | format (AUTO: ADPCM, made PCM16 while the kit fits, worst-coded first, then kicks)
+# Types from the file names (MaxV 808 codes: Cb cowbell, Ch closed hat, Cl claves, Cp clap, Ht hi tom, Lc low conga,
+# Lt low tom) checked against the B.1 analysis (drum-samples/b1-analysis.md).
+# TRIM (cut + 20 ms fade): CP808 at 0.6 s (its tail is at -43 dB there, then a -42..-56 dB floor to 1.2 s), CB808 0.5 s
+# (-55 dB), HT808 0.4 s (-56 dB), LT808 0.6 s (-55 dB): the bytes go to 16-bit hats and kicks instead.
+S | KICK  | BD909A   | 808 909/MaxV - Roland909 - 909BDA 01.WAV
+S | KICK  | BD909B   | 808 909/MaxV - Roland909 - 909BDB 02.WAV
+S | KICK  | BD909-5  | 808 909/TR-909Kick 05.wav
+S | KICK  | BD808-1  | 808 909/TR-808Kick01.wav
+S | KICK  | BD808-2  | 808 909/TR-808Kick02.wav
+S | KICK  | BD808-3  | 808 909/TR-808Kick03.wav
+S | KICK  | BD808-4  | 808 909/TR-808Kick04.wav
+S | SNARE | SD909A   | 808 909/MaxV - Roland909 - 909SDA 09.WAV
+S | SNARE | SD909B   | 808 909/MaxV - Roland909 - 909SDB 10.WAV
+S | SNARE | SD808-1  | 808 909/TR-808Snare01.wav
+S | SNARE | SD808-15 | 808 909/TR-808Snare15.wav
+S | CLAP  | CP909    | 808 909/MaxV - Roland909 - 909CLAP 03.WAV
+S | CLAP  | CP808    | 808 909/MaxV - Roland808 - 808Cp 05.wav | AUTO TRIM=0.6
+S | C-HAT | CH909A   | 808 909/MaxV - Roland909 - 909HHA 04.WAV
+S | C-HAT | HH909B   | 808 909/MaxV - Roland909 - 909HHB 05.WAV
+S | C-HAT | CH808    | 808 909/MaxV - Roland808 - 808Ch 03.wav
+S | O-HAT | OH909C   | 808 909/MaxV - Roland909 - 909HHC 06.WAV
+S | O-HAT | OH808    | 808 909/MaxV - Roland808 - 808HH 06.wav
+S | RIDE  | RIDE909  | 808 909/MaxV - Roland909 - 909RIDE 07.WAV
+S | TOM   | TOM909   | 808 909/MaxV - Roland909 - 909TOMA 11.WAV
+S | TOM   | HT808    | 808 909/MaxV - Roland808 - 808Ht00 07.wav | AUTO TRIM=0.4
+S | TOM   | LT808    | 808 909/MaxV - Roland808 - 808Lt00 09.wav | AUTO TRIM=0.6
+S | PERC  | RIM909   | 808 909/MaxV - Roland909 - 909RIM 08.WAV
+S | PERC  | CL808    | 808 909/MaxV - Roland808 - 808Cl 04.wav
+S | PERC  | CB808    | 808 909/MaxV - Roland808 - 808Cb 02.wav | AUTO TRIM=0.5
+S | PERC  | LC808    | 808 909/MaxV - Roland808 - 808Lc00 08.wav
+# SOUND AUTO per genre (Hans: 909 for acid / techno / trance, 808 for house). Sources (drum-genre-research.md §1):
+# ACID: Armando '151' uses 909 sounds (with a 707; AT-ARM), acid techno pairs the 303 with the 909 (SONAA, secondary);
+# the ACID PERC lane is a rimshot in the sources (AT-ARM, SONAA) -> RIM909. TECHNO: "808 and 909 are highly prized"
+# (WP-TECHNO, "citation needed") -> 909 per Hans; rim on PERC (AT-PRO). TRANCE: "a derivative of the 909 kick is highly
+# recommended" (MR-TR tip 11). HOUSE: "a Roland TR-808, TR-909, or a TR-707" (WP-HOUSE), "808 and 909 sounds are the
+# norm" (MR-4x4): the sources allow either; 808 is Hans's choice. No 808 ride or rimshot in the kit: HOUSE takes RIDE909
+# and the claves (CL808) on PERC. Which 909/808 variant per genre (A/B/5, 808 kick 3, hi tom) is a CHOICE.
+D | ACID   | KICK  | BD909A
+D | ACID   | SNARE | SD909A
+D | ACID   | CLAP  | CP909
+D | ACID   | C-HAT | CH909A
+D | ACID   | O-HAT | OH909C
+D | ACID   | RIDE  | RIDE909
+D | ACID   | TOM   | TOM909
+D | ACID   | PERC  | RIM909
+D | HOUSE  | KICK  | BD808-3
+D | HOUSE  | SNARE | SD808-1
+D | HOUSE  | CLAP  | CP808
+D | HOUSE  | C-HAT | CH808
+D | HOUSE  | O-HAT | OH808
+D | HOUSE  | RIDE  | RIDE909
+D | HOUSE  | TOM   | HT808
+D | HOUSE  | PERC  | CL808
+D | TECHNO | KICK  | BD909B
+D | TECHNO | SNARE | SD909A
+D | TECHNO | CLAP  | CP909
+D | TECHNO | C-HAT | CH909A
+D | TECHNO | O-HAT | OH909C
+D | TECHNO | RIDE  | RIDE909
+D | TECHNO | TOM   | TOM909
+D | TECHNO | PERC  | RIM909
+D | TRANCE | KICK  | BD909-5
+D | TRANCE | SNARE | SD909B
+D | TRANCE | CLAP  | CP909
+D | TRANCE | C-HAT | CH909A
+D | TRANCE | O-HAT | OH909C
+D | TRANCE | RIDE  | RIDE909
+D | TRANCE | TOM   | TOM909
+D | TRANCE | PERC  | RIM909

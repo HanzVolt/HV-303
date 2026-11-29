@@ -1,0 +1,6 @@
+# v1.4 demo: ACID 1 (drum PATTERN 1) with the 303's default pattern, 125 BPM, the real 808/909 kit (SOUND AUTO)
+300 btn 6
+800 shot
+1000 btn 12
+9000 shot
+11000 end

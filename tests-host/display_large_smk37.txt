@@ -1,0 +1,10 @@
+# v1.6 DISPLAY page (SMK-37 Elite: NOTE REPEAT = LFO, K5 = KNOB 1, BT = SAVE): K1 to LARGE; SAVE twice
+300 shot
+400 btn 7
+500 btn 7
+600 btn 7
+700 enc 4 1
+1200 shot
+1300 btn 11
+1500 btn 11
+2000 end
