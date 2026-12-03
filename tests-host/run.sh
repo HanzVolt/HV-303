@@ -2,7 +2,7 @@
 # full-app host runs (tests/host.c fake board): FM-1 and SMK-37 Elite builds, screens (PPM -> PNG) and WAV
 set -e
 cd "$(dirname "$0")"
-OUT=${OUT:-/workspace/tb303-firmware/renders/host}
+OUT=${OUT:-$(cd "$(dirname "$0")/.." && pwd)/renders/host}
 mkdir -p "$OUT"
 for b in fm1 smk37; do
   T=../$b

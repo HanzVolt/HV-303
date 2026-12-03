@@ -64,9 +64,9 @@ static struct {
     uint16_t spp;               /* the last Song Position Pointer */
 } tbc;
 
-static int tbc_follow(void) { return tbc_mode == TBC_EXT || (tbc_mode == TBC_AUTO && tbc.active); }
+__attribute__((noinline)) static int tbc_follow(void) { return tbc_mode == TBC_EXT || (tbc_mode == TBC_AUTO && tbc.active); }
 /* BPM x 10 shown on screen while following: 60 s x 44100 / 24 ticks x 256 (Q8) x 10 */
-static uint32_t tbc_bpm_x10(void) { int32_t T = tbc.T; return T > 0 ? (uint32_t)(282240000u / (uint32_t)T) : 0u; }
+__attribute__((noinline)) static uint32_t tbc_bpm_x10(void) { int32_t T = tbc.T; return T > 0 ? (uint32_t)(282240000u / (uint32_t)T) : 0u; }
 /* 16th-note length in samples (Q8) for the drum swing: the clock's while following, else the internal tempo */
 static uint32_t tbc_step_q8(void)
 {
@@ -78,7 +78,7 @@ static void tbc_q_put(uint32_t pos, uint8_t kind)
     if (tbc.qw - tbc.qr >= TBC_TQ) return;
     tbc.qpos[tbc.qw % TBC_TQ] = pos; tbc.qkind[tbc.qw % TBC_TQ] = kind; tbc.qw++;
 }
-static void tbc_clock(uint32_t a)                /* a = arrival, Q8 samples */
+__attribute__((noinline)) static void tbc_clock(uint32_t a)                /* a = arrival, Q8 samples */
 {
     uint32_t nh = tbc.nh, prev = nh ? tbc.hist[(nh - 1u) % 25u] : 0u, m;
     int32_t one = nh ? (int32_t)(a - prev) : 0;
@@ -120,7 +120,7 @@ static void tbc_clock(uint32_t a)                /* a = arrival, Q8 samples */
 #ifndef TB_SEQ_SPP_HOOK
 #define TB_SEQ_SPP_HOOK(steps) ((void)0)
 #endif
-static void tbc_spp(uint32_t beats)
+__attribute__((noinline)) static void tbc_spp(uint32_t beats)
 {
     const tb_pat_t *p = &tb_bank.pat[tbs.cur_pat < TB_NPAT ? tbs.cur_pat : 0];
     uint32_t clocks = beats * 6u, tps = p->trip ? 8u : 6u, st = clocks / tps;

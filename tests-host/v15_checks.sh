@@ -10,14 +10,14 @@
 # Nothing leaves the box.
 set -e
 cd "$(dirname "$0")"
-OUT=${OUT:-/workspace/tb303-firmware/renders}
+OUT=${OUT:-$(cd "$(dirname "$0")/.." && pwd)/renders}
 W=/tmp/v15c; mkdir -p "$OUT/bass" $W
 fail=0
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 want13=$(grep "ref13_bass0_fm1.wav" fixtures/v13-reference.sha256 | cut -d' ' -f1)     # BASS 0 at RESONANCE 127 (v1.3 = v1.4)
 for b in fm1 smk37; do
   T=../$b; D=""; [ $b = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.5-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DTB_LEGACY_ACC_DRAIN=1 -DAPP_VER=\"1.5-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
   H=$W/h_$b; X=""; [ $b = smk37 ] && X=_smk37
   SEL=3; SAVE=9; [ $b = smk37 ] && { SEL=8; SAVE=11; }
   # 1.
@@ -68,7 +68,7 @@ a = open(sys.argv[1], 'rb').read()[off:off + SEC]; b = open(sys.argv[2], 'rb').r
 va, = struct.unpack_from('<I', a, 4); vb, = struct.unpack_from('<I', b, 4); log = open(sys.argv[3]).read()
 la = a[1] | a[2] << 8 | a[3] << 16; lb = b[1] | b[2] << 8 | b[3] << 16
 same = a[8:4 + 31] == b[8:4 + 31] and a[4 + 32:4 + la] == b[4 + 32:4 + la]   # v1.7: the pad is appended, so lb > la
-ok = va == 2 and vb == 6 and lb > la and b[8 + 19] == 127 and b[4 + 31] == 0 and same and 'BASS OFF (amount 127 kept)' in log and sys.argv[5] == sys.argv[6]
+ok = va == 2 and vb == 8 and lb > la and b[8 + 19] == 127 and b[4 + 31] == 0 and same and 'BASS OFF (amount 127 kept)' in log and sys.argv[5] == sys.argv[6]
 print(("PASS" if ok else "FAIL") + f" v1.4 save {sys.argv[4]}: ver {va} ({la} B) -> ver {vb} ({lb} B), BASS {b[8 + 19]} kept, switch {'ON' if b[4 + 31] else 'OFF'}, "
       f"every other byte the same: {same}; log: {'BASS OFF (amount 127 kept)' in log}; played (bass0 script) = the BASS 0 render: {sys.argv[5] == sys.argv[6]}")
 sys.exit(0 if ok else 1)
@@ -83,7 +83,7 @@ PY
     r="$r $(python3 -c "
 SEC=4096-12+4; off=SEC+2*SEC; b=open('$W/rt_$b.bin','rb').read()[off:off+SEC]; import struct
 print(struct.unpack_from('<I',b,4)[0], b[4+31])")"; done
-  [ "$r" = " 6 0 6 1 6 1" ] && echo "PASS save $b: OFF + SAVE -> (ver 6, switch 0); reload, ON + SAVE -> (6, 1); reload -> (6, 1)" || { echo "FAIL save $b: $r"; fail=1; }
+  [ "$r" = " 8 0 8 1 8 1" ] && echo "PASS save $b: OFF + SAVE -> (ver 8, switch 0); reload, ON + SAVE -> (8, 1); reload -> (8, 1)" || { echo "FAIL save $b: $r"; fail=1; }
 done
 for f in "$OUT"/bass/*.ppm; do python3 -c "
 from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[1][:-4]+'.png')" "$f" && rm "$f"; done

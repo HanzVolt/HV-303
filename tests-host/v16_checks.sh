@@ -11,7 +11,7 @@
 # Nothing leaves the box.
 set -e
 cd "$(dirname "$0")"
-OUT=${OUT:-/workspace/tb303-firmware/renders/large}
+OUT=${OUT:-$(cd "$(dirname "$0")/.." && pwd)/renders/large}
 V15=${V15_HOST_DIR:-/tmp/v15tree}
 SNAP=${V15_SRC:-/workspace/tb303-v15-snapshot}     # the v1.5 sources as released (saved before the v1.6 work)
 for b in fm1 smk37; do                             # the v1.5 host builds, from those sources, with this tree's host model
@@ -30,7 +30,7 @@ from PIL import Image; import sys
 im = Image.open(sys.argv[1]); im.save(sys.argv[2] + '-1x.png'); im.resize((720, 720), Image.NEAREST).save(sys.argv[2] + '-3x.png')" "$1" "$2"; }
 for b in fm1 smk37; do
   T=../$b; D=""; [ $b = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.6-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DTB_LEGACY_ACC_DRAIN=1 -DAPP_VER=\"1.6-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
   H=$W/h_$b; DEMO=fm1_demo.txt; [ $b = smk37 ] && DEMO=smk_demo.txt
   # 1.
   rm -f $W/st_$b.bin; HOST_STORE=$W/st_$b.bin $H $W/fresh_$b display_large_$b.txt > $W/fresh_$b.log

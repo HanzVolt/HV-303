@@ -99,7 +99,7 @@ static uint32_t tbm_pack7(const uint8_t *in, uint32_t n, uint8_t *out)   /* 8-to
     return o;
 }
 /* tbm_msg[6 .. 6+n) holds the body: add the header and the sum, pack into tbm_wire; returns the wire length */
-static uint32_t tbm_seal(uint32_t cmd, uint32_t n)
+__attribute__((minsize)) static uint32_t tbm_seal(uint32_t cmd, uint32_t n)
 {
     uint32_t i, s = 0, w;
     tbm_msg[0] = 0; tbm_msg[1] = 0x59; tbm_msg[2] = (uint8_t)cmd;
@@ -249,7 +249,7 @@ static void tbm_all(void)                              /* the viewer knows nothi
     uint32_t i;
     for (i = 0; i < (TBM_H + 31u) / 32u; i++) { tbm.known[i] = 0; tbm.dirty[i] = 0xFFFFFFFFu; }
 }
-static void tbm_off(void)
+__attribute__((noinline)) static void tbm_off(void)
 {
     if (tbm.on) tbm.offs++;
     tbm.on = 0;
@@ -267,7 +267,7 @@ static void tbm_cmd(uint32_t op)
     tbm_hello();
 }
 /* the main loop, each pass: off when the host went away; else send what changed */
-static void tbm_step(void)
+__attribute__((minsize)) static void tbm_step(void)
 {
     if (!tbm.on) return;
     if (tbm_link() != tbm.link || tbm_ms() - tbm.heard > TBM_TIMEOUT_MS) { tbm_off(); return; }

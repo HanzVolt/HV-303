@@ -5,11 +5,11 @@ The section buttons follow the earlier VOLT-family firmware layout (as in Hans's
 | Control | FM-1 | SMK-37 Elite | Action |
 |---|---|---|---|
 | HOME | HOME | HOME (also KNOB BANK) | 303 PANEL 1/2: CUTOFF, RESONANCE, ENV MOD, DECAY. Press again for 2/2: ACCENT, TUNING, WAVEFORM, VOLUME |
-| EDIT (v1.4, v1.7) | EDIT | EDIT (printed PARA) | **The drum lane** (8 pages, below) and, after DRUM LANE, **PAD HARMONY 1/3**, **PAD PLAY 2/3** and **PAD SND 3/3** (v1.7 pad / chord synth, v1.9 SCENES). Press again or turn SELECT for the next page. (v1.3: a second HOME) |
+| EDIT (v1.4, v1.7) | EDIT | EDIT (printed PARA) | **The drum lane** (8 pages, below) and, after DRUM LANE, the **GHOST** pages (v2.1, replacing the v1.9 SCENES pad pages): FM-1 **GHOST PLAY 1/4**, **TIME 2/4**, **FATE 3/4**, **VOICE 4/4**; SMK-37 Elite the same as 1/6–4/6 plus **SPACE 5/6** and **SCENE 6/6**. Press again or turn SELECT for the next page. (v1.3: a second HOME) |
 | ENV | ENV | ENV | SEQUENCER: TEMPO, STEPS (1–16, triplet 1–15), TRIPLET, PATTERN |
 | SEQ | SEQ | SEQ | STEP EDIT. K1 pitch (C..C' over 3 octaves), K2 NOTE/TIE/REST, K3 accent, K4 slide. SEL toggles NOTE/REST. SELECT moves the cursor (SMK: LEFT/RIGHT too) |
 | ARP | ARP | ARP | ACID GEN 1/2: SCALE, ROOT, DENSITY, OCTAVES. 2/2: ACCENTS %, SLIDES %, TIES %, LENGTH. **3/3 (v1.8): EVOLVE, NOTES, AUTO; v1.9: K4 PAD LINK.** SEL on 1/2 and 2/2 (and on 3/3 when EVOLVE is off) generates a new pattern into the pattern being edited. On 3/3 with EVOLVE on, SEL makes a small change (at the pattern end while playing). REC on 3/3 only is undo |
-| FX | FX | FX | DEVILFISH 1/3: OVERDRIVE, FILT TRACK, SOFT ATTACK, SLIDE TIME. 2/3: NORM DECAY, ACC DECAY, SWEEP SPEED, MUFFLER. 3/3: ACC SW/HI RES, MODEL, **BASS** (v1.4, K3; 0..127, default 0 = the v1.3 sound; it gives back the low end that high RESONANCE takes away, in ORIGINAL and DEVILFISH). **v1.5: SEL on 3/3 (SMK: SCALE) = BASS ON/OFF**: the cell shows the amount when ON and "OFF 127" when OFF; OFF is bit-identical to BASS 0 and keeps the amount (the knob still sets it, silently); the change is ramped (≈6 ms one-pole, no click; the knob is ramped the same way now); saved with SAVE; a new unit starts ON, v1.4 / v1.3 saves load OFF. While step REC is on, SEL still writes a REST. The title of 1/3 and 2/3 shows "OFF" while ORIGINAL is selected (3/3 acts in both) |
+| FX | FX | FX | DEVILFISH 1/3: OVERDRIVE, FILT TRACK, SOFT ATTACK, SLIDE TIME. 2/3: NORM DECAY, ACC DECAY, SWEEP SPEED, MUFFLER. 3/3: ACC SW/HI RES, MODEL, **BASS** (v1.4, K3; 0..127, default 0 = the v1.3 sound; it gives back the low end that high RESONANCE takes away, in ORIGINAL and DEVILFISH). **v1.5: SEL on 3/3 (SMK: SCALE) = BASS ON/OFF**: the cell shows the amount when ON and "OFF 127" when OFF; OFF is bit-identical to BASS 0 and keeps the amount (the knob still sets it, silently); the change is ramped (≈6 ms one-pole, no click; the knob is ramped the same way now); saved with SAVE; a new unit starts ON, v1.4 / v1.3 saves load OFF. While step REC is on, SEL still writes a REST. The title of 1/3 and 2/3 shows "OFF" while ORIGINAL is selected (3/3 acts in both). **v2.0, after 3/3:** **DELAY** (303 only): TIME (1/16, 1/8T, 1/8, 1/8., 1/4, 1/4., 1/2; tempo-synced, default 1/8.), FEEDBACK (50), MIX (0 = off), TONE (70; high-pass in the echo path). **REVERB**: SIZE (48), DECAY (56), 303 SEND (0), PAD SEND (0; both 0 = off; the drums stay dry). **303 EQ 1/3–3/3**: 31 HZ … 16 KHZ, −12..+12 DB (default 0 = flat), 3/3 K3 EQ ON/OFF (bypass, the bands kept). The EQ sits right after the 303, before the delay and reverb. Off by default; off = the v1.9.1 sound bit for bit; saved with SAVE (save format 7; v1.9 saves load with the effects off). The title ends in "OFF" while the page does nothing |
 | GLO | GLO | GLO | **ORIGINAL ↔ DEVILFISH**. The GLO LED is lit in DEVILFISH |
 | LFO | LFO | LFO (printed NOTE REPEAT) | SETUP 1/3: KEY OCTAVE, LIVE ACCENT, **CLOCK** (v1.4: INT / EXT / AUTO, default AUTO), MIDI CH (OMNI/1–16). 2/3 **SYSTEM** (v1.4, read-only): CPU CORE 0 (average and MAX share of the 5.8 ms audio block), CPU CORE 1 (the drum job's share; IDLE without drum voices, OFF on one core), CORES (2 CORES; 1 CORE; 1 CORE LATE = core 1 missed its 8 ms wait once and the drums went to core 0 for good; 1 CORE FAIL = core 1's start self-test failed), CLOCK IN (INT, EXT 128.0 = the followed tempo, EXT: WAITING) (v1.1: COLOUR removed; the screen is the HV-303 panel skin, docs/GUI-SKINS.md). 3/3 **DISPLAY** (v1.6): K1 (SMK: K5) **SKIN** = CLASSIC (the v1.5 panel, small text) / LARGE (the page's four controls as big silver knobs, selectors and buttons with large labels and values; DEVILFISH mode: the Devil Fish plate, pots, toggles, MEG and Gate LEDs); global, saved with SAVE (bit 7 of the save's palette byte); a new unit starts LARGE, a save from v1.5 or earlier loads CLASSIC |
 | PLAY | PLAY | PLAY | Start / stop (the LED blinks with the steps) |
@@ -79,7 +79,32 @@ DRUM LANE the 16 pads are the lane's steps; on the other drum pages pads 1–8 p
 lanes. The step strip shows the lane's steps (dim = ghost, lit = hit, bright = accent; white = the drum position).
 
 
-## v1.9: SCENES, the pad / chord synth (EDIT, after DRUM LANE)
+## v2.1: GHOST, the generative pad (EDIT, after DRUM LANE; replaces SCENES)
+
+Up to 8 voices x 2 oscillators. Each chord slot (EVERY) every scale degree is scored: the MOOD table, how the coming 303
+notes sit on it (FOLLOW), seeded noise (less as FOLLOW rises) and the voice-leading cost; a change needs a margin. COLOR stacks
+scale steps; voiced root in the bass, least motion, the top at E6 or under. FATE: a 16-bit looping shift register (LOCK,
+LENGTH) plays the LINE and a Euclidean PULSE. Each voice breathes on its own loop (LOOPS). It starts **OFF**; with GHOST
+OFF the audio is bit-identical to v2.0 (host model), apart from the v2.1.1 fix (the tone after accented notes is gone). REVERB PAD SEND feeds GHOST. Save format 8. Details: the manual, section 9.
+
+| Page (FM-1 / SMK-37 Elite) | K1 / K5 | K2 / K6 | K3 / K7 | K4 / K8 | SEL / SCALE |
+|---|---|---|---|---|---|
+| GHOST PLAY 1/4 (1/6) | LEVEL (80) | MOOD (HOME / WANDER / DARK / FLOAT) | FOLLOW (0–100 %, 70) | COLOR (TRIAD / 7TH / 9TH / SUS / QUARTAL / CLOUD, 7TH) | GHOST ON / OFF |
+| GHOST TIME 2/4 (2/6) | EVERY (1/8T … 4 BARS, 1 BAR) | VOICES (3–8, 6) | SPREAD (0–127, 40) | LOOPS (TIGHT / EVEN / ODD / PRIME, PRIME) | FREEZE |
+| GHOST FATE 3/4 (3/6) | LINE (OFF / SPARSE / BUSY) | LOCK (0–100 %, 70) | LENGTH (2–16, 8) | PULSE (OFF / 1–16) | new seed for this pattern |
+| GHOST VOICE 4/4 (4/6) | TONE (40) | SHAPE (SAW / WIDE / PULSE / SOFT) | MOTION (30) | TIDE (25) | mutate the seed (one bit) |
+| GHOST SPACE 5/6 (SMK only) | ENSEMBLE (0–127, 0) | GRAIN (0–127, 0) | MIDI OUT (OFF / 1–16) | — | FREEZE |
+| GHOST SCENE 6/6 (SMK only) | EDIT (A / B) | MORPH (0–100 %) | — | — | copy the edited scene onto the other |
+
+The SMK-37 Elite has four page knobs (K5–K8; K1–K4 are MASTER, SELECT, ALGORITHM, PRESETS), so its extras are two more
+pages. Titles: PAD1 shows OFF or the live chord ("GHOST 1/4 A-7"); frozen: "GHOST 2/4 FROZEN". STOP: GHOST lets go
+unless frozen; a live key blooms a chord for about 1.2 s while stopped. PAD LINK (ACID GEN 3/3) rolls / mutates the seed.
+v1.9 / v2.0 saves (ver 6 / 7): ON, LEVEL, TONE, EVERY kept; LFO DEPTH -> MOTION; CHORD -> COLOR; STYLE -> MOOD; FEEL STAB /
+COMP -> PULSE (HITS or 5), STRUM / ARP -> LINE SPARSE / BUSY; LOCK ALL -> 100 %; DRIFT -> FOLLOW 70 - DRIFT / 2; seeds kept;
+scene B = A. A pad that was OFF stays OFF. MIDI OUT (SMK): the chord and the line as notes, only while GHOST sounds, every
+note-off sent. Runs on core 1 after the drums; mixed on core 0.
+
+## v1.9: SCENES, the pad / chord synth (until v2.0; replaced by GHOST in v2.1)
 
 A 6-oscillator pad (v1.7 engine) whose chords are chosen from the notes the 303 plays, mixed under the 303 and the drums.
 It starts **OFF**; with the pad OFF the audio is bit-identical to v1.8. The chords are scale-stacked (ACID GEN SCALE / ROOT
@@ -88,8 +113,8 @@ loop 3, salt 6), saved. Both skins draw the pages. Save format 6. Details: the m
 
 | Page | K1 | K2 | K3 | K4 | SEL |
 |---|---|---|---|---|---|
-| PAD HARMONY 1/3 | LEVEL (default 80) | STYLE (RIFF / WALK / LOOP / HOLD, default RIFF) | EVERY (1/8, 1/4, 1/2 BAR, 1 BAR, 2 BARS, 4 BARS; default 1 BAR) | CHORD (TRIAD / 7TH / SUS / QUARTAL, default TRIAD) | pad ON/OFF |
-| PAD PLAY 2/3 (title SEL=NEW) | FEEL (PAD / STAB / STRUM / ARP / BREATH / COMP, default PAD) | HITS (SCENE, 1–16; COMP) | CHANCE (0–100 %, default 80; COMP) | DRIFT (0–100, default 0) | new scene seed for this pattern |
+| PAD HARMONY 1/3 | LEVEL (default 80) | STYLE (RIFF / WALK / LOOP / HOLD, default RIFF) | EVERY (1/8T, 1/8, 1/8., 1/4T, 1/4, 1/4., 1/2T, 1/2 BAR, 1/2., 1 BAR, 2 BARS, 4 BARS; default 1 BAR; T triplet, . dotted; v1.9.1) | CHORD (TRIAD / 7TH / SUS / QUARTAL, default TRIAD) | pad ON/OFF |
+| PAD PLAY 2/3 (title SEL=NEW) | FEEL (PAD / STAB / STRUM / ARP / BREATH / COMP, default PAD) | HITS (SCENE, 1–16: COMP always, other feels when 1–16: stab or pump) | CHANCE (0–100 %, default 80: the chance of each hit) | DRIFT (0–100, default 0) | new scene seed for this pattern |
 | PAD SND 3/3 (title SEL=GEN) | TONE (40) | LFO RATE (30) | LFO DEPTH (25) | LOCK (OFF / SOUND / ALL) | GENERATE a new timbre (SOUND LOCKED if LOCK is not OFF) |
 | ACID GEN 3/3 | EVOLVE | NOTES | AUTO | **PAD LINK** (OFF / ON, default OFF) | evolve / generate |
 

@@ -91,7 +91,7 @@ static int32_t tb_cv_of(uint8_t pe)
 }
 static uint32_t tb_ht_per_step(const tb_pat_t *p) { return p->trip ? 16u : 12u; }
 static uint32_t tb_gateoff_ht(const tb_pat_t *p) { return p->trip ? 9u : 7u; }   /* 3.5 of 6; triplet CHOICE 4.5 of 8 */
-static uint32_t tb_len(const tb_pat_t *p)
+__attribute__((noinline)) static uint32_t tb_len(const tb_pat_t *p)
 {
     uint32_t n = p->len, mx = p->trip ? 15u : 16u;
     return n < 1u ? 1u : n > mx ? mx : n;
@@ -130,7 +130,7 @@ static void tb_step_start(void)
         tbs.pitch_ix = -1;
     }   /* TIE: the note (if any) goes on */
 }
-static void tb_half_tick(void)
+__attribute__((minsize)) static void tb_half_tick(void)
 {
     const tb_pat_t *p = &tb_bank.pat[tbs.cur_pat];
     if (tbs.ht == 0)
@@ -149,7 +149,7 @@ static void tb_half_tick(void)
         }
     }
 }
-static void tb_seq_start(void)
+__attribute__((minsize)) static void tb_seq_start(void)
 {
     tb_seq_tempo();
     tbs.running = 1; tbs.step = 0; tbs.ht = 0; tbs.pp = 0; tbs.acc_q16 = 0;
@@ -159,7 +159,7 @@ static void tb_seq_start(void)
     TB_SEQ_START_HOOK();
     tb_half_tick();                         /* step 1 starts now (tick 0), not one half tick later */
 }
-static void tb_seq_stop(void)
+__attribute__((noinline)) static void tb_seq_stop(void)
 {
     tbs.running = 0;
     tb_sq_gate_off();
@@ -254,7 +254,7 @@ static const uint8_t TB_SCALES[TBS_N][9] = {
     {5, 0, 1, 3, 7, 10},           /* root, b2, b3, 5, b7: the Phuture / Hardfloor colours */
 };
 static uint32_t tb_rng = 0x303u;
-static uint32_t tb_rand(void) { uint32_t x = tb_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return tb_rng = x ? x : 0x303u; }
+__attribute__((noinline)) static uint32_t tb_rand(void) { uint32_t x = tb_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return tb_rng = x ? x : 0x303u; }
 static uint32_t tb_pct(uint32_t pct) { return (tb_rand() % 100u) < pct; }   /* 1 with probability pct % */
 __attribute__((minsize)) static uint8_t tb_gen_pitch(const tb_gen_t *g, int after_root)
 {
@@ -385,7 +385,7 @@ __attribute__((minsize)) static uint8_t tb_evo_neighbor(uint8_t pe, const tb_gen
     if (neu < 0 || neu > 36) return pe;                           /* would leave the 303's three octaves */
     return tb_evo_from_abs(neu, acc, sld);
 }
-static uint32_t tb_evo_nnotes(const tb_pat_t *p)
+__attribute__((minsize)) static uint32_t tb_evo_nnotes(const tb_pat_t *p)
 {
     uint32_t i, n = 0, len = tb_len(p);
     for (i = 0; i < len; i++) if (p->time[i] == TB_NOTE) n++;

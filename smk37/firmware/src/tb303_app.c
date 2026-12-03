@@ -62,9 +62,8 @@ static uint32_t fm1_ticks(void) { return fm1_ms * 24000u; }   /* (host: the 24 M
 #endif
 /* (no C library is linked: libc.c has memcpy / memset only) */
 static uint32_t s_len(const char *s) { uint32_t n = 0; while (s[n]) n++; return n; }
-static void s_cpy(char *d, const char *s) { while ((*d++ = *s++) != 0) {} }
+__attribute__((noinline)) static void s_cpy(char *d, const char *s) { while ((*d++ = *s++) != 0) {} }
 static void s_cat(char *d, const char *s) { s_cpy(d + s_len(d), s); }
-
 /* ------------------------------------------------------------------ state */
 enum { TBX_TEMPO = 64, TBX_STEPS, TBX_TRIP, TBX_PAT, TBX_GSCALE, TBX_GROOT, TBX_GDENS, TBX_GOCT, TBX_GACC, TBX_GSLD,
        TBX_GTIE, TBX_GLEN, TBX_KBOCT, TBX_LIVEACC, TBX_PAL, TBX_MIDICH,
@@ -74,25 +73,38 @@ enum { TBX_TEMPO = 64, TBX_STEPS, TBX_TRIP, TBX_PAT, TBX_GSCALE, TBX_GROOT, TBX_
        TBX_DLST, TBX_DKEYS, TBX_DSTEP, TBX_DCHANCE, TBX_DONPLAY, TBX_DLLEVEL, TBX_DLTUNE, TBX_DLDECAY, TBX_DLSMP,
        TBX_CLOCK, TBX_CPU0, TBX_CPU1, TBX_CORES, TBX_EXTIN,
        TBX_SKIN,                                 /* v1.6: SETUP 3/3 DISPLAY: CLASSIC / LARGE */
-       /* v1.7: pad / chord synth */
-       TBX_PLEVEL, TBX_PCHORD, TBX_PSTYLE, TBX_PTONE, TBX_PLFOR, TBX_PLFOD, TBX_PLOCK, TBX_PMODE,
-       /* v1.9 SCENES: EVERY, HITS, CHANCE, DRIFT (PAD 1/3 and 2/3) and PAD LINK (ACID GEN 3/3) */
-       TBX_PEVERY, TBX_PHITS, TBX_PCHANCE, TBX_PDRIFT, TBX_EPAD,
+       /* v2.1 GHOST: the record's fields 1..21 in their order (tbp_pget / tbp_pset in tb303_pad.c), then PAD LINK (ACID GEN 3/3) */
+       TBX_GLEVEL, TBX_GEDIT = TBX_GLEVEL + TBG_EDIT - 1, TBX_EPAD,
        /* v1.8: EVOLVE (ACID GEN 3/3) */
        TBX_EVO, TBX_ENOTES, TBX_EAUTO,
+       /* v2.0: DELAY, REVERB (tbfx_set in this order), the 303 EQ's 10 bands and EQ ON (FX section) */
+       TBX_DLYTIME, TBX_DLYFB, TBX_DLYMIX, TBX_DLYTONE, TBX_RVSIZE, TBX_RVDECAY, TBX_RV303, TBX_RVPAD,
+       TBX_EQ0, TBX_EQ9 = TBX_EQ0 + 9, TBX_EQON,
        TBX_NONE };
 enum { FMT_NUM, FMT_WAVE, FMT_OFFON, FMT_MUF, FMT_SWEEP, FMT_ACCSW, FMT_SCALE, FMT_ROOT, FMT_PCT, FMT_BPM, FMT_TUNE,
        FMT_MODEL, FMT_PAT, FMT_SOCT, FMT_PAL, FMT_CH, FMT_BLANK,
        FMT_DPAT, FMT_SEMI, FMT_DDEC, FMT_CHANGE, FMT_EVERY, FMT_MUTATE, FMT_POOL, FMT_BUSY, FMT_FILL, FMT_STYLE, FMT_DENS,
        FMT_GATE, FMT_LANE, FMT_LST, FMT_STEP, FMT_CHANCE, FMT_LDEC, FMT_SMP, FMT_CLOCK, FMT_RO, FMT_BASS, FMT_SKIN,
-       FMT_CHORD, FMT_PSTYLE, FMT_PLOCK, FMT_PMODE, FMT_NOTES, FMT_AUTO, FMT_PEVERY, FMT_PHITS };
+       FMT_GLIST, FMT_OFFNUM, FMT_NOTES, FMT_AUTO, FMT_PEVERY, FMT_DDIV, FMT_DB };
 typedef struct { const char *name; uint8_t id, lo, hi, fmt; } tb_param_t;
-enum { PG_PANEL_A, PG_PANEL_B, PG_SEQ, PG_STEP, PG_GEN1, PG_GEN2, PG_GEN3, PG_DF1, PG_DF2, PG_DF3, PG_SETUP, PG_SETUP2, PG_DISPLAY,
-       PG_DRUMS, PG_DDRIFT, PG_GROOVE, PG_DGEN, PG_DFX, PG_PERF, PG_DSTEP, PG_DLANE, PG_PAD1, PG_PAD2, PG_PAD3, PG_N };
+enum { PG_PANEL_A, PG_PANEL_B, PG_SEQ, PG_STEP, PG_GEN1, PG_GEN2, PG_GEN3, PG_DF1, PG_DF2, PG_DF3, PG_DELAY, PG_REVERB, PG_EQ1, PG_EQ2, PG_EQ3, PG_SETUP, PG_SETUP2, PG_DISPLAY,
+       PG_DRUMS, PG_DDRIFT, PG_GROOVE, PG_DGEN, PG_DFX, PG_PERF, PG_DSTEP, PG_DLANE, PG_PAD1, PG_PAD2, PG_PAD3, PG_PAD4,
+#if TBG_FULL
+       PG_PAD5, PG_PAD6,                         /* v2.1: SMK-37 Elite: GHOST SPACE and SCENE */
+#endif
+       PG_N };
+#define TBX_G(f) (TBX_GLEVEL + (f) - 1)
 static const char *const PG_TITLE[PG_N] = {"303 PANEL 1/2", "303 PANEL 2/2", "SEQUENCER", "STEP EDIT", "ACID GEN 1/2 SEL=NEW",
-                                           "ACID GEN 2/2 SEL=NEW", "ACID GEN 3/3", "DEVILFISH 1/3", "DEVILFISH 2/3", "DEVILFISH 3/3", "SETUP v" APP_VER,
+                                           "ACID GEN 2/2 SEL=NEW", "ACID GEN 3/3", "DEVILFISH 1/3", "DEVILFISH 2/3", "DEVILFISH 3/3", "DELAY", "REVERB",
+                                           "303 EQ 1/3", "303 EQ 2/3", "303 EQ 3/3", "SETUP v" APP_VER,
                                            "SYSTEM", "DISPLAY", "DRUMS", "DRUM DRIFT", "GROOVE", "GENERATE", "DRUM FX", "PERFORM",
-                                           "DRUM STEP", "DRUM LANE", "PAD HARMONY 1/3", "PAD PLAY 2/3 SEL=NEW", "PAD SND 3/3 SEL=GEN"};
+                                           "DRUM STEP", "DRUM LANE",
+#if TBG_FULL
+                                           "GHOST PLAY 1/6", "GHOST TIME 2/6 SEL=FRZ", "GHOST FATE 3/6 SEL=NEW", "GHOST VOICE 4/6 SEL=MUT",
+                                           "GHOST SPACE 5/6 SEL=FRZ", "GHOST SCENE 6/6 SEL=A>B"};
+#else
+                                           "GHOST PLAY 1/4", "GHOST TIME 2/4 SEL=FRZ", "GHOST FATE 3/4 SEL=NEW", "GHOST VOICE 4/4 SEL=MUT"};
+#endif
 static const tb_param_t PG_PARAM[PG_N][4] = {
     {{"CUTOFF", TBK_CUTOFF, 0, 127, FMT_NUM}, {"RESONANCE", TBK_RESO, 0, 127, FMT_NUM}, {"ENV MOD", TBK_ENVMOD, 0, 127, FMT_NUM}, {"DECAY", TBK_DECAY, 0, 127, FMT_NUM}},
     {{"ACCENT", TBK_ACCENT, 0, 127, FMT_NUM}, {"TUNING", TBK_TUNE, 0, 127, FMT_TUNE}, {"WAVEFORM", TBK_WAVE, 0, 1, FMT_WAVE}, {"VOLUME", TBK_VOLUME, 0, 127, FMT_NUM}},
@@ -104,6 +116,12 @@ static const tb_param_t PG_PARAM[PG_N][4] = {
     {{"OVERDRIVE", TBK_DF_DRIVE, 0, 127, FMT_NUM}, {"FILT TRACK", TBK_DF_TRACK, 0, 127, FMT_NUM}, {"SOFT ATTACK", TBK_DF_SOFTATK, 0, 127, FMT_NUM}, {"SLIDE TIME", TBK_DF_SLIDE, 0, 127, FMT_NUM}},
     {{"NORM DECAY", TBK_DF_NDECAY, 0, 127, FMT_NUM}, {"ACC DECAY", TBK_DF_ADECAY, 0, 127, FMT_NUM}, {"SWEEP SPEED", TBK_DF_SWEEP, 0, 2, FMT_SWEEP}, {"MUFFLER", TBK_DF_MUFFLER, 0, 2, FMT_MUF}},
     {{"ACC SW/HI RES", TBK_DF_ACCSW, 0, 2, FMT_ACCSW}, {"MODEL", TBK_MODEL, 0, 1, FMT_MODEL}, {"BASS", TBK_BASS, 0, 127, FMT_BASS}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"TIME", TBX_DLYTIME, 0, TB_DD_N - 1, FMT_DDIV}, {"FEEDBACK", TBX_DLYFB, 0, 127, FMT_NUM}, {"MIX", TBX_DLYMIX, 0, 127, FMT_NUM}, {"TONE", TBX_DLYTONE, 0, 127, FMT_NUM}},
+    {{"SIZE", TBX_RVSIZE, 0, 127, FMT_NUM}, {"DECAY", TBX_RVDECAY, 0, 127, FMT_NUM}, {"303 SEND", TBX_RV303, 0, 127, FMT_NUM}, {"PAD SEND", TBX_RVPAD, 0, 127, FMT_NUM}},
+    /* v2.0: the 303 EQ, ISO octave bands, -12..+12 dB (12 = 0 dB); all at 0 dB (or EQ OFF) = not run */
+    {{"31 HZ", TBX_EQ0, 0, 24, FMT_DB}, {"62 HZ", TBX_EQ0 + 1, 0, 24, FMT_DB}, {"125 HZ", TBX_EQ0 + 2, 0, 24, FMT_DB}, {"250 HZ", TBX_EQ0 + 3, 0, 24, FMT_DB}},
+    {{"500 HZ", TBX_EQ0 + 4, 0, 24, FMT_DB}, {"1 KHZ", TBX_EQ0 + 5, 0, 24, FMT_DB}, {"2 KHZ", TBX_EQ0 + 6, 0, 24, FMT_DB}, {"4 KHZ", TBX_EQ0 + 7, 0, 24, FMT_DB}},
+    {{"8 KHZ", TBX_EQ0 + 8, 0, 24, FMT_DB}, {"16 KHZ", TBX_EQ0 + 9, 0, 24, FMT_DB}, {"EQ", TBX_EQON, 0, 1, FMT_OFFON}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
     {{"KEY OCTAVE", TBX_KBOCT, 0, 2, FMT_SOCT}, {"LIVE ACCENT", TBX_LIVEACC, 0, 1, FMT_OFFON}, {"CLOCK", TBX_CLOCK, 0, 2, FMT_CLOCK}, {"MIDI CH", TBX_MIDICH, 0, 16, FMT_CH}},
     {{"CPU CORE 0", TBX_CPU0, 0, 0, FMT_RO}, {"CPU CORE 1", TBX_CPU1, 0, 0, FMT_RO}, {"CORES", TBX_CORES, 0, 0, FMT_RO}, {"CLOCK IN", TBX_EXTIN, 0, 0, FMT_RO}},
     /* v1.6: the screen skin (global, saved with SAVE): CLASSIC = the v1.5 panel (tb303_skin.c), LARGE = tb303_large.c */
@@ -117,20 +135,27 @@ static const tb_param_t PG_PARAM[PG_N][4] = {
     {{"LANE", TBX_DLANE, 0, 7, FMT_LANE}, {"STATE", TBX_DLST, 0, 2, FMT_LST}, {"KEYS", TBX_DKEYS, 0, 1, FMT_OFFON}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
     {{"LANE", TBX_DLANE, 0, 7, FMT_LANE}, {"STEP", TBX_DSTEP, 0, 15, FMT_STEP}, {"CHANCE", TBX_DCHANCE, 0, 3, FMT_CHANCE}, {"ONPLAY", TBX_DONPLAY, 0, 1, FMT_OFFON}},
     {{"LEVEL", TBX_DLLEVEL, 0, 127, FMT_NUM}, {"TUNE", TBX_DLTUNE, 0, 24, FMT_SEMI}, {"DECAY", TBX_DLDECAY, 0, 127, FMT_LDEC}, {"SOUND", TBX_DLSMP, 0, TBD_NSMP, FMT_SMP}},
-    /* v1.9 SCENES (EDIT after DRUM LANE): HARMONY, PLAY, SOUND */
-    {{"LEVEL", TBX_PLEVEL, 0, 127, FMT_NUM}, {"STYLE", TBX_PSTYLE, 0, TBP_ST_N - 1, FMT_PSTYLE}, {"EVERY", TBX_PEVERY, 0, TBP_EV_N - 1, FMT_PEVERY}, {"CHORD", TBX_PCHORD, 0, TBP_CH_N - 1, FMT_CHORD}},
-    {{"FEEL", TBX_PMODE, 0, TBP_MD_N - 1, FMT_PMODE}, {"HITS", TBX_PHITS, 0, 16, FMT_PHITS}, {"CHANCE", TBX_PCHANCE, 0, 100, FMT_PCT}, {"DRIFT", TBX_PDRIFT, 0, 100, FMT_NUM}},
-    {{"TONE", TBX_PTONE, 0, 127, FMT_NUM}, {"LFO RATE", TBX_PLFOR, 0, 127, FMT_NUM}, {"LFO DEPTH", TBX_PLFOD, 0, 127, FMT_NUM}, {"LOCK", TBX_PLOCK, 0, TBP_LOCK_N - 1, FMT_PLOCK}},
+    /* v2.1 GHOST (EDIT after DRUM LANE): PLAY, TIME, FATE, VOICE; SMK-37 Elite also SPACE and SCENE */
+    {{"LEVEL", TBX_G(TBG_LEVEL), 0, 127, FMT_NUM}, {"MOOD", TBX_G(TBG_MOOD), 0, 3, FMT_GLIST}, {"FOLLOW", TBX_G(TBG_FOLLOW), 0, 100, FMT_PCT}, {"COLOR", TBX_G(TBG_COLOR), 0, 5, FMT_GLIST}},
+    {{"EVERY", TBX_G(TBG_EVERY), 0, TBP_EV_N - 1, FMT_PEVERY}, {"VOICES", TBX_G(TBG_VOICES), 3, 8, FMT_NUM}, {"SPREAD", TBX_G(TBG_SPREAD), 0, 127, FMT_NUM}, {"LOOPS", TBX_G(TBG_LOOPS), 0, 3, FMT_GLIST}},
+    {{"LINE", TBX_G(TBG_LINE), 0, 2, FMT_GLIST}, {"LOCK", TBX_G(TBG_LOCK), 0, 100, FMT_PCT}, {"LENGTH", TBX_G(TBG_LENGTH), 2, 16, FMT_NUM}, {"PULSE", TBX_G(TBG_PULSE), 0, 16, FMT_OFFNUM}},
+    {{"TONE", TBX_G(TBG_TONE), 0, 127, FMT_NUM}, {"SHAPE", TBX_G(TBG_SHAPE), 0, 3, FMT_GLIST}, {"MOTION", TBX_G(TBG_MOTION), 0, 127, FMT_NUM}, {"TIDE", TBX_G(TBG_TIDE), 0, 127, FMT_NUM}},
+#if TBG_FULL
+    {{"ENSEMBLE", TBX_G(TBG_ENS), 0, 127, FMT_NUM}, {"GRAIN", TBX_G(TBG_GRAIN), 0, 127, FMT_NUM}, {"MIDI OUT", TBX_G(TBG_MIDI), 0, 16, FMT_OFFNUM}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"EDIT", TBX_G(TBG_EDIT), 0, 1, FMT_GLIST}, {"MORPH", TBX_G(TBG_MORPH), 0, 100, FMT_PCT}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+#endif
 };
 /* sections: the button opens the first page, pressed again (or SELECT turned) the next */
 static const uint8_t SEC_FIRST[] = {PG_PANEL_A, PG_SEQ, PG_STEP, PG_GEN1, PG_DF1, PG_SETUP, PG_DRUMS};
-static const uint8_t SEC_N[] = {2, 1, 1, 3, 3, 3, 11};  /* v1.8: ARP has ACID GEN 3/3 EVOLVE; EDIT still 8 drum + 2 pad */
+static const uint8_t SEC_N[] = {2, 1, 1, 3, 8, 3, 8 + TBG_NPG};  /* v2.0 FX: DEVILFISH 1-3, DELAY, REVERB, 303 EQ 1-3; v2.1: 8 drum + GHOST pages */
 enum { SEC_PANEL, SEC_SEQ, SEC_STEP, SEC_GEN, SEC_DF, SEC_SETUP, SEC_DRUM };   /* v1.4: EDIT (SMK: PARA) = the drums */
 
 #ifdef DINGHY_HOST
 static void tb_padcfg(const char *tag);
 #endif
-#define TB_SAVE_VER 6u                           /* v1.9: ver 5 layout + the SCENES pad settings and the 16 scene seeds */
+#define TB_SAVE_VER 8u                           /* v2.1: the ver 7 layout with the GHOST record in the pad's place + scene B at the end */
+#define TB_SAVE_VER7 7u                          /* v2.0: the ver 6 record + tbfx_set (delay, reverb, EQ; a ver 6 save loads them at their defaults = v1.9 sound) */
+#define TB_SAVE_VER6 6u
 #define TB_SAVE_VER5 5u
 #define TB_SAVE_VER4 4u
 #define TB_SAVE_VER3 3u
@@ -203,10 +228,30 @@ typedef struct {
     tbd_pat_t duser[16];
     tbd_ch_t duch[16];
     uint8_t dustyle[16];
-    tbp_set_t pad;                               /* v1.9: the SCENES settings */
+    tbp_set6_t pad;                              /* v1.9: the SCENES settings */
     uint8_t evo, evo_notes, evo_auto, evo_pad;   /* v1.8 EVOLVE; v1.9: evo_pad = PAD LINK */
     uint16_t pseed[16];                          /* v1.9: the scene seed of each pattern slot */
+} tb_save_v6_t;                                  /* v1.9 (ver 6): exact size for blob_load */
+typedef struct {
+    uint32_t ver;
+    uint8_t kn[TBK_N];
+    uint8_t kboct, liveacc, pal, midich;
+    uint16_t bpm;
+    uint8_t clock, bass_on;
+    tb_gen_t gen;
+    uint32_t seed;
+    tb_bank_t bank;
+    tbd_set_t dset;
+    tbd_pat_t duser[16];
+    tbd_ch_t duch[16];
+    uint8_t dustyle[16];
+    tbp_set_t pad;                               /* v2.1: GHOST scene A + globals (ver 7: the v1.9 SCENES record here) */
+    uint8_t evo, evo_notes, evo_auto, evo_pad;
+    uint16_t pseed[16];
+    tbfx_set_t fx;                               /* v2.0: delay, reverb, 303 EQ (20 B) */
+    tbp_set_t padb;                              /* v2.1: GHOST scene B (ver 7 ends before it) */
 } tb_save_t;
+_Static_assert(sizeof(tbfx_set_t) == 20u && TBX_NONE < 255 && __builtin_offsetof(tb_save_t, pad) == __builtin_offsetof(tb_save_v6_t, pad), "v2.0: the ver 7 FX record is 20 B; param ids are bytes");
 _Static_assert(TBK_BASS == TBK_N_V1 && TBK_N == TBK_N_V1 + 1u, "v1 -> v2 migration: BASS is the one new knob, last");
 
 static uint8_t kn[TBK_N];
@@ -326,7 +371,7 @@ static void ui_message(const char *m) { ui_msg = m; ui_msg_until = fm1_ms + 1500
 #endif
 }
 static uint8_t ui_edit_pat(void) { return tbs.running ? tbs.cur_pat : (tb_bank.cur < TB_NPAT ? tb_bank.cur : 0); }
-static tb_pat_t *ui_pat(void) { return &tb_bank.pat[ui_edit_pat()]; }
+__attribute__((minsize)) static tb_pat_t *ui_pat(void) { return &tb_bank.pat[ui_edit_pat()]; }
 static void ui_pop(uint8_t id);
 static void tb_publish(void) { tb_coef_publish(kn); ui_dirty |= 3; }
 
@@ -350,8 +395,8 @@ __attribute__((minsize)) static void step_set_time(tb_pat_t *p, uint32_t step, u
         p->pitch[k] = pe;
     }
 }
-static int32_t semis_cv(int32_t s) { if (s < -24) s = -24; if (s > 36) s = 36; return TB_CV_LOWC_Q16 + s * 65536 / 12; }
-static uint8_t semis_pitch(int32_t s, int acc)
+__attribute__((minsize)) static int32_t semis_cv(int32_t s) { if (s < -24) s = -24; if (s > 36) s = 36; return TB_CV_LOWC_Q16 + s * 65536 / 12; }
+__attribute__((minsize)) static uint8_t semis_pitch(int32_t s, int acc)
 {
     int32_t o, k;
     if (s < -12) s = -12;
@@ -366,6 +411,8 @@ __attribute__((minsize)) static int param_get(uint8_t id)
 {
     tb_pat_t *p = ui_pat();
     if (id < TBK_N) return kn[id];
+    if (id >= TBX_DLYTIME && id <= TBX_EQ9) return (&tbfx_set.time)[id - TBX_DLYTIME];   /* v2.0: DELAY, REVERB, EQ bands */
+    if (id >= TBX_GLEVEL && id <= TBX_GEDIT) return tbp_pget(id - TBX_GLEVEL + 1u);     /* v2.1: GHOST */
     switch (id) {
     case TBX_TEMPO: return tb_bpm;
     case TBX_STEPS: return p->len;
@@ -383,19 +430,8 @@ __attribute__((minsize)) static int param_get(uint8_t id)
     case TBX_LIVEACC: return ui_liveacc;
     case TBX_PAL: return ui_pal;
     case TBX_SKIN: return ui_skin;
-    case TBX_PLEVEL: return tbp_set.level;
-    case TBX_PCHORD: return tbp_set.chord;
-    case TBX_PSTYLE: return tbp_set.style;
-    case TBX_PEVERY: return tbp_set.every;
-    case TBX_PHITS: return tbp_set.hits;
-    case TBX_PCHANCE: return tbp_set.chance;
-    case TBX_PDRIFT: return tbp_set.drift;
     case TBX_EPAD: return tb_evo_pad;
-    case TBX_PTONE: return tbp_set.tone;
-    case TBX_PLFOR: return tbp_set.lfo_rate;
-    case TBX_PLFOD: return tbp_set.lfo_depth;
-    case TBX_PLOCK: return tbp_set.lock;
-    case TBX_PMODE: return tbp_set.mode;
+    case TBX_EQON: return tbfx_set.eq_on;
     case TBX_EVO: return tb_evo_on;
     case TBX_ENOTES: return tb_evo_notes;
     case TBX_EAUTO: return tb_evo_auto;
@@ -451,6 +487,8 @@ __attribute__((minsize)) static void param_set(const tb_param_t *pp, int v)
     if (v < pp->lo) v = pp->lo;
     if (v > pp->hi) v = pp->hi;
     if (id < TBK_N) { kn[id] = (uint8_t)v; tb_publish(); return; }
+    if (id >= TBX_DLYTIME && id <= TBX_EQ9) { (&tbfx_set.time)[id - TBX_DLYTIME] = (uint8_t)v; tbfx_dirty = 1; ui_dirty |= 7; return; }   /* v2.0 */
+    if (id >= TBX_GLEVEL && id <= TBX_GEDIT) { tbp_pset(id - TBX_GLEVEL + 1u, v); ui_dirty |= 7; return; }   /* v2.1 GHOST */
     switch (id) {
     case TBX_STEPS: p->len = (uint8_t)v; if (p->trip && p->len > 15u) p->len = 15; break;
     case TBX_TRIP: p->trip = (uint8_t)v; if (p->trip && p->len > 15u) p->len = 15; break;
@@ -467,19 +505,8 @@ __attribute__((minsize)) static void param_set(const tb_param_t *pp, int v)
     case TBX_LIVEACC: ui_liveacc = (uint8_t)v; break;
     case TBX_PAL: ui_pal = (uint8_t)v; palette_set(ui_pal); ui_dirty |= 7; break;
     case TBX_SKIN: ui_skin = (uint8_t)(v & 1); lg_invalidate(); ui_dirty |= 7; break;   /* (a full repaint in the new skin) */
-    case TBX_PLEVEL: tbp_set.level = (uint8_t)v; tbp_publish(); break;
-    case TBX_PCHORD: tbp_set.chord = (uint8_t)v; if (tbp_have) tbp_set_chord(tbp_deg, 0); break;
-    case TBX_PSTYLE: tbp_set.style = (uint8_t)v; break;
-    case TBX_PEVERY: tbp_set.every = (uint8_t)v; break;
-    case TBX_PHITS: tbp_set.hits = (uint8_t)v; break;
-    case TBX_PCHANCE: tbp_set.chance = (uint8_t)v; break;
-    case TBX_PDRIFT: tbp_set.drift = (uint8_t)v; break;
     case TBX_EPAD: tb_evo_pad = (uint8_t)(v != 0); break;
-    case TBX_PTONE: tbp_set.tone = (uint8_t)v; tbp_publish(); break;
-    case TBX_PLFOR: tbp_set.lfo_rate = (uint8_t)v; tbp_publish(); break;
-    case TBX_PLFOD: tbp_set.lfo_depth = (uint8_t)v; tbp_publish(); break;
-    case TBX_PLOCK: tbp_set.lock = (uint8_t)v; break;
-    case TBX_PMODE: tbp_set.mode = (uint8_t)v; tbp_publish(); break;
+    case TBX_EQON: tbfx_set.eq_on = (uint8_t)v; tbfx_dirty = 1; ui_dirty |= 1; break;
     case TBX_EVO: tb_evo_on = (uint8_t)(v != 0); tb_evo_wraps = 0; if (!tb_evo_on) tb_evo_ready = 0; ui_dirty |= 1; break;
     case TBX_ENOTES: tb_evo_notes = (uint8_t)(v < 1 ? 1 : v > 4 ? 4 : v); break;
     case TBX_EAUTO: tb_evo_auto = (uint8_t)(v > 3 ? 0 : v); tb_evo_wraps = 0; break;
@@ -523,14 +550,14 @@ __attribute__((minsize)) static void param_set(const tb_param_t *pp, int v)
     }
     ui_dirty |= 6;
 }
-static void param_turn(const tb_param_t *pp, int32_t e)
+__attribute__((minsize)) static void param_turn(const tb_param_t *pp, int32_t e)
 {
     int step = (pp->fmt == FMT_NUM || pp->fmt == FMT_TUNE) && pp->hi > 100 ? 1 : 1;
     if (pp->id == TBX_NONE) return;
     param_set(pp, param_get(pp->id) + e * step);
 }
 static void sk_cpy(char *d, const char *s, uint32_t n);
-static void sk_dpat_name(char *b, uint32_t v);
+__attribute__((minsize)) static void sk_dpat_name(char *b, uint32_t v);
 static void tb_ro_text(uint8_t id, char *b);
 static const char *const NOTE_NAME[13] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C"};
 static void u2s(char *b, int v)                 /* small itoa, signed */
@@ -595,14 +622,13 @@ __attribute__((minsize)) static void param_text(const tb_param_t *pp, char *b)
     case FMT_CLOCK: { static const char *const T[] = {"INT", "EXT", "AUTO"}; s_cpy(b, T[v % 3]); } break;
     case FMT_RO: tb_ro_text(pp->id, b); break;
     case FMT_SKIN: s_cpy(b, v ? "LARGE" : "CLASSIC"); break;
-    case FMT_CHORD: { static const char *const T[] = {"TRIAD", "7TH", "SUS", "QUARTAL"}; s_cpy(b, T[v % TBP_CH_N]); } break;
-    case FMT_PSTYLE: { static const char *const T[] = {"RIFF", "WALK", "LOOP", "HOLD"}; s_cpy(b, T[v % TBP_ST_N]); } break;
-    case FMT_PEVERY: { static const char *const T[] = {"1/8", "1/4", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS"}; s_cpy(b, T[v % TBP_EV_N]); } break;
-    case FMT_PHITS: if (!v) s_cpy(b, "SCENE"); else u2s(b, v); break;
-    case FMT_PLOCK: { static const char *const T[] = {"OFF", "SOUND", "ALL"}; s_cpy(b, T[v % TBP_LOCK_N]); } break;
-    case FMT_PMODE: { static const char *const T[] = {"PAD", "STAB", "STRUM", "ARP", "BREATH", "COMP"}; s_cpy(b, T[v % TBP_MD_N]); } break;
+    case FMT_GLIST: s_cpy(b, tbp_list(pp->id - TBX_GLEVEL + 1u, v)); break;   /* v2.1 GHOST: MOOD, COLOR, LOOPS, LINE, SHAPE, EDIT */
+    case FMT_OFFNUM: if (!v) s_cpy(b, "OFF"); else u2s(b, v); break;
+    case FMT_PEVERY: { static const char *const T[] = {"1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2T", "1/2 BAR", "1/2.", "1 BAR", "2 BARS", "4 BARS"}; s_cpy(b, T[v % TBP_EV_N]); } break;
     case FMT_NOTES: u2s(b, (int)(v < 1u ? 1u : v > 4u ? 4u : v)); break;
     case FMT_AUTO: { static const char *const T[] = {"OFF", "4 BARS", "8 BARS", "16 BARS"}; s_cpy(b, T[v & 3u]); } break;
+    case FMT_DDIV: s_cpy(b, TB_DD_NAME[v % TB_DD_N]); break;
+    case FMT_DB: if (v > 12) { b[0] = '+'; u2s(b + 1, v - 12); } else u2s(b, v - 12); s_cat(b, " DB"); break;
     default: break;
     }
 }
@@ -624,11 +650,11 @@ static const tb_param_t *param_find(uint8_t id)
     return 0;
 }
 static void sk_cpy(char *d, const char *s, uint32_t n) { uint32_t i = 0; while (s[i] && i + 1u < n) { d[i] = s[i]; i++; } d[i] = 0; }
-static void sk_dpat_name(char *b, uint32_t v)   /* a factory drum pattern: ACID 1 .. TRANCE 12 */
+__attribute__((noinline)) static void sk_dpat_name(char *b, uint32_t v)   /* a factory drum pattern: ACID 1 .. TRANCE 12 */
 {
     s_cpy(b, TBD_GENRE_NAME[((v - 1u) / TBD_NFAC) & 3u]); s_cat(b, " "); u2s(b + s_len(b), (int)((v - 1u) % TBD_NFAC) + 1);
 }
-static void u2s_pct(char *b, uint32_t num, uint32_t den) { u2s(b, den ? (int)((num * 100u + den / 2u) / den) : 0); s_cat(b, "%"); }
+__attribute__((minsize)) static void u2s_pct(char *b, uint32_t num, uint32_t den) { u2s(b, den ? (int)((num * 100u + den / 2u) / den) : 0); s_cat(b, "%"); }
 /* the SYSTEM page: CPU per core (the block timer: the share of the 5.8 ms half), the cores, the clock input */
 __attribute__((minsize)) static void tb_ro_text(uint8_t id, char *b)
 {
@@ -657,8 +683,8 @@ __attribute__((minsize)) static void tb_ro_text(uint8_t id, char *b)
         break;
     }
 }
-static int sk_ext(void) { return tbc_mode != TBC_INT && tbc_follow() && tbc.T > 0; }
-static uint32_t sk_bpm(void) { return sk_ext() ? (tbc_bpm_x10() + 5u) / 10u : tb_bpm; }
+__attribute__((minsize)) static int sk_ext(void) { return tbc_mode != TBC_INT && tbc_follow() && tbc.T > 0; }
+__attribute__((minsize)) static uint32_t sk_bpm(void) { return sk_ext() ? (tbc_bpm_x10() + 5u) / 10u : tb_bpm; }
 /* the drum grid: the programmed pattern (DRUM STEP: what it edits) or the playing copy; 1 hit, 2 ghost, |4 accent,
  * |8 a chance below 100 % */
 __attribute__((minsize)) static void sk_drum_steps(uint8_t *st, int programmed)
@@ -685,6 +711,14 @@ __attribute__((minsize)) static void sk_step_code(const tb_pat_t *p, uint32_t i,
  * 226 px line). v1.4: the suffix (REC/PLAY, the pattern, EXT) is kept whole; to fit, " PLAY" goes first, then a
  * leading "DRUM " (PERFORM: "PERF"), and only then is the page name cut. (v1.3 wrote "SETUP  v1.3-3030 PLAY P16" into a 24-byte buffer:
  * 26 bytes, a 2-byte stack overrun on the SETUP page while playing patterns 10..16; fixed here.) */
+/* v2.1: the live chord name for the GHOST title (uppercase font: "-" = minor, "MA7" = major 7th; QUARTAL shows as SUS) */
+__attribute__((noinline, minsize)) static void tbp_chord_name(char *b)
+{
+    uint32_t c = tbg_e.color % 6u, r = tbg_pc(tbg_deg, 0), t = (tbg_pc(tbg_deg, TBG_CS[c][1]) + 12u - r) % 12u;
+    s_cpy(b, NOTE_NAME[r]);
+    s_cat(b, t == 3u ? "-" : t == 4u ? "" : "SUS");
+    if ((0x26u >> c) & 1u) { if ((tbg_pc(tbg_deg, 6) + 12u - r) % 12u == 11u) s_cat(b, "MA"); s_cat(b, c == 1u ? "7" : c == 2u ? "9" : "13"); }
+}
 #define TB_TITLE_MAX 23u
 __attribute__((minsize)) static void tb_title(char *b, int ext)          /* b: 48 bytes; out: <= TB_TITLE_MAX characters */
 {
@@ -694,7 +728,16 @@ __attribute__((minsize)) static void tb_title(char *b, int ext)          /* b: 4
     if (ui_page >= PG_DF1 && ui_page <= PG_DF2 && !kn[TBK_MODEL]) s_cat(base, " OFF");   /* (ORIGINAL: they act in DEVILFISH only; BASS on 3/3 acts in both) */
     if (ui_page == PG_DRUMS) s_cat(base, tbd_set.on ? " ON" : " OFF");
     if (ui_page == PG_DDRIFT) s_cat(base, tbd_set.drift ? " ON" : " OFF");
-    if (ui_page == PG_PAD1) s_cat(base, tbp_set.on ? " ON" : " OFF");
+    if (ui_page == PG_PAD1) {                                      /* v2.1: "GHOST PLAY 1/4 OFF", or the live chord: "GHOST 1/4 C-7" */
+        if (!tbp_set.on) s_cat(base, " OFF");
+        else if (tbg_have) { s_cpy(base + 6, base + 11); s_cat(base, " "); tbp_chord_name(base + s_len(base)); }
+    }
+    if ((ui_page == PG_PAD2 || (TBG_FULL && ui_page == PG_PAD4 + 1)) && tbg_frz) { s_cpy(base + 6, base + s_len(base) - 11u); s_cpy(base + 9, " FROZEN"); }   /* "GHOST 2/4 FROZEN" */
+#if TBG_FULL
+    if (ui_page == PG_PAD6 && tbp_set.edit) s_cpy(base, "GHOST SCENE 6/6 SEL=B>A");
+#endif
+    if (ui_page >= PG_DELAY && ui_page <= PG_EQ3 && !(ui_page == PG_DELAY ? tbfx_set.mix : ui_page == PG_REVERB ? tbfx_set.s303 | tbfx_set.spad : tbeq_live()))
+        s_cat(base, " OFF");                                       /* v2.0: MIX 0 / both sends 0 / EQ flat or OFF */
     if (ui_page == PG_GEN3) {                                      /* SEL=NEW / SEL=EVOLVE, shortened to fit 23 chars */
         s_cpy(base, tb_evo_on ? "ACID GEN 3/3 SEL=EVOLVE" : "ACID GEN 3/3 SEL=NEW");
     }
@@ -707,6 +750,7 @@ __attribute__((minsize)) static void tb_title(char *b, int ext)          /* b: 4
     if (nb + ns > TB_TITLE_MAX && !ui_rec && tbs.running) { s_cpy(suf, suf + 5); ns = s_len(suf); }   /* " PLAY P3" -> " P3" */
     if (nb + ns > TB_TITLE_MAX && nb > 5u && base[0] == 'D' && base[1] == 'R' && base[2] == 'U' && base[3] == 'M' && base[4] == ' ') { s_cpy(base, base + 5); nb -= 5u; }
     if (nb + ns > TB_TITLE_MAX && ui_page == PG_PERF) { s_cpy(base + 4, base + 7); nb -= 3u; }     /* "PERFORM O-HAT" -> "PERF O-HAT" */
+    if (nb + ns > TB_TITLE_MAX && ui_page >= PG_PAD1) { s_cpy(base, base + 6); nb -= 6u; }   /* v2.1: "GHOST TIME 2/4 SEL=FRZ" -> "TIME 2/4 SEL=FRZ" */
     if (nb + ns > TB_TITLE_MAX && ui_page == PG_GEN3) {
         s_cpy(base, tb_evo_on ? "GEN 3/3 SEL=EVOLVE" : "GEN 3/3 SEL=NEW"); nb = s_len(base);
         if (nb + ns > TB_TITLE_MAX) { s_cpy(base, "ACID GEN 3/3"); nb = s_len(base); }
@@ -719,12 +763,15 @@ static void tb_title_check(void)                /* every page x REC/PLAY/stop x 
 {
     char b[48], worst[48] = "";
     uint8_t sp = ui_page, sr = ui_rec, sl = ui_dlane, so = tbd_set.on, sd = tbd_set.drift, sb = tbd.brk, sm = kn[TBK_MODEL], run = tbs.running;
-    uint8_t sc = tb_bank.cur, scp = tbs.cur_pat, spo = tbp_set.on, se = tb_evo_on;
+    uint8_t sc = tb_bank.cur, scp = tbs.cur_pat, spo = tbp_set.on, se = tb_evo_on, sgh = tbg_have, sgf = tbg_frz, sgd = tbg_deg;
+    tbp_set_t sge = tbg_e;
+    tb_gen_t sgg = tb_gen;
     uint32_t n = 0, cut = 0, mx = 0, pg, m, pat, l, e, v;
     for (pg = 0; pg < PG_N; pg++) for (m = 0; m < 3; m++) for (pat = 0; pat < 16; pat++) for (l = 0; l < 8; l++) for (e = 0; e < 2; e++) for (v = 0; v < 3; v++) {
         ui_page = (uint8_t)pg; ui_rec = m == 2; tbs.running = m >= 1; tb_bank.cur = (uint8_t)pat; tbs.cur_pat = (uint8_t)pat; ui_dlane = (uint8_t)l;
         tbd_set.on = tbd_set.drift = (uint8_t)(v & 1); tbd.brk = (uint8_t)v; kn[TBK_MODEL] = (uint8_t)(v & 1); tbp_set.on = (uint8_t)(v & 1);
         tb_evo_on = (uint8_t)(v & 1);
+        tbg_have = 1; tbg_frz = (uint8_t)(v == 2u); tbg_e.color = (uint8_t)(pat % 6u); tbg_deg = (uint8_t)l; tb_gen.scale = (uint8_t)((pat + l) % TBS_N); tb_gen.root = (uint8_t)(pat % 12u);   /* v2.1: GHOST chord names, FROZEN */
         tb_title(b, (int)e); n++;
         if (s_len(b) > mx) { mx = s_len(b); s_cpy(worst, b); }
         if (s_len(b) > TB_TITLE_MAX) cut++;
@@ -734,9 +781,10 @@ static void tb_title_check(void)                /* every page x REC/PLAY/stop x 
     }
     printf("title: %u combinations, longest %u chars (\"%s\"), %u over %u: %s\n", n, mx, worst, cut, TB_TITLE_MAX, cut ? "FAIL" : "PASS");
     ui_page = sp; ui_rec = sr; ui_dlane = sl; tbd_set.on = so; tbd_set.drift = sd; tbd.brk = sb; kn[TBK_MODEL] = sm; tbs.running = run; tb_bank.cur = sc; tbs.cur_pat = scp; tbp_set.on = spo; tb_evo_on = se;
+    tbg_have = sgh; tbg_frz = sgf; tbg_deg = sgd; tbg_e = sge; tb_gen = sgg;
 }
 #endif
-__attribute__((minsize)) static void sk_build(void)
+__attribute__((noinline, minsize)) static void sk_build(void)
 {
     const tb_pat_t *p = ui_pat();
     int df = kn[TBK_MODEL] != 0, skin_page, i, overlay;
@@ -828,7 +876,7 @@ __attribute__((minsize)) static void sk_build(void)
 }
 #include "tb303_large.c"         /* v1.6: the LARGE skin */
 #if BOARD_SMK37
-static void pads_update(void)       /* SMK-37 pads: the 16 steps, as before */
+__attribute__((minsize)) static void pads_update(void)       /* SMK-37 pads: the 16 steps, as before */
 {
     const tb_pat_t *p = ui_pat();
     uint32_t i, n = tb_len(p);
@@ -871,7 +919,7 @@ __attribute__((minsize)) static void ui_draw(void)
 }
 
 /* ------------------------------------------------------------------ storage */
-__attribute__((minsize)) static void tb_defaults(void)
+__attribute__((noinline, minsize)) static void tb_defaults(void)
 {
     uint32_t i;
     static const uint8_t KN0[TBK_N] = {
@@ -888,6 +936,7 @@ __attribute__((minsize)) static void tb_defaults(void)
     tbc_mode = TBC_AUTO;
     tbd_defaults();
     tbp_defaults();                             /* v1.7: pad OFF */
+    tbfx_defaults();                            /* MIX and sends 0: v1.9 sound */
     tb_evo_on = 0; tb_evo_notes = 2; tb_evo_auto = 0; tb_evo_pad = 0; tb_evo_have_undo = 0; tb_evo_ready = 0; tb_evo_applied = 0; tb_evo_wraps = 0;
     for (i = 0; i < TB_NPAT; i++) {             /* factory: 16 generated acid lines, fixed seeds (the same on every unit) */
         tb_gen_t g = tb_gen;
@@ -932,11 +981,26 @@ __attribute__((minsize)) static int tb_load_drums(void)                  /* v2: 
 }
 __attribute__((minsize)) static int tb_load(void)
 {
+    tbfx_defaults();                            /* v2.0: every older record loads with delay, reverb and EQ off */
     {
         tb_save_v3_t v3;
-        if (blob_load(TB_BLOB, &tb_sv, sizeof tb_sv) == 0 && tb_sv.ver == TB_SAVE_VER) {
+        uint32_t old = 0;                       /* v2.0 / v2.1: ver 6 and ver 7 records are the front of ver 8: read them into tb_sv */
+        if ((blob_load(TB_BLOB, &tb_sv, sizeof tb_sv) == 0 && tb_sv.ver == TB_SAVE_VER) ||
+            (blob_load(TB_BLOB, &tb_sv, __builtin_offsetof(tb_save_t, padb)) == 0 && tb_sv.ver == TB_SAVE_VER7 && (old = 7u) != 0u) ||
+            (blob_load(TB_BLOB, &tb_sv, sizeof(tb_save_v6_t)) == 0 && tb_sv.ver == TB_SAVE_VER6 && (old = 6u) != 0u)) {
+            if (old != 6u) { tbfx_set = tb_sv.fx; tbfx_clamp(); }   /* (a v1.9 save: delay, reverb, EQ stay at their defaults, off) */
             tb_load_drums();
-            tbp_set = tb_sv.pad;
+            if (old) {                          /* v2.1: the v1.9 SCENES record -> GHOST (tbp_from6); a pad-off save stays off */
+                tbp_set6_t o;
+                memcpy(&o, &tb_sv.pad, sizeof o);
+                tbp_defaults();
+                tbp_from6(&o);
+#ifdef DINGHY_HOST
+                printf("save: v%s record (ver %u, %u B) migrated to ver %u (%u B), SCENES pad mapped to GHOST (pad %s)\n", old == 6u ? "1.9" : "2.0", (unsigned)old,
+                       (unsigned)(old == 6u ? sizeof(tb_save_v6_t) : __builtin_offsetof(tb_save_t, padb)), (unsigned)TB_SAVE_VER, (unsigned)sizeof tb_sv, tbp_set.on ? "ON" : "OFF");
+#endif
+                tb_sv.ver = TB_SAVE_VER;
+            } else { tbp_set = tb_sv.pad; tbp_setb = tb_sv.padb; }
             memcpy(tbp_pseed, tb_sv.pseed, sizeof tbp_pseed);
             tbp_clamp_set();
             tbp_publish();
@@ -1039,10 +1103,13 @@ __attribute__((minsize)) static int tb_save(void)
     memcpy(tb_sv.duch, tbd_uch, sizeof tb_sv.duch);
     memcpy(tb_sv.dustyle, tbd_ustyle, sizeof tb_sv.dustyle);
     tb_sv.pad = tbp_set;
+    tb_sv.padb = tbp_setb;                      /* v2.1: GHOST scene B */
     memcpy(tb_sv.pseed, tbp_pseed, sizeof tbp_pseed);
     tb_sv.evo = tb_evo_on; tb_sv.evo_notes = tb_evo_notes; tb_sv.evo_auto = tb_evo_auto; tb_sv.evo_pad = tb_evo_pad;
+    tb_sv.fx = tbfx_set;
 #ifdef DINGHY_HOST
     tb_padcfg("save");
+    tbfx_cfg("save");
     printf("save: ver %u %u B evo %u notes %u auto %u\n", (unsigned)tb_sv.ver, (unsigned)sizeof tb_sv, (unsigned)tb_sv.evo, (unsigned)tb_sv.evo_notes, (unsigned)tb_sv.evo_auto);
 #endif
 #ifndef DINGHY_HOST
@@ -1062,7 +1129,7 @@ __attribute__((minsize)) static int tb_save(void)
 _Static_assert(sizeof(tb_save_t) <= 4096u - 12u, "save fits one blob");
 
 /* ------------------------------------------------------------------ input */
-static void open_section(int sec)
+__attribute__((minsize)) static void open_section(int sec)
 {
     if (ui_sec == sec) ui_page = (uint8_t)(SEC_FIRST[sec] + (ui_page - SEC_FIRST[sec] + 1) % SEC_N[sec]);
     else { ui_sec = (uint8_t)sec; ui_page = SEC_FIRST[sec]; }
@@ -1076,7 +1143,7 @@ __attribute__((minsize)) static void cursor_move(int d)
     ui_dirty |= 6;
 }
 #ifdef DINGHY_HOST
-static uint32_t tb_evo_hash(const tb_pat_t *p, int time_only)
+__attribute__((minsize)) static uint32_t tb_evo_hash(const tb_pat_t *p, int time_only)
 {
     uint32_t i, h = 2166136261u, n = 0;
     for (i = 0; i < 16u; i++) { h ^= p->time[i]; h *= 16777619u; n += p->time[i] == TB_NOTE; if (!time_only) { h ^= p->pitch[i]; h *= 16777619u; } }
@@ -1086,7 +1153,7 @@ static uint32_t tb_evo_hash(const tb_pat_t *p, int time_only)
 #endif
 static void tb_evo_on_start(void) { tb_evo_wraps = 0; }
 static uint8_t tb_pad_evn;
-static void tb_pad_evolved(void)                /* PAD LINK: about one evolve in four moves one part of this pattern's scene */
+__attribute__((minsize)) static void tb_pad_evolved(void)                /* PAD LINK: about one evolve in four moves one part of this pattern's scene */
 {
     uint32_t p = ui_edit_pat();
     if ((tbp_hash(tbp_pseed[p & 15u], tb_pad_evn++) & 3u) == 0u) tbp_seed_mutate(p);
@@ -1224,7 +1291,7 @@ __attribute__((minsize)) static void step_knob(int k, int32_t e)
     ui_dirty |= 6;
 }
 static tba_t knob_acc[4] __attribute__((section(".bss.mr")));   /* v1.3: knob acceleration (tb303_knob.h) */
-static void knob_turn(int k, int32_t e)
+__attribute__((minsize)) static void knob_turn(int k, int32_t e)
 {
     if (ui_page == PG_STEP) step_knob(k, e);
     else {
@@ -1248,7 +1315,7 @@ __attribute__((minsize)) static void rec_write(uint8_t t, int32_t s, int acc)
 /* keys: semitones from the 303's middle C (the LOWC CV) */
 static uint64_t key_prev;
 static int32_t key_last = -100;
-static int key_semis(uint32_t k)
+__attribute__((minsize)) static int key_semis(uint32_t k)
 {
 #if BOARD_SMK37
     return (int)k - 12 + ((int)ui_kboct - 1) * 12;      /* 37 keys = the 303's three octaves, C to C */
@@ -1256,7 +1323,7 @@ static int key_semis(uint32_t k)
     return (int)k - 7 + ((int)ui_kboct - 1) * 12;       /* bit 7 = C4 = middle C */
 #endif
 }
-static int key_accent(uint32_t k)
+__attribute__((minsize)) static int key_accent(uint32_t k)
 {
 #if BOARD_SMK37
     return fm1_in.key_vel[k] >= 100u || ui_liveacc;     /* CHOICE: velocity >= 100 = accent */
@@ -1270,11 +1337,11 @@ static int key_accent(uint32_t k)
  * writes them); 25 FILL (held), 26 RESTORE, 27 NEW BEAT. Elsewhere the keys play the 303 as before. */
 static uint8_t ui_fill_key, ui_fill_rec;         /* FILL held: key 25, REC on DRUMS / PERFORM */
 static uint8_t ui_drec;                          /* drum live REC (REC on DRUM STEP / LANE / GENERATE / DRUM FX) */
-static int drum_keys_active(void)
+__attribute__((minsize)) static int drum_keys_active(void)
 {
     return ui_sec == SEC_DRUM && ui_page <= PG_DLANE && (ui_page == PG_DSTEP || ui_page == PG_DLANE || ui_drec || (ui_page == PG_PERF && tbd_set.perf));
 }
-static void drum_step_toggle(uint32_t st, uint32_t vel)
+__attribute__((noinline, minsize)) static void drum_step_toggle(uint32_t st, uint32_t vel)
 {
     uint32_t pp = ui_edit_pat(), l = ui_dlane & 7u;
     tbd_pat_t *u = tbd_edit_user(pp);
@@ -1284,7 +1351,7 @@ static void drum_step_toggle(uint32_t st, uint32_t vel)
     ui_dstep = (uint8_t)st;
     ui_dirty |= 6;
 }
-__attribute__((minsize)) static void drum_lane_hit(uint32_t l, uint32_t vel)
+__attribute__((noinline, minsize)) static void drum_lane_hit(uint32_t l, uint32_t vel)
 {
     ui_dlane = (uint8_t)l;
     if (ui_drec && tbs.running) {                /* live REC: the nearest step (past half the step: the next one) */
@@ -1349,7 +1416,7 @@ __attribute__((minsize)) static void keys_service(uint64_t now)
     }
     key_prev = now;
 }
-static void midi_service(void)
+__attribute__((minsize)) static void midi_service(void)
 {
     uint8_t st, d1, d2;
     while (midi_get(&st, &d1, &d2) != 0) {
@@ -1373,7 +1440,7 @@ static void midi_service(void)
         }
     }
 }
-static void transport(int on)
+__attribute__((minsize)) static void transport(int on)
 {
     if (on) tb_run_req = 1; else tb_stop_req = 1;
     ui_dirty |= 7;
@@ -1418,7 +1485,7 @@ __attribute__((minsize)) static void controls(void)
         if (b & (1u << BTN_REC)) {
             if (ui_page == PG_DDRIFT) { tbd_restore(); ui_message("DRUMS: RESTORE"); }
             else if (ui_page == PG_GROOVE) { ui_message(tbd_break_press() ? (tbd.brk ? "BUILD, THEN THE DROP" : "BREAK FROM THE NEXT BAR") : "BREAK: PLAY FIRST"); ui_rec_t0 = fm1_ms; }
-            else if (ui_page != PG_DRUMS && ui_page != PG_PERF && ui_page != PG_PAD1 && ui_page != PG_PAD2 && ui_page != PG_PAD3) { ui_drec ^= 1u; ui_message(ui_drec ? "DRUM REC: LANE KEYS 17-24" : "DRUM REC OFF"); }
+            else if (ui_page != PG_DRUMS && ui_page != PG_PERF && ui_page < PG_PAD1) { ui_drec ^= 1u; ui_message(ui_drec ? "DRUM REC: LANE KEYS 17-24" : "DRUM REC OFF"); }
             ui_dirty |= 7;
         }
         if (ui_page == PG_GROOVE && held && (tbd.brk || tbd.brk_req) && fm1_ms - ui_rec_t0 >= 600u && ui_rec_t0) { tbd.brk_req = 3; ui_rec_t0 = 0; ui_message("DROP AT THE NEXT BAR"); }
@@ -1443,13 +1510,13 @@ __attribute__((minsize)) static void controls(void)
             ui_message(tb_bass_on ? "BASS ON" : "BASS OFF (AMOUNT KEPT)"); ui_dirty |= 7;
         }
         else if (ui_page == PG_DRUMS) { tbd_set.on ^= 1u; ui_message(tbd_set.on ? "DRUMS ON" : "DRUMS OFF"); ui_dirty |= 7; }
-        else if (ui_page == PG_PAD1) { tbp_set.on ^= 1u; tbp_armed = 1; tbp_publish(); ui_message(tbp_set.on ? "PAD ON" : "PAD OFF"); ui_dirty |= 7; }
-        else if (ui_page == PG_PAD2) { tbp_seed_roll(ui_edit_pat()); ui_message("NEW PAD SCENE"); ui_dirty |= 7; }   /* v1.9: this pattern's scene seed */
-        else if (ui_page == PG_PAD3) {
-            if (tbp_set.lock != TBP_LOCK_OFF) ui_message("SOUND LOCKED");
-            else { tbp_generate(); ui_message("NEW PAD SOUND"); }
-            ui_dirty |= 7;
-        }
+        else if (ui_page == PG_PAD1) { tbp_toggle(); ui_message(tbp_set.on ? "GHOST ON" : "GHOST OFF"); ui_dirty |= 7; }   /* v2.1 GHOST */
+        else if (ui_page == PG_PAD2 || (TBG_FULL && ui_page == PG_PAD4 + 1)) { tbg_frz ^= 1u; tbp_publish(); ui_message(tbg_frz ? "GHOST FROZEN" : "GHOST MOVES"); ui_dirty |= 7; }
+        else if (ui_page == PG_PAD3) { tbp_seed_roll(ui_edit_pat()); ui_message("NEW GHOST SEED"); ui_dirty |= 7; }
+        else if (ui_page == PG_PAD4) { tbp_seed_mutate(ui_edit_pat()); ui_message("GHOST MUTATED"); ui_dirty |= 7; }
+#if TBG_FULL
+        else if (ui_page == PG_PAD6) { tbp_copy_scene(); ui_message(tbp_set.edit ? "SCENE B COPIED TO A" : "SCENE A COPIED TO B"); ui_dirty |= 7; }
+#endif
         else if (ui_page == PG_DDRIFT) { tbd_set.drift ^= 1u; ui_message(tbd_set.drift ? "DRUM DRIFT ON" : "DRUM DRIFT OFF"); ui_dirty |= 7; }
         else if (ui_page == PG_GROOVE || ui_page == PG_DGEN) { ui_message(tbd_generate_user(ui_edit_pat()) ? "NEW DRUM BEAT (USER)" : "GENERATE LOCKED"); ui_dirty |= 7; }
         else if (ui_page == PG_PERF) { tbd_set.perf ^= 1u; ui_message(tbd_set.perf ? "PERFORM KEYS ON" : "PERFORM KEYS OFF"); ui_dirty |= 7; }
@@ -1526,14 +1593,14 @@ __attribute__((minsize)) static void leds(void)
 }
 
 #ifdef DINGHY_HOST
-static void tb_padcfg(const char *tag)          /* host tests: the whole pad setting, as one line */
+static void tb_padcfg(const char *tag)          /* host tests: the whole GHOST setting (A, then B), as one line */
 {
     uint32_t i;
-    printf("pad cfg %s: on %u level %u style %u every %u chord %u feel %u hits %u chance %u drift %u tone %u lfo %u/%u lock %u wave %u link %u snd %u/%u/%u/%u/%08x seeds", tag,
-           (unsigned)tbp_set.on, (unsigned)tbp_set.level, (unsigned)tbp_set.style, (unsigned)tbp_set.every, (unsigned)tbp_set.chord, (unsigned)tbp_set.mode,
-           (unsigned)tbp_set.hits, (unsigned)tbp_set.chance, (unsigned)tbp_set.drift, (unsigned)tbp_set.tone, (unsigned)tbp_set.lfo_rate, (unsigned)tbp_set.lfo_depth,
-           (unsigned)tbp_set.lock, (unsigned)tbp_set.wave, (unsigned)tb_evo_pad, (unsigned)tbp_set.detune, (unsigned)tbp_set.pwm, (unsigned)tbp_set.atk, (unsigned)tbp_set.dec,
-           (unsigned)tbp_set.seed);
+    const uint8_t *a = &tbp_set.on, *b = &tbp_setb.on;
+    printf("pad cfg %s: on %u level %u mood %u follow %u color %u every %u voices %u spread %u loops %u line %u lock %u length %u pulse %u tone %u shape %u motion %u tide %u ens %u grain %u midi %u morph %u edit %u link %u B",
+           tag, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15], a[16], a[17], a[18], a[19], a[20], a[21], (unsigned)tb_evo_pad);
+    for (i = 1; i <= TBG_TIDE; i++) printf(" %u", b[i]);
+    printf(" seeds");
     for (i = 0; i < 16u; i++) printf(" %04x", (unsigned)tbp_pseed[i]);
     printf("\n");
 }
@@ -1545,6 +1612,7 @@ static void tb_host_env(void)
     const char *g = getenv("TB_GEN"), *s = getenv("TB_PAT0");
     unsigned a, b;
     if (g && sscanf(g, "%u %u", &a, &b) == 2) { tb_gen.scale = (uint8_t)a; tb_gen.root = (uint8_t)b; }
+    tbp_host_env();                              /* v2.1: TB_GHOST="on=1 mood=2 ..." (tb303_pad.c) */
     if (s) {
         tb_pat_t *p = &tb_bank.pat[0];
         uint32_t i = 0, k = 0;
@@ -1567,7 +1635,7 @@ static void tb_host_env(void)
     }
 }
 #endif
-static void app_main(void)
+__attribute__((noinline, minsize)) static void app_main(void)   /* v2.1: noinline (inlined into fm1_cstart it costs 1.3 KB) */
 {
     uint32_t last_ms = 0;
 #if BOARD_SMK37
@@ -1584,6 +1652,7 @@ static void app_main(void)
     if (getenv("TB_STEP_LOG")) tb_steplog = fopen(getenv("TB_STEP_LOG"), "w");
     if (getenv("TB_PADONLY")) tb_padonly = 1;
     tb_host_env();
+    tbfx_host_env();
 #endif
     palette_set(ui_pal);
     tb_coef_publish(kn);
@@ -1593,11 +1662,16 @@ static void app_main(void)
     printf("TB-303 app: model %s, pattern %u, %u BPM, skin %s (palette byte %u), pad %s, evolve %s\n", kn[TBK_MODEL] ? "DEVILFISH" : "ORIGINAL", tb_bank.cur + 1u, tb_bpm,
            ui_skin ? "LARGE" : "CLASSIC", (unsigned)ui_pal, tbp_set.on ? "ON" : "OFF", tb_evo_on ? "ON" : "OFF");
     tb_padcfg("boot");
+    tbfx_cfg("boot");
 #endif
     for (;;) {
         uint64_t keys;
         platform_poll();
         midi_service();
+#if TBG_FULL
+        tbp_midi_service();                     /* v2.1: GHOST MIDI OUT (queued by the plan) */
+#endif
+        if (tbg_chg) { tbg_chg = 0; if (ui_page == PG_PAD1) ui_dirty |= 1; }   /* the live chord in the title */
         controls();
         tb_evo_service();
 #if BOARD_SMK37

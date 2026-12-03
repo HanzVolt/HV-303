@@ -5,13 +5,13 @@
 #  3. PAD 1/2 SEL (SMK: SCALE) ON -> SAVE -> reload ON; OFF -> SAVE -> reload OFF
 #  4. pad OFF: the demo scripts' WAV SHA-256 = the v1.5 / v1.6 builds (bit-identical)
 #  5. pad ON while playing: the WAV differs from the same script with the pad OFF
-#  6. GENERATE (SEL on PAD 2/2) makes a new timbre (two generates -> two WAVs); LOCK SOUND refuses a further generate
+#  6. (retired in v2.1 with SCENES: GENERATE / LOCK SOUND; see v21_checks.sh)
 #     (message SOUND LOCKED) and the WAV stays the first generate
 #  7. LARGE screenshots of PAD 1/2 OFF, PAD 1/2 ON, PAD 2/2 (renders/pad/, 1x and 3x)
 # Nothing leaves the box.
 set -e
 cd "$(dirname "$0")"
-OUT=${OUT:-/workspace/tb303-firmware/renders/pad}
+OUT=${OUT:-$(cd "$(dirname "$0")/.." && pwd)/renders/pad}
 V15=${V15_HOST_DIR:-/tmp/v15tree}
 SNAP=${V15_SRC:-/workspace/tb303-v15-snapshot}
 for b in fm1 smk37; do
@@ -33,7 +33,7 @@ WANT_FM1=19e33470cbf7af7cf00495b42365836c280ea33844e70d11690853210ed8dac4
 WANT_SMK=6d5a754736e63ea60c1a15ebea632eaa440f9146e52e272ff283c2ff8e09c93d
 for b in fm1 smk37; do
   T=../$b; D=""; [ $b = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.7-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DTB_LEGACY_ACC_DRAIN=1 -DAPP_VER=\"1.7-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
   H=$W/h_$b
   SEL=3; SAVE=9; EDIT=6; [ $b = smk37 ] && { SEL=8; SAVE=11; EDIT=13; }
   DEMO=fm1_demo.txt; [ $b = smk37 ] && DEMO=smk_demo.txt
@@ -76,19 +76,11 @@ for b in fm1 smk37; do
   # 5.
   $H $W/poff_$b $OFFS > $W/poff_$b.log
   $H $W/pon_$b $ONS > $W/pon_$b.log
-  a=$(sha $W/poff_$b.wav); c=$(sha $W/pon_$b.wav); msg=$(grep -c "PAD ON" $W/pon_$b.log || true)
-  [ "$a" != "$c" ] && [ "$msg" -ge 1 ] && echo "PASS pad ON $b: WAV differs from pad OFF ($c != $a), log PAD ON" \
+  a=$(sha $W/poff_$b.wav); c=$(sha $W/pon_$b.wav); msg=$(grep -c "GHOST ON" $W/pon_$b.log || true)
+  [ "$a" != "$c" ] && [ "$msg" -ge 1 ] && echo "PASS pad ON $b: WAV differs from pad OFF ($c != $a), log GHOST ON (v2.1)" \
       || { echo "FAIL pad ON $b: off $a on $c PAD ON lines $msg"; fail=1; }
-  # 6.
-  $H $W/g1_$b $GEN1 > $W/g1_$b.log
-  $H $W/g2_$b $GEN2 > $W/g2_$b.log
-  $H $W/lk_$b $LOCK > $W/lk_$b.log
-  g1=$(sha $W/g1_$b.wav); g2=$(sha $W/g2_$b.wav); lk=$(sha $W/lk_$b.wav)
-  ngen=$(grep -c "NEW PAD SOUND" $W/g2_$b.log || true)
-  nlock=$(grep -c "SOUND LOCKED" $W/lk_$b.log || true)
-  [ "$g1" != "$g2" ] && [ "$g1" = "$lk" ] && [ "$ngen" -ge 2 ] && [ "$nlock" -ge 1 ] \
-      && echo "PASS GENERATE / LOCK $b: gen1 != gen2, LOCK SOUND keeps gen1, NEW PAD SOUND x$ngen, SOUND LOCKED x$nlock" \
-      || { echo "FAIL GENERATE / LOCK $b: gen1 $g1 gen2 $g2 lock $lk NEW $ngen LOCKED $nlock"; fail=1; }
+  # 6. (v2.1: SCENES' GENERATE / LOCK SOUND are gone with SCENES; GHOST's NEW SEED, MUTATE and FREEZE are checked in v21_checks.sh)
+  echo "SKIP GENERATE / LOCK $b: retired in v2.1 (SCENES removed)"
   # 7.
   TB_SKIN=1 $H $W/pg_$b $PAGES > $W/pg_$b.log
   png $W/pg_$b-1800.ppm "$OUT/$b-large-pad1-off"

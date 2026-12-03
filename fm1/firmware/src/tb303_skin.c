@@ -239,7 +239,7 @@ static const uint8_t SK_DFK[9] = {TBK_DF_DRIVE, TBK_DF_NDECAY, TBK_DF_ADECAY, TB
                                   TBK_DF_SWEEP, TBK_DF_ACCSW, TBK_DF_MUFFLER};
 
 __attribute__((minsize)) static int sk_active(const uint8_t *act, uint8_t id) { return act[0] == id || act[1] == id || act[2] == id || act[3] == id; }
-__attribute__((minsize)) static void sk_mark(int32_t cx, int32_t y)          /* "this knob is on the encoders now": a small red mark */
+__attribute__((noinline, minsize)) static void sk_mark(int32_t cx, int32_t y)          /* "this knob is on the encoders now": a small red mark */
 {
     sk_fill(cx - 3, y, 7, 2, SK_RED);
 }
@@ -428,7 +428,7 @@ __attribute__((minsize)) static void sk_paint_plate(const sk_mid_t *m)      /* a
         }
     }
 }
-__attribute__((minsize)) static void sk_paint_mid(const sk_mid_t *m)
+__attribute__((noinline, minsize)) static void sk_paint_mid(const sk_mid_t *m)
 {
     if (!SK_IN(76, 142)) return;
     sk_panel(0, 76, 240, 66, SK_PANEL);

@@ -67,18 +67,18 @@ static void tbd_audition(uint32_t lane, uint32_t vel)
     RING_PUBLISH();
     tbd_aw = tbd_aw + 1u;
 }
-static uint32_t tbd_rnd(void) { tbd.rng = tbd.rng * 1664525u + 1013904223u; return tbd.rng >> 8; }   /* 24 bits */
-static uint32_t tbd_rndn(uint32_t n) { return n ? tbd_rnd() % n : 0u; }
+__attribute__((noinline)) static uint32_t tbd_rnd(void) { tbd.rng = tbd.rng * 1664525u + 1013904223u; return tbd.rng >> 8; }   /* 24 bits */
+__attribute__((noinline, minsize)) static uint32_t tbd_rndn(uint32_t n) { return n ? tbd_rnd() % n : 0u; }
 
 /* ---- patterns */
-static int tbd_genre_of(uint32_t pat) { return pat ? (int)((pat - 1u) / TBD_NFAC) : -1; }
-static uint32_t tbd_src_want(void) { return tbd_set.pat ? tbd_set.pat : 100u + (tbs.cur_pat & 15u); }
-static void tbd_fac_get(uint32_t pat, tbd_pat_t *p)
+__attribute__((noinline)) static int tbd_genre_of(uint32_t pat) { return pat ? (int)((pat - 1u) / TBD_NFAC) : -1; }
+__attribute__((noinline)) static uint32_t tbd_src_want(void) { return tbd_set.pat ? tbd_set.pat : 100u + (tbs.cur_pat & 15u); }
+__attribute__((minsize)) static void tbd_fac_get(uint32_t pat, tbd_pat_t *p)
 {
     uint32_t l;
     for (l = 0; l < TBD_NL; l++) p->v[l] = TBD_FAC[pat - 1u].v[l];
 }
-static void tbd_load_wp(void)
+__attribute__((minsize)) static void tbd_load_wp(void)
 {
     uint32_t s = tbd_src_want();
     if (s >= 100u) { tbd.wp = tbd_user[s - 100u]; tbd.wch = tbd_uch[s - 100u]; tbd.wgenre = tbd_ustyle[s - 100u] & 3u; }
@@ -106,7 +106,7 @@ __attribute__((minsize)) static void tbd_generate(tbd_pat_t *d, int g)
     }
     for (s = 0; s < 16u; s++) if (tbd_cell(d->v[TBD_OH], s)) d->v[TBD_CH] = tbd_put(d->v[TBD_CH], s, 0);
 }
-static int tbd_style(void)
+__attribute__((noinline)) static int tbd_style(void)
 {
     int s = tbd_set.style;                       /* 0 AUTO: the playing pattern's genre */
     return s ? s - 1 : tbd.wgenre & 3;
@@ -135,8 +135,8 @@ static int tbd_mv(uint32_t l, int st, int to)
     tbd.wp.v[l] = tbd_put(tbd_put(w, (uint32_t)st, 0), (uint32_t)to, v);
     return 1;
 }
-static uint32_t tbd_mask(uint32_t w) { uint32_t m = 0, s; for (s = 0; s < 16u; s++) if (tbd_cell(w, s)) m |= 1u << s; return m; }
-static int tbd_pick(uint32_t m)
+__attribute__((noinline)) static uint32_t tbd_mask(uint32_t w) { uint32_t m = 0, s; for (s = 0; s < 16u; s++) if (tbd_cell(w, s)) m |= 1u << s; return m; }
+__attribute__((minsize)) static int tbd_pick(uint32_t m)
 {
     uint32_t n = 0, s, k;
     for (s = 0; s < 16u; s++) n += (m >> s) & 1u;
@@ -174,7 +174,7 @@ static int tbd_mut_once(int morph)
 }
 /* SURPRISE: one of the sourced variations (drum-genre-research.md section 4.5): a kick turnaround on 15/16 (AT-CHI),
  * a doubled open hat (AT-BEL), a lane muted for a bar (AT-BEL), a tom moved (AT-THU) */
-static void tbd_surprise(void)
+__attribute__((noinline)) static void tbd_surprise(void)
 {
     uint32_t k = tbd_rndn(4);
     tbd.surprises++;
@@ -189,7 +189,7 @@ static void tbd_surprise(void)
         else tbd.wp.v[TBD_TOM] = tbd_put(tbd.wp.v[TBD_TOM], 14, 2);
     }
 }
-static void tbd_moment(void)
+__attribute__((noinline)) static void tbd_moment(void)
 {
     uint32_t i;
     if (tbd_set.lock) return;
@@ -199,7 +199,7 @@ static void tbd_moment(void)
     if (tbd_set.surprise && tbd_rndn(127) < tbd_set.surprise) tbd_surprise();
 }
 static uint32_t tbd_every(void) { return tbd_set.every ? 4u << (tbd_set.every - 1u) : 0u; }   /* 0 = PAT (the 303 pattern changes) */
-static void tbd_bar_start(uint32_t bar)
+__attribute__((noinline)) static void tbd_bar_start(uint32_t bar)
 {
     uint32_t N = tbd_every();
     int was = tbd.brk, moment = 0, fill = 0;
@@ -224,7 +224,7 @@ static void tbd_bar_start(uint32_t bar)
     if (fill && tbd_set.change && tbd_set.fill && !tbd_set.lock) { tbd.fill_on = 1; tbd.fill_kind = tbd_set.fill; tbd.fills++; }
 }
 /* the velocities at step st: the playing copy, then BREAK / BUILD, the fills, HAT BUSY, the drop's accent */
-static void tbd_step_vel(uint32_t st, uint8_t *v, int8_t *semi)
+__attribute__((noinline)) static void tbd_step_vel(uint32_t st, uint8_t *v, int8_t *semi)
 {
     uint32_t l, b = 1u << st;
     for (l = 0; l < TBD_NL; l++) { v[l] = (uint8_t)tbd_cell(tbd.wp.v[l], st); semi[l] = 0; }
@@ -357,7 +357,7 @@ static const int32_t TBD_VEL_Q15[4] = {0, 8257, 18577, 32767};
 static inline int32_t tbd_sq15(uint32_t lv) { return (int32_t)((lv * lv * 32767u) / 16129u); }   /* 0..127 -> Q15, squared */
 /* v1.4: a lane's SOUND 0 = AUTO (the genre's default: TBD_GENRE_SMP, from tools/import_drums.py's map; the genre is
  * STYLE, or with STYLE AUTO the playing pattern's, or stopped the programmed PATTERN's), 1..TBD_NSMP = that sound */
-static uint32_t tbd_lane_smp(uint32_t lane)
+__attribute__((minsize)) static uint32_t tbd_lane_smp(uint32_t lane)
 {
     uint32_t s = tbd_set.lane[lane & 7u].smp;
     if (s == 0u || s > TBD_NSMP) {
@@ -367,7 +367,7 @@ static uint32_t tbd_lane_smp(uint32_t lane)
     }
     return s - 1u;
 }
-static void tbd_voice_start(const tbd_hit_t *h)
+__attribute__((noinline)) static void tbd_voice_start(const tbd_hit_t *h)
 {
     tbd_voice_t *v = &tbd_v[h->lane];
     const tbd_lane_t *L = &tbd_set.lane[h->lane];
@@ -408,7 +408,7 @@ static inline __attribute__((always_inline)) int32_t tbd_dec(tbd_voice_t *v)
     if (v->idx > 88) v->idx = 88;
     return v->pred;
 }
-static void tbd_voice_run(tbd_voice_t *v, int32_t *bus, uint32_t n)
+__attribute__((noinline)) static void tbd_voice_run(tbd_voice_t *v, int32_t *bus, uint32_t n)
 {
     uint32_t i, frac = v->frac, rate = v->rate, cnt = v->cnt;
     int32_t s0 = v->s0, s1 = v->s1, gq = v->gq;
@@ -478,7 +478,8 @@ static void tbd_end(uint32_t n)
         if (tbd.hq[i].off >= (int32_t)n) { tbd.hq[k] = tbd.hq[i]; tbd.hq[k].off -= (int32_t)n; k++; }
     tbd.nh = k;
 }
-/* ---- the mix (core 0): 303 x DUCK x GATE + the drum bus -> the soft limiter. With nothing to duck or gate and a
+#include "tb303_fx.c"
+/* ---- the mix (core 0): 303 (v2.0: EQ) x DUCK x GATE (v2.0: + delay + reverb) + the drum bus -> the soft limiter. With nothing to duck or gate and a
  * silent bus the 303 passes as v1.3 did (bit-identical). */
 static struct { int32_t duck, duck_t, gate, gctr, glen; uint8_t gpar, gopen; } tbx;
 #ifdef DINGHY_HOST
@@ -489,7 +490,9 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
     uint32_t i, h = 0, s = 0;
     int32_t depth = (int32_t)tbd_set.duck * 200, glen = (int32_t)(tbc_step_q8() >> 9);   /* DUCK up to -12 dB; half a 16th */
     int fx = tbd_set.duck || tbd_set.gate || tbx.duck || tbx.gate != 0;
-    if (!drums && !fx && !pads) {
+    tbfx_block(n);                                   /* v2.0: coefficients on change, tails, the delay time */
+    if (tbeq_on) tbeq_run(out, n);                   /* v2.0: the 303 EQ, right after the voice (flat: not run) */
+    if (!drums && !fx && !pads && !(tbf.dlive | tbf.rlive)) {
         for (i = 0; i < n; i++) { int32_t o = tb_limit(out[2u * i]); out[2u * i] = o; out[2u * i + 1u] = o; }
         return;
     }
@@ -512,18 +515,25 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
             }
         }
 #ifdef DINGHY_HOST
-        if (tb_padonly) o = 0; else                      /* (host tests: the pad alone) */
+        if (tb_padonly) o = 0;                           /* (host tests: the pad alone) */
+#endif
+        {
+            int32_t p = 0;
+            if (pads) {                                  /* v1.7: pad bus, ducked a bit deeper than the 303 */
+                p = tbp_bus[i];
+                if (tbx.duck) {
+                    int32_t pd = 32767 - tbx.duck - (tbx.duck >> 1);
+                    if (pd < 0) pd = 0;
+                    p = (p * pd) >> 15;
+                }
+            }
+            if (tbf.dlive | tbf.rlive) tbfx_apply(&o, p);   /* v2.0 delay: 303 only. reverb: 303 send + pad send. drums dry */
+            if (pads) o += p;
+        }
+#ifdef DINGHY_HOST
+        if (!tb_padonly)
 #endif
         if (drums) o += bus[i];
-        if (pads) {                                      /* v1.7: pad bus, ducked a bit deeper than the 303 */
-            int32_t p = tbp_bus[i];
-            if (tbx.duck) {
-                int32_t pd = 32767 - tbx.duck - (tbx.duck >> 1);
-                if (pd < 0) pd = 0;
-                p = (p * pd) >> 15;
-            }
-            o += p;
-        }
 #ifdef DINGHY_HOST
         if (!tb_padonly)
 #endif
@@ -551,7 +561,7 @@ __attribute__((minsize)) static void tbd_defaults(void)
     tbd.reload = 1;
 }
 /* the pattern the step page edits: the programmed one; a factory pattern is copied into USER first (P-Vox) */
-static tbd_pat_t *tbd_edit_user(uint32_t p303)
+__attribute__((minsize)) static tbd_pat_t *tbd_edit_user(uint32_t p303)
 {
     uint32_t p = p303 & 15u;
     if (tbd_set.pat) {
@@ -568,7 +578,7 @@ static void tbd_edit_done(uint32_t p303)         /* an edit plays at once: into 
     if (tbd.wsrc == 100u + p && !tbd.wgen) { tbd.wp = tbd_user[p]; tbd.wch = tbd_uch[p]; }
     else tbd.reload = 1;
 }
-static int tbd_generate_user(uint32_t p303)      /* SEL on GENERATE: a new USER beat (LOCK refuses) */
+__attribute__((minsize)) static int tbd_generate_user(uint32_t p303)      /* SEL on GENERATE: a new USER beat (LOCK refuses) */
 {
     uint32_t p = p303 & 15u;
     int g;
@@ -582,7 +592,7 @@ static int tbd_generate_user(uint32_t p303)      /* SEL on GENERATE: a new USER 
     tbd.gens++;
     return 1;
 }
-static void tbd_restore(void) { tbd.wgen = 0; tbd.reload = 1; }   /* REC on DRUM DRIFT: the programmed pattern back */
+__attribute__((minsize)) static void tbd_restore(void) { tbd.wgen = 0; tbd.reload = 1; }   /* REC on DRUM DRIFT: the programmed pattern back */
 static int tbd_break_press(void)                 /* REC on GROOVE: BREAK, again: BUILD (4 bars) and the drop */
 {
     if (!tbs.running) return 0;

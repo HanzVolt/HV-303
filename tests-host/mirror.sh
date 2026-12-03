@@ -3,7 +3,7 @@
 # fm1_mirror.py, compare with the screenshots, and also run fm1_mirror.py's own CLI (--from) on it
 set -e
 cd "$(dirname "$0")"
-OUT=${OUT:-/workspace/tb303-firmware/renders/mirror}
+OUT=${OUT:-$(cd "$(dirname "$0")/.." && pwd)/renders/mirror}
 TOOLS=${FM1_BASE_TOOLS:-/workspace/screen-mirror-research/fm1-base/tools}
 mkdir -p "$OUT"; rm -f "$OUT"/*
 rc=0

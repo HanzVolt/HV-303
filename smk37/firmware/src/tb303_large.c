@@ -220,7 +220,7 @@ static const lg_font_t *const LG_FIT_VAL[] = {&LGF_LB28, &LGF_BC28, &LGF_BC26, &
 static const lg_font_t *const LG_FIT_V22[] = {&LGF_LB22, &LGF_BC22, &LGF_BC17};
 static const lg_font_t *const LG_FIT_V16[] = {&LGF_LB16, &LGF_LB15, &LGF_BC17, &LGF_BC16, &LGF_BC14};
 static const lg_font_t *const LG_FIT_DF[] = {&LGF_GD14, &LGF_GD13};
-static const lg_font_t *lg_fit(const lg_font_t *const *ch, uint32_t n, const char *s, int32_t maxw, int *ok)
+__attribute__((minsize)) static const lg_font_t *lg_fit(const lg_font_t *const *ch, uint32_t n, const char *s, int32_t maxw, int *ok)
 {
     uint32_t i;
     for (i = 0; i < n; i++) { int32_t w = lg_tw(ch[i], s); if (w >= 0 && w <= maxw) { if (ok) *ok = 1; return ch[i]; } }
@@ -376,7 +376,7 @@ __attribute__((minsize)) static void lg_paint_hdr(const lg_hdr_t *h)
     if (h->bassline && 3 + w + 10 + 6 <= 236 - LGW_BASSLINE.adv) lg_bm(236 - LGW_BASSLINE.adv, 4, &LGW_BASSLINE, LG_INK);
     sk_fill(0, 22, 240, 1, LG_SEAM);
 }
-static const char *lg_vsplit(const char *v)      /* a two-line value: at the space that halves it best */
+__attribute__((minsize)) static const char *lg_vsplit(const char *v)      /* a two-line value: at the space that halves it best */
 {
     const char *sp = 0;
     int32_t i, n = (int32_t)s_len(v), bd = 0x7FFF;
@@ -543,7 +543,7 @@ __attribute__((minsize)) static void lg_present(void)
 
 /* ------------------------------------------------------------------ the view from the app state (after sk_build) */
 static const uint8_t LG_W_DF1[4] = {64, 56, 62, 58}, LG_W_DF2[4] = {58, 58, 64, 60}, LG_W_DF3[4] = {62, 70, 56, 52};
-__attribute__((minsize)) static int lg_is_selector(uint8_t fmt)          /* switch-like settings: a MODE-style selector (DEVILFISH look: a toggle) */
+__attribute__((noinline, minsize)) static int lg_is_selector(uint8_t fmt)          /* switch-like settings: a MODE-style selector (DEVILFISH look: a toggle) */
 {
     return fmt == FMT_WAVE || fmt == FMT_OFFON || fmt == FMT_MUF || fmt == FMT_SWEEP || fmt == FMT_ACCSW || fmt == FMT_MODEL ||
            fmt == FMT_SOCT || fmt == FMT_CLOCK || fmt == FMT_SKIN || fmt == FMT_GATE || fmt == FMT_LST || fmt == FMT_MUTATE ||
@@ -561,7 +561,7 @@ __attribute__((minsize)) static void lg_title_case(char *d, const char *s, uint3
     }
     d[i] = 0;
 }
-__attribute__((minsize)) static void lg_build(void)
+__attribute__((noinline, minsize)) static void lg_build(void)
 {
     const tb_pat_t *p = ui_pat();
     int df = kn[TBK_MODEL] != 0, dfl = df && ui_page >= PG_DF1 && ui_page <= PG_DF3, i;
@@ -700,7 +700,9 @@ __attribute__((minsize)) static void lg_fit_check(void)
     static const char *const MSG[] = {"DROP AT THE NEXT BAR", "DRUMS: RESTORE", "KEYS: MID", "NEW ACID PATTERN", "SAVE: PRESS SAVE AGAIN",
                                       "TRANSPOSE", "BASS ON", "BASS OFF (AMOUNT KEPT)", "v1.4 SAVE: BASS OFF", "v1.3 SAVE: MIGRATED",
                                       "QUEUE CLEARED", "QUEUED: AT PATTERN END", "MELODY EVOLVED", "MELODY RESTORED",
-                                      "QUEUED: EVOLVE AT END", "QUEUED: UNDO AT END", "NOTHING TO UNDO", "v1.7 SAVE: MIGRATED"};
+                                      "QUEUED: EVOLVE AT END", "QUEUED: UNDO AT END", "NOTHING TO UNDO", "v1.7 SAVE: MIGRATED",
+                                      "GHOST ON", "GHOST OFF", "GHOST FROZEN", "GHOST MOVES", "NEW GHOST SEED", "GHOST MUTATED",   /* v2.1 */
+                                      "SCENE A COPIED TO B", "SCENE B COPIED TO A"};
     uint32_t pg, m, i, n = 0, bad = 0;
     int ok;
     char why[8];

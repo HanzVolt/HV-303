@@ -27,7 +27,7 @@ cfgline() { grep -m1 "pad cfg $2" "$1" | sed 's/pad cfg [a-z]*: //'; }
 degs() { grep "pad: chord" "$1" | awk '{printf "%s", $4}'; }
 for b in fm1 smk37; do
   T=../$b; D=""; [ $b = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.9-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"1.9.1-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $W/h_$b $T/firmware/src/volt.c
   H=$W/h_$b
   EDIT=6; SEL=3; SAVE=9; ARP=10; PLAY=12; ENC=0; K1=2; K2=3; K3=4; K4=5
   [ $b = smk37 ] && { EDIT=13; SEL=8; SAVE=11; ARP=6; PLAY=16; ENC=1; K1=4; K2=5; K3=6; K4=7; }
@@ -108,7 +108,7 @@ PY
   rm -f $W/s6.bin; HOST_STORE=$W/s6.bin $H $W/sv6_$b $W/sv6_$b.txt > $W/sv6_$b.log
   HOST_STORE=$W/s6.bin $H $W/rl6_$b $W/end.txt > $W/rl6_$b.log
   c1=$(cfgline $W/sv6_$b.log save); c2=$(cfgline $W/rl6_$b.log boot)
-  if [ -n "$c1" ] && [ "$c1" = "$c2" ] && grep -q "save: ver 6" $W/sv6_$b.log && [ "$c1" != "$FRESH" ] && grep -q "link 1" $W/sv6_$b.log; then
+  if [ -n "$c1" ] && [ "$c1" = "$c2" ] && grep -q "save: ver 7" $W/sv6_$b.log && [ "$c1" != "$FRESH" ] && grep -q "link 1" $W/sv6_$b.log; then
     s0=$(echo "$FRESH" | sed 's/.*seeds //' | cut -d' ' -f1); s1=$(echo "$c1" | sed 's/.*seeds //' | cut -d' ' -f1)
     [ "$s0" != "$s1" ] && pass "ver 6 save $b: every pad setting, PAD LINK and the 16 seeds round-trip (seed P1 $s0 -> $s1)" || bad "ver 6 save $b: the new pattern did not roll the seed"
   else bad "ver 6 save $b: save [$c1] reload [$c2]"; fi
@@ -117,8 +117,8 @@ PY
   HOST_STORE=$W/s6.bin $H $W/rs_$b $W/rs.txt > $W/rs_$b.log
   [ "$(cfgline $W/rs_$b.log save)" = "$c1" ] && pass "ver 6 save $b: load -> save again unchanged" || bad "ver 6 resave $b changed"
 
-  # 6. RIFF tracks the 303 step by step. scale MINOR root C; EVERY 1/2 BAR (EVERY K3 -1 from BAR)
-  { nav; printf "1100 btn $SEL\n1200 enc $K3 -1\n1300 btn $PLAY\n9000 end\n"; } > $W/trk_$b.txt
+  # 6. RIFF tracks the 303 step by step. scale MINOR root C; EVERY 1/2 BAR (EVERY K3 -2 from BAR (v1.9.1 knob order: 1/2 BAR is two steps below 1 BAR))
+  { nav; printf "1100 btn $SEL\n1200 enc $K3 -2\n1300 btn $PLAY\n9000 end\n"; } > $W/trk_$b.txt
   rm -f $W/s.bin
   TB_GEN="1 0" TB_PAT0="0 - 3 - 7 - 10 - 5 - 8 - 0^ - 8 -" HOST_STORE=$W/s.bin $H $W/trkA_$b $W/trk_$b.txt > $W/trkA_$b.log
   da=$(degs $W/trkA_$b.log | cut -c1-8)
@@ -140,8 +140,8 @@ PY
   # 7. RIFF follows EVOLVE (AUTO) and ACID GEN
   { printf "100 btn $ARP\n200 enc $ENC 1\n300 enc $ENC 1\n400 enc $K1 1\n500 enc $K2 2\n600 enc $K3 1\n700 btn $EDIT\n"
     i=0; while [ $i -lt 8 ]; do printf "%s enc $ENC 1\n" $((800 + 100 * i)); i=$((i + 1)); done
-    printf "1700 btn $SEL\n1800 enc $K3 -1\n1900 btn $PLAY\n40000 end\n"; } > $W/evo_$b.txt
-  rm -f $W/s.bin; { nav; printf "1100 btn $SEL\n1200 enc $K3 -1\n1300 btn $PLAY\n40000 end\n"; } > $W/noevo_$b.txt
+    printf "1700 btn $SEL\n1800 enc $K3 -2\n1900 btn $PLAY\n40000 end\n"; } > $W/evo_$b.txt
+  rm -f $W/s.bin; { nav; printf "1100 btn $SEL\n1200 enc $K3 -2\n1300 btn $PLAY\n40000 end\n"; } > $W/noevo_$b.txt
   TB_GEN="1 0" TB_PAT0="0 - 3 - 7 - 10 - 5 - 8 - 0^ - 8 -" HOST_STORE=$W/s.bin $H $W/evoOn_$b $W/evo_$b.txt > $W/evoOn_$b.log
   rm -f $W/s.bin
   TB_GEN="1 0" TB_PAT0="0 - 3 - 7 - 10 - 5 - 8 - 0^ - 8 -" HOST_STORE=$W/s.bin $H $W/evoOff_$b $W/noevo_$b.txt > $W/evoOff_$b.log
@@ -152,7 +152,7 @@ PY
   if [ "$pre" = "$pre0" ] && [ "$e_on" != "$e_off" ] && [ "$n_ev" -ge 2 ] && [ "$distinct_off" -eq 2 ]; then
     pass "RIFF follows EVOLVE $b: $n_ev evolves applied; chords equal the EVOLVE-off run until the first one ($pre), different after ($(echo "$e_on" | cut -c17-40)); EVOLVE off stays on i / iv"
   else bad "RIFF follows EVOLVE $b: on [$e_on] off [$e_off] evolves $n_ev"; fi
-  { nav; printf "1100 btn $SEL\n1200 enc $K3 -1\n1300 btn $PLAY\n6000 btn $ARP\n6100 btn $SEL\n16000 end\n"; } > $W/gen_$b.txt
+  { nav; printf "1100 btn $SEL\n1200 enc $K3 -2\n1300 btn $PLAY\n6000 btn $ARP\n6100 btn $SEL\n16000 end\n"; } > $W/gen_$b.txt
   rm -f $W/s.bin; TB_GEN="1 0" TB_PAT0="0 - 3 - 7 - 10 - 5 - 8 - 0^ - 8 -" HOST_STORE=$W/s.bin $H $W/gen_$b $W/gen_$b.txt > $W/gen_$b.log
   g_all=$(degs $W/gen_$b.log); g_pre=$(echo "$g_all" | cut -c1-6)
   g_post=$(echo "$g_all" | cut -c9-)
@@ -231,6 +231,14 @@ loud = max(rm) > 200
 ok = loud and tail < 3
 if fe == 4: ok = ok and max(rm) > 1.8 * (min(rm) + 1)      # BREATH: the voices swell and fall
 if fe in (1, 5): ok = ok and sum(1 for x in rm if x < 30) >= 3   # stabs ring and die between hits
+if fe == 1:                                                       # v1.9.1: a stab is loud enough to be heard (as loud as the sustained pad's mean 1161 RMS), rings 0.25 .. 1 s, and dies
+    r1 = [np.sqrt((d[int(s * sr):int((s + .1) * sr)] ** 2).mean()) for s in np.arange(1.4, 9, .1)]
+    runs, c = [], 0
+    for x in r1 + [0]:
+        if x > 100: c += 1
+        elif c: runs.append(c); c = 0
+    ok = ok and max(r1) > 1500 and len(runs) >= 3 and all(2 <= r <= 10 for r in runs[1:])
+    print('stab bursts (0.1 s windows above 100):', runs, file=sys.stderr)
 print(int(max(rm)), int(min(rm)), int(tail)); print('OK' if ok else 'BAD')
 PY
     nm=STAB; [ $fe = 5 ] && nm=COMP; [ $fe = 4 ] && nm=BREATH

@@ -2,9 +2,9 @@
 
 # HV-303 / TB-303 firmware
 
-<p class="cover-sub">Circuit-modelled acid bass line with an 808/909 drum lane and a pad / chord synth</p>
+<p class="cover-sub">Circuit-modelled acid bass line with an 808/909 drum lane and GHOST, a generative pad</p>
 
-<p class="cover-ver">User manual · firmware v1.9-3030</p>
+<p class="cover-ver">User manual · firmware v2.1.1-3030</p>
 
 <p class="cover-dev"><b>M-VAVE FM-1</b> (build FM-1_3030) &nbsp;·&nbsp; <b>M-VAVE SMK-37 Elite</b> (build SMK-37 Elite_3030)</p>
 
@@ -19,10 +19,10 @@
 3. [The sound](#3-the-sound)
 4. [The sequencer and step editing](#4-the-sequencer-and-step-editing)
 5. [ACID GEN: the pattern generator](#5-acid-gen-the-pattern-generator)
-6. [The FX pages (DEVILFISH)](#6-the-fx-pages-devilfish)
+6. [The FX pages (DEVILFISH, DELAY, REVERB, 303 EQ)](#6-the-fx-pages-devilfish-delay-reverb-303-eq)
 7. [SETUP, SYSTEM and DISPLAY](#7-setup-system-and-display)
 8. [The drum lane](#8-the-drum-lane)
-9. [The pad / chord synth — SCENES](#9-the-pad--chord-synth--scenes)
+9. [GHOST — the generative pad (v2.1)](#9-ghost--the-generative-pad-v21)
 10. [Patterns, presets and saving](#10-patterns-presets-and-saving)
 11. [MIDI and Cubase clock](#11-midi-and-cubase-clock)
 12. [Screen mirror](#12-screen-mirror)
@@ -36,7 +36,9 @@
 The HV-303 / TB-303 firmware turns your keyboard into a TB-303-style bass line machine. It has a 303 sound with two
 models (ORIGINAL and DEVILFISH), a 16-pattern step sequencer, an acid pattern generator, an 8-lane drum machine
 that uses Hans Volt's own TR-808 and TR-909 recordings, (v1.7) a pad / chord synth that plays under the 303 to fill
-out the track, (v1.8) EVOLVE, a slow change to the melody, and (v1.9) **SCENES**, a pad that plays chords chosen from your own bass line.
+out the track, (v1.8) EVOLVE, a slow change to the melody, (v1.9) SCENES, a pad that played chords chosen from your own bass line, (v2.0) a **303 EQ**, a tempo-synced **delay** and a **reverb**, and (v2.1) **GHOST**, a generative pad that listens to the 303 and replaces SCENES.
+
+**What changed in v2.1.1:** Fixed a faint tone that kept sounding after accented notes. In v1.8 to v2.1 the accent sweep capacitor in the 303 model stopped draining a little above zero, so after STOP the voice stayed about 0.7 % open and its oscillator leaked through, a steady tone at the pitch of the last note (about −54 dBFS with the default pattern, louder with delay, reverb or EQ on). It now drains to zero: on the host model the output is a steady line within 0.11 s of STOP (about 6.4 s with strong delay and reverb). Nothing else in the sound changed. A small steady DC offset can remain after playing; it is not a tone.
 
 There are two builds, one for each keyboard. They work the same way. Only some button names and knob numbers differ.
 
@@ -48,7 +50,7 @@ There are two builds, one for each keyboard. They work the same way. Only some b
 | MIDI in | USB and TRS jack | USB |
 
 > **Flashing:** use the flash page for your device in `release/fm1/` or `release/smk37/`
-> (TB303-Flash-…-v1.9-….html).
+> (HV-303-Flash-…-v2.1.1.html; the older-style TB303-Flash-…-v2.1.1-….html page is there too and does the same job).
 
 ### 1.1 Button names on each device
 
@@ -111,9 +113,9 @@ SELECT, MASTER and the SMK faders always move one step at a time.
 | ENV / CHORD | SEQUENCER |
 | SEQ / SEQ | STEP EDIT |
 | ARP / ARP | ACID GEN 1/2, ACID GEN 2/2, **ACID GEN 3/3 EVOLVE** (v1.8) |
-| FX / FX | DEVILFISH 1/3, 2/3, 3/3 |
+| FX / FX | DEVILFISH 1/3, 2/3, 3/3, **DELAY**, **REVERB**, **303 EQ 1/3, 2/3, 3/3** (v2.0) |
 | LFO / NOTE REPEAT | SETUP, SYSTEM, DISPLAY |
-| EDIT / PARA | DRUMS, DRUM DRIFT, GROOVE, GENERATE, DRUM FX, PERFORM, DRUM STEP, DRUM LANE, **PAD HARMONY 1/3**, **PAD PLAY 2/3**, **PAD SND 3/3** (v1.7, SCENES in v1.9) |
+| EDIT / PARA | DRUMS, DRUM DRIFT, GROOVE, GENERATE, DRUM FX, PERFORM, DRUM STEP, DRUM LANE, **GHOST PLAY**, **TIME**, **FATE**, **VOICE** (FM-1: 1/4–4/4; SMK-37 Elite also **SPACE 5/6** and **SCENE 6/6**) (v2.1, replacing the v1.9 SCENES pad pages) |
 
 ### 1.4 The two screen looks (v1.6)
 
@@ -221,17 +223,18 @@ The drums are **on** by default with pattern **ACID 1**. They play whenever the 
 3. Turn **K1 / K5** (PATTERN) to choose a beat: ACID 1–12, HOUSE 1–12, TECHNO 1–12, TRANCE 1–12, or USER.
 4. Turn **K2 / K6** (LEVEL) for the drum volume.
 
-### 2.6 Add a pad under the bass (v1.7, SCENES in v1.9)
+### 2.6 Add GHOST under the bass (v2.1)
 
-The pad is **off** until you turn it on. It plays soft chords **chosen from the notes your 303 plays**, in the key of ACID GEN, so the track sounds fuller.
+GHOST is a generative pad. It is **off** until you turn it on. It listens to the notes your 303 plays and picks its own
+chords in the key of ACID GEN, so the track sounds fuller and keeps moving.
 
-1. Press **EDIT** (SMK: PARA) and keep pressing it (or turn **SELECT**) until you pass **DRUM LANE** and reach **PAD HARMONY 1/3**.
-2. Press **SEL** (SMK: SCALE) to switch the pad **ON**. The title shows **ON** or **OFF**.
-3. Press **PLAY**. You should hear a pad under the bass and drums. It stops when you press STOP.
-4. On **PAD SND 3/3**, press **SEL** to **GENERATE** a new pad sound. To keep a sound you like, turn **LOCK** to **SOUND**.
-5. On **PAD PLAY 2/3**, press **SEL** to roll a new **scene** for the current pattern (a different chord rhythm and loop).
+1. Press **EDIT** (SMK: PARA) and keep pressing it (or turn **SELECT**) until you pass **DRUM LANE** and reach **GHOST PLAY 1/4** (SMK: 1/6).
+2. Press **SEL** (SMK: SCALE) to switch GHOST **ON**. The title shows **OFF**, or the chord it is playing.
+3. Press **PLAY**. You should hear GHOST under the bass and drums. It fades out after STOP.
+4. On **GHOST TIME 2/4**, press **SEL** to **FREEZE** the chord you like (again to let it move).
+5. On **GHOST FATE 3/4**, press **SEL** for a **new seed** (GHOST plays this pattern a different way); on **GHOST VOICE 4/4**, **SEL** **mutates** it a little.
 
-Full details: [section 9](#9-the-pad--chord-synth--scenes).
+Full details: [section 9](#9-ghost--the-generative-pad-v21).
 
 ### 2.7 Sync to Cubase
 
@@ -502,7 +505,7 @@ Press **ARP**, then press it again (or turn **SELECT**) until you see **ACID GEN
 | K1 | K5 | **EVOLVE** | OFF / ON | OFF | ON = SEL makes a small change. OFF = SEL is the usual full random generate. |
 | K2 | K6 | **NOTES** | 1–4 | 2 | How many sounding notes move each time. |
 | K3 | K7 | **AUTO** | OFF / 4 BARS / 8 BARS / 16 BARS | OFF | When ON, do that small change by itself every N times the pattern plays. |
-| K4 | K8 | **PAD LINK** | OFF / ON | OFF | ON = a new acid pattern gives the pad a new scene; an evolve now and then moves one part of it (section 9.5). |
+| K4 | K8 | **PAD LINK** | OFF / ON | OFF | ON = a new acid pattern gives GHOST a new seed for that pattern; about one evolve in four mutates it (section 9.7). |
 | SEL | SCALE | **evolve** or **generate** | | | EVOLVE ON: a small change. EVOLVE OFF: a new random pattern. |
 | REC | SEQ REC | **undo** | | | Take back the last evolve (or the last full generate from this page). |
 
@@ -516,7 +519,7 @@ How to use it:
    If you are **stopped**, it happens at once.
 4. Press **SEL** again when you want the next small step.
 
-The pad chords follow the new notes: with STYLE RIFF the next chords are chosen from the evolved pattern (section 9).
+GHOST follows the new notes: its next chords are chosen from the evolved pattern (section 9).
 
 **Full random is unchanged.** On pages **1/2** and **2/2**, SEL still writes a brand-new pattern at once, even if EVOLVE
 is on. That change does not wait for the pattern end.
@@ -532,10 +535,11 @@ Undo is only kept in memory. It is cleared when you change pattern slot, load a 
 
 ---
 
-## 6. The FX pages (DEVILFISH)
+## 6. The FX pages (DEVILFISH, DELAY, REVERB, 303 EQ)
 
-Press **FX**. Three pages. Pages 1/3 and 2/3 only act in **DEVILFISH** mode: in ORIGINAL their title ends in "OFF".
-Press **GLO** (SMK: GLOBE) to hear them.
+Press **FX**. Eight pages: DEVILFISH 1/3, 2/3, 3/3, then (v2.0) **DELAY**, **REVERB** and **303 EQ 1/3, 2/3, 3/3**
+(section 6.1). Press FX again, or turn SELECT, for the next page. DEVILFISH 1/3 and 2/3 only act in **DEVILFISH** mode:
+in ORIGINAL their title ends in "OFF". Press **GLO** (SMK: GLOBE) to hear them.
 
 <div class="figrow" markdown="1">
 <figure><img src="manual-img/devilfish-panel.png" alt="Devil Fish panel"><figcaption>The Devil Fish panel (DEVILFISH mode, GLO lit).</figcaption></figure>
@@ -573,13 +577,67 @@ Press **GLO** (SMK: GLOBE) to hear them.
 > In DEVILFISH, the **DECAY** knob on 303 PANEL 1/2 sets the volume decay of each note. Turn it past half way for
 > sustain, and fully up for endless sustain.
 
+### 6.1 DELAY, REVERB and the 303 EQ (v2.0)
+
+The signal path: **303 → 303 EQ → (drum DUCK / GATE) → DELAY → REVERB**. The pad goes only to the reverb (its
+PAD SEND), never to the delay. The **drums stay dry**. All three start **off**: delay MIX 0, both reverb sends 0 and
+every EQ band at 0 dB. While they are off the sound is exactly v1.9.1's, bit for bit (apart from the v2.1.1 fix below). A page's title ends in "OFF"
+while it does nothing (DELAY: MIX 0; REVERB: both sends 0; 303 EQ: EQ OFF or every band at 0 dB).
+
+<div class="figrow" markdown="1">
+<figure><img src="manual-img/large-delay.png" alt="DELAY page"><figcaption>DELAY: 1/8., FEEDBACK 56, MIX 114, TONE 70.</figcaption></figure>
+<figure><img src="manual-img/large-reverb.png" alt="REVERB page"><figcaption>REVERB: SIZE 48, DECAY 56, 303 SEND 50, PAD SEND 12.</figcaption></figure>
+</div>
+
+**DELAY** (the 303 only)
+
+| FM-1 | SMK-37 | Value | Range | Default | What it does |
+|---|---|---|---|---|---|
+| K1 | K5 | **TIME** | 1/16, 1/8T, 1/8, **1/8.**, 1/4, 1/4., 1/2 | 1/8. | The echo time as a note value. It follows the tempo, also the EXT tempo from Cubase. The longest echo is 1.79 s: at very slow tempos (1/2 below 67 BPM, 1/4. below 51 BPM) it stops at 1.79 s. |
+| K2 | K6 | **FEEDBACK** | 0–127 | 50 | How many repeats. 0 = one echo; 127 = a long trail (it always dies away). |
+| K3 | K7 | **MIX** | 0–127 | 0 | The echo level (up to 0.7 of the 303). **0 = delay off.** |
+| K4 | K8 | **TONE** | 0–127 | 70 | Thins the repeats: a high-pass in the echo path, from about 6 Hz (0, full echoes) to about 1.4 kHz (127, thin echoes). Each repeat is also a little darker than the last. |
+
+**REVERB** (a small room / plate: 4 combs and 2 allpasses, Freeverb-style, mono)
+
+| FM-1 | SMK-37 | Value | Range | Default | What it does |
+|---|---|---|---|---|---|
+| K1 | K5 | **SIZE** | 0–127 | 48 | The room size. Turning it clears the reverb for a moment (the room is rebuilt from silence). |
+| K2 | K6 | **DECAY** | 0–127 | 56 | How long it rings, and how dark: from about 0.2 s to several seconds. |
+| K3 | K7 | **303 SEND** | 0–127 | 0 | How much of the 303 (after the delay, so the echoes are in the room too) goes in. |
+| K4 | K8 | **PAD SEND** | 0–127 | 0 | How much of the pad goes in. Both sends 0 = reverb off. |
+
+When you turn MIX or both sends to 0 the effect does not cut off: the echoes and the room ring out, then the effect
+stops by itself once it has been silent for a moment.
+
+**303 EQ** (ten bands on the 303 only, before the delay and reverb)
+
+<div class="figrow" markdown="1">
+<figure><img src="manual-img/large-eq1.png" alt="303 EQ 1/3"><figcaption>303 EQ 1/3: 31, 62, 125, 250 Hz.</figcaption></figure>
+<figure><img src="manual-img/large-eq3.png" alt="303 EQ 3/3"><figcaption>303 EQ 3/3: 8 and 16 kHz, EQ ON / OFF.</figcaption></figure>
+</div>
+
+| Page | K1 (SMK: K5) | K2 (K6) | K3 (K7) | K4 (K8) |
+|---|---|---|---|---|
+| 303 EQ 1/3 | 31 HZ | 62 HZ | 125 HZ | 250 HZ |
+| 303 EQ 2/3 | 500 HZ | 1 KHZ | 2 KHZ | 4 KHZ |
+| 303 EQ 3/3 | 8 KHZ | 16 KHZ | **EQ** ON / OFF | — |
+
+Each band is −12 to +12 dB in 1 dB steps, default 0 DB. The middle eight are one-octave bells at the standard (ISO)
+centres; 31 Hz is a low shelf and 16 kHz a high shelf. **EQ OFF** bypasses all ten and keeps your settings, to compare.
+A band at 0 dB costs nothing. Boosting many bands at once can make the 303 louder: the output limiter keeps it from
+clipping, so turn VOLUME down a little if it starts to squash.
+
+DELAY, REVERB and the EQ are saved with SAVE (section 10). The EQ follows the design of the FORM firmware's 10-band EQ
+(Hans Volt, GPL-3.0).
+
 ---
 
 ## 7. SETUP, SYSTEM and DISPLAY
 
 Press **LFO** (SMK: NOTE REPEAT). Press again for SYSTEM, and a third time for DISPLAY.
 
-### 7.1 SETUP (title "SETUP v1.9-3030")
+### 7.1 SETUP (title "SETUP v2.1.1-3030")
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -879,142 +937,171 @@ LOCK OFF, DRIVE 0, DUCK 0, GATE OFF, all lanes PLAY, SOUND AUTO, lane DECAY NATU
 ---
 
 
-## 9. The pad / chord synth — SCENES
+## 9. GHOST — the generative pad (v2.1)
 
-The pad is a soft chord sound that sits under the 303 and the drums. In v1.9 it no longer plays a fixed pattern of chords:
-it **listens to the notes your 303 plays** and picks the chords that fit them. Change the melody (EVOLVE, ACID GEN, or
-by hand) and the chords change with it. Each of the 16 patterns also has its own **scene**: a small saved seed that
-decides the chord rhythm and the loop, so pattern 1 and pattern 2 do not play the same chords.
+GHOST is a pad that **listens to your 303 and decides for itself** what to play under it. It replaces the SCENES pad of
+v1.9 / v2.0. Every chord slot it looks at the notes the 303 is about to play, scores every chord of your scale against
+them, against its own MOOD and against a seeded random wish, and moves to the winner with the least movement of the
+voices. A looping random pattern (FATE) adds a plucked LINE and rhythmic stabs (PULSE), and up to eight voices breathe in
+and out on loops of different lengths, so the pad keeps changing without you touching it.
 
-**It starts OFF.** Your 303 and drums sound exactly as they did in v1.6, v1.7 and v1.8 until you turn the pad on. With
-the pad OFF the sound is bit-for-bit the same as before.
+**It starts OFF.** With GHOST OFF the 303, the drums, the delay, the reverb, the EQ and the sequencer give exactly the same
+sound as v2.0, bit for bit (checked on the host model), apart from the v2.1.1 fix: after an accented note the 303 now falls silent after STOP.
 
-The three pad pages are at the end of the EDIT / PARA section, just after **DRUM LANE**. Press **EDIT** (SMK: PARA)
-repeatedly, or turn **SELECT**, until you see **PAD HARMONY 1/3**, **PAD PLAY 2/3** or **PAD SND 3/3** (SND = sound; the
-short name makes the title fit the screen).
+The GHOST pages are at the end of the EDIT / PARA section, just after **DRUM LANE**. Press **EDIT** (SMK: PARA) repeatedly,
+or turn **SELECT**, until you see **GHOST PLAY**. The two builds differ here:
+
+| | M-VAVE FM-1 | M-VAVE SMK-37 Elite |
+|---|---|---|
+| Pages | 4: PLAY, TIME, FATE, VOICE | 6: PLAY, TIME, FATE, VOICE, **SPACE**, **SCENE** |
+| Knobs | K1–K4 | K5–K8 (the four page knobs; K1–K4 stay MASTER, SELECT, ALGORITHM, PRESETS) |
+| Page button | SEL | SCALE |
+| Extras | — | ENSEMBLE (chorus), GRAIN (granular FREEZE), MIDI OUT, scenes A / B with MORPH |
+
+The SMK-37 Elite has the same four page knobs as on every other page, so its extra controls are two more pages, not
+more knobs on the same page.
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/large-pad1-off.png" alt="PAD HARMONY 1/3 off"><figcaption>PAD HARMONY 1/3 in the LARGE skin, pad OFF (the default).</figcaption></figure>
-<figure><img src="manual-img/large-pad1-on.png" alt="PAD HARMONY 1/3 on"><figcaption>PAD HARMONY 1/3, pad ON: LEVEL, STYLE, EVERY and CHORD.</figcaption></figure>
+<figure><img src="manual-img/ghost1-off.png" alt="GHOST PLAY 1/4 off"><figcaption>GHOST PLAY 1/4 in the LARGE skin, GHOST OFF (the default). SEL turns it on.</figcaption></figure>
+<figure><img src="manual-img/ghost1-on.png" alt="GHOST PLAY 1/4 on, playing"><figcaption>GHOST ON and playing: the title shows the chord GHOST is playing (here G sus 7).</figcaption></figure>
 </div>
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/large-pad2.png" alt="PAD PLAY 2/3"><figcaption>PAD PLAY 2/3: FEEL, HITS, CHANCE and DRIFT. SEL rolls a new scene for this pattern.</figcaption></figure>
-<figure><img src="manual-img/large-pad3.png" alt="PAD SND 3/3"><figcaption>PAD SND 3/3: TONE, LFO RATE, LFO DEPTH and LOCK. SEL generates a new sound.</figcaption></figure>
+<figure><img src="manual-img/ghost2.png" alt="GHOST TIME 2/4"><figcaption>GHOST TIME 2/4: EVERY, VOICES, SPREAD, LOOPS. SEL = FREEZE.</figcaption></figure>
+<figure><img src="manual-img/ghost2-frozen.png" alt="GHOST 2/4 FROZEN"><figcaption>FREEZE on: the title says FROZEN and the chord stays.</figcaption></figure>
 </div>
 
-### 9.1 PAD HARMONY 1/3 — which chords
+<div class="figrow" markdown="1">
+<figure><img src="manual-img/ghost3.png" alt="GHOST FATE 3/4"><figcaption>GHOST FATE 3/4: LINE, LOCK, LENGTH, PULSE. SEL = a new seed.</figcaption></figure>
+<figure><img src="manual-img/ghost4.png" alt="GHOST VOICE 4/4"><figcaption>GHOST VOICE 4/4: TONE, SHAPE, MOTION, TIDE. SEL = mutate.</figcaption></figure>
+</div>
 
-Press **SEL** (SMK: SCALE) to switch the pad **ON** or **OFF**. The title shows which, and the pattern (P1–P16) whose scene is
-playing. The knobs:
+When the title is too long for the screen together with the pattern number, the word GHOST is left out
+(for example "TIME 2/4 SEL=FRZ P1"). On the SMK-37 Elite the page numbers read 1/6 to 6/6.
 
-| Knob | FM-1 | SMK-37 | Values | What it does |
+### 9.1 GHOST PLAY 1/4 — what it plays
+
+Press **SEL** (SMK: SCALE) to switch GHOST **ON** or **OFF** (the screen says GHOST ON / GHOST OFF). While GHOST is on, the
+title shows the chord it is playing: for example **GHOST 1/4 A-7** (A minor seventh), **C** (C major), **DSUS** or **FMA9**.
+
+| Knob | FM-1 | SMK-37 | Values | Default | What it does |
+|---|---|---|---|---|---|
+| LEVEL | K1 | K5 | 0–127 | 80 | How loud GHOST is. |
+| MOOD | K2 | K6 | **HOME** / WANDER / DARK / FLOAT | HOME | Which chord moves it likes. HOME comes back to the home chord (cadences); WANDER goes anywhere but where it is; DARK leans to the flat sixth, flat seventh and fourth; FLOAT moves a third away. |
+| FOLLOW | K3 | K7 | 0–100 % | 70 % | How much it listens to the 303. 100 %: the chord the 303's notes fit best (accents and downbeats count more). 0 %: MOOD and the seed decide alone. |
+| COLOR | K4 | K8 | TRIAD / **7TH** / 9TH / SUS / QUARTAL / CLOUD | 7TH | The kind of chord: stacked scale steps (3 to 7 different notes). CLOUD is a wide, open stack. |
+
+The chords are built from **your scale**: key and scale come from **ACID GEN** (SCALE and ROOT, plus TRANSPOSE), so GHOST
+is always in the same key as the 303.
+
+### 9.2 GHOST TIME 2/4 — when and how wide
+
+| Knob | FM-1 | SMK-37 | Values | Default | What it does |
+|---|---|---|---|---|---|
+| EVERY | K1 | K5 | 1/8T … **1 BAR** … 4 BARS | 1 BAR | How often GHOST may move to a new chord (the same 12 values as before, triplets and dotted included). A "bar" is one play-through of your 303 pattern. It only moves when the new chord wins clearly. |
+| VOICES | K2 | K6 | 3–8 | 6 | How many voices play the chord. The lowest is always the chord's root, in the bass. |
+| SPREAD | K3 | K7 | 0–127 | 40 | Close (0) to wide (127) voicing. The top voice never goes above E6; with many voices and a wide spread GHOST closes the voicing up to stay under it. |
+| LOOPS | K4 | K8 | TIGHT / EVEN / ODD / **PRIME** | PRIME | Each voice swells and fades on its own loop. The loop lengths (in steps) are close together (TIGHT), even, odd, or prime numbers (PRIME), so the voices rarely line up again, like Brian Eno's tape loops. |
+
+**SEL = FREEZE.** The chord, the voices and the line stop changing (title **GHOST 2/4 FROZEN**). Press SEL again to let it
+move (GHOST MOVES). Frozen, GHOST also keeps sounding after STOP, as a drone, until you press SEL again or turn it off.
+
+### 9.3 GHOST FATE 3/4 — the line and the pulse
+
+FATE is a 16-step looping random pattern (a "shift register", after Tom Whitwell's Turing Machine). Each step a bit comes
+round again, and LOCK decides how often it flips.
+
+| Knob | FM-1 | SMK-37 | Values | Default | What it does |
+|---|---|---|---|---|---|
+| LINE | K1 | K5 | **OFF** / SPARSE / BUSY | OFF | A plucked voice that plays chord notes an octave up when FATE says so: about one step in four (SPARSE) or one in two (BUSY). |
+| LOCK | K2 | K6 | 0–100 % | 70 % | 100 %: the line and the pulse repeat exactly. Lower: they slip, a little at a time. 0 %: they change all the time. |
+| LENGTH | K3 | K7 | 2–16 steps | 8 | How long FATE's loop is. |
+| PULSE | K4 | K8 | **OFF** / 1–16 | OFF | OFF: the chord is held. 1–16: the chord is played as that many stabs, spread evenly over 16 steps (a Euclidean rhythm, after Godfried Toussaint), with an extra half-step stab now and then. |
+
+**SEL = NEW SEED.** Each of the 16 patterns has its own seed; SEL gives the pattern you are editing a new one (NEW GHOST
+SEED). The seed sets FATE's pattern and GHOST's random wishes, so a pattern always plays its own way. The seeds are saved.
+
+### 9.4 GHOST VOICE 4/4 — the sound
+
+| Knob | FM-1 | SMK-37 | Values | Default | What it does |
+|---|---|---|---|---|---|
+| TONE | K1 | K5 | 0–127 | 40 | Dark to bright (a soft low-pass filter). Accented 303 notes brighten it for a moment; how much follows FOLLOW. |
+| SHAPE | K2 | K6 | **SAW** / WIDE / PULSE / SOFT | SAW | The oscillators: two per voice. WIDE detunes them more. |
+| MOTION | K3 | K7 | 0–127 | 30 | A sweep of the tone. Higher MOTION sweeps deeper and faster: from about 12 s per cycle to about 2 s. 0 = no sweep. |
+| TIDE | K4 | K8 | 0–127 | 25 | A very slow ebb and flow (about 3 minutes a cycle) that darkens the tone by up to half at its low point. 0 = off. |
+
+**SEL = MUTATE.** One bit of the pattern's seed changes (GHOST MUTATED): the same character, a little different.
+
+### 9.5 SMK-37 Elite: GHOST SPACE 5/6 and GHOST SCENE 6/6
+
+<div class="figrow" markdown="1">
+<figure><img src="manual-img/ghost-smk-5.png" alt="GHOST SPACE 5/6"><figcaption>SMK-37 Elite, GHOST SPACE 5/6: ENSEMBLE, GRAIN, MIDI OUT. SEL = FREEZE.</figcaption></figure>
+<figure><img src="manual-img/ghost-smk-6.png" alt="GHOST SCENE 6/6"><figcaption>SMK-37 Elite, GHOST SCENE 6/6: EDIT (A / B) and MORPH. SEL copies the scene.</figcaption></figure>
+</div>
+
+**GHOST SPACE 5/6**
+
+| Knob | SMK-37 | Values | Default | What it does |
 |---|---|---|---|---|
-| LEVEL | K1 | K5 | 0–127 | How loud the pad is (default 80). |
-| STYLE | K2 | K6 | **RIFF** / WALK / LOOP / HOLD | How the next chord is chosen (below). Default **RIFF**. |
-| EVERY | K3 | K7 | 1/8, 1/4, 1/2 BAR, **1 BAR**, 2 BARS, 4 BARS | How often a new chord may start. A "bar" is one play-through of your 303 pattern. |
-| CHORD | K4 | K8 | **TRIAD** / 7TH / SUS / QUARTAL | The chord shape (below). |
+| ENSEMBLE | K5 | 0–127 | 0 | A slow two-voice chorus on GHOST. 0 = off. |
+| GRAIN | K6 | 0–127 | 0 | How FREEZE sounds. 0: the frozen chord keeps playing. Higher: FREEZE plays overlapping grains of the last 0.37 s of GHOST instead. |
+| MIDI OUT | K7 | **OFF** / 1–16 | OFF | Sends GHOST's chord (and LINE notes) as MIDI notes on this channel over USB, so a DAW or another synth can play along. Notes are only sent while GHOST sounds; every note gets its note-off when GHOST stops, is turned off or the channel changes. |
 
-The chords are built from **your scale**: the key and scale come from **ACID GEN** (SCALE and ROOT, plus the TRANSPOSE
-setting). A chord is a step of that scale with other scale notes stacked on it, so in a minor key you get the minor key's
-own chords, and in the default MIN PENT scale you get open, pentatonic chords. The chord always has three tones.
+**SEL = FREEZE** (the same as on GHOST TIME 2/6).
 
-**STYLE:**
+**GHOST SCENE 6/6 — two scenes and a MORPH**
 
-| STYLE | What happens |
-|---|---|
-| **RIFF** | The pad looks at the notes the 303 plays during the chord's slot, scores every chord of the scale against them (a note on a chord tone counts, a clashing note costs), and plays the best fit. A new chord needs to win by a margin, so it does not jump about. |
-| **WALK** | Like RIFF, but it always moves on, and only to a chord that sounds right after the current one (for example i goes to iv, v, bVI or bVII). It will not bounce straight back. |
-| **LOOP** | A four-chord loop (such as i – bVI – III – bVII), one of eight picked by this pattern's scene. The 303 does not change it. |
-| **HOLD** | One chord, the tonic of the key. |
+GHOST has two complete sets of the PLAY, TIME, FATE and VOICE settings, **scene A** and **scene B**.
 
-**CHORD:** **TRIAD** (root, third, fifth of the scale), **7TH** (root, third, seventh), **SUS** (root, fourth, fifth) and
-**QUARTAL** (root, fourth, seventh).
-
-**Smooth voices.** The pad does not jump to a new chord shape. It chooses the inversion and the octave that moves each
-voice the least, and a note two chords share stays in the same voice. The pad stays in the middle of the range.
-
-### 9.2 PAD PLAY 2/3 — how the chords are played
-
-The title says **SEL=NEW**: **SEL** (SMK: SCALE) rolls a **new scene** for the pattern you are on (a new seed: a different
-chord rhythm and loop). It does not change the sound.
-
-| Knob | FM-1 | SMK-37 | Values | What it does |
+| Knob | SMK-37 | Values | Default | What it does |
 |---|---|---|---|---|
-| FEEL | K1 | K5 | **PAD** / STAB / STRUM / ARP / BREATH / COMP | How the chords sound (below). Default **PAD**. This was MODE in v1.8. |
-| HITS | K2 | K6 | **SCENE**, 1–16 | For COMP only: how many hits in the 16 steps. SCENE lets the scene decide (3 to 10). |
-| CHANCE | K3 | K7 | 0–100 %, default 80 | For COMP only: how likely each hit is to play. |
-| DRIFT | K4 | K8 | 0–100, default 0 | Slow wander: the filter moves, and the scene's seed pulls the chord choice a little away from the pure fit. 0 = no wander. |
+| EDIT | K5 | **A** / B | A | Which scene the knobs on pages 1–4 change. |
+| MORPH | K6 | 0–100 % | 0 % | 0 %: scene A plays. 100 %: scene B plays. In between, the knob values glide from A to B; the list settings (MOOD, COLOR, LOOPS, LINE, SHAPE) switch at 50 %. |
 
-**FEEL:**
+**SEL** copies the scene you are editing onto the other one (SCENE A COPIED TO B, or B TO A while editing B; the title
+says SEL=A>B or SEL=B>A). A good start: copy A to B, edit B, then sweep MORPH.
 
-| FEEL | What you hear |
-|---|---|
-| **PAD** | A held pad that fades in and sits under the line. |
-| **STAB** | A short chord on each change. It rings for a moment and dies away (from a few tens of milliseconds to about half a second, set by the sound's decay). |
-| **STRUM** | The three tones roll in one after another. |
-| **ARP** | The chord is walked, one tone at a time, on each 16th. |
-| **BREATH** | A held pad where each of the three tones swells and falls on its **own cycle** (each a little longer than the last), so the chord is always changing a little. |
-| **COMP** | Chord stabs on a rhythm: a Euclidean pattern of HITS in 16 steps, turned by the scene, each hit played with probability CHANCE. The same pattern plays every time (the dice are fixed by the scene), so it grooves. |
+### 9.6 When you press STOP
 
-### 9.3 PAD SND 3/3 — the sound
+GHOST fades out within about a second and a half after STOP, unless it is **frozen** (then it keeps playing as a drone). While stopped,
+play a key: GHOST picks a chord for that note and lets it **bloom** for about a second.
 
-Press **SEL** (SMK: SCALE) to **GENERATE** a new pad sound: a new wave, detune, filter, LFO and envelope, made on the spot. If
-you like one, turn **LOCK** to **SOUND**; GENERATE then says SOUND LOCKED and keeps it.
+### 9.7 PAD LINK — let GHOST change with the pattern
 
-| Knob | FM-1 | SMK-37 | What it does |
-|---|---|---|---|
-| TONE | K1 | K5 | How bright the pad is (the filter). Default 40. |
-| LFO RATE | K2 | K6 | How fast the movement is. Default 30. |
-| LFO DEPTH | K3 | K7 | How much the filter and the detune move. 0 = still. Default 25. |
-| LOCK | K4 | K8 | **OFF**, **SOUND** or **ALL**. |
+**PAD LINK** is on **ACID GEN 3/3** (K4, SMK: K8), OFF by default. When it is ON, a new acid pattern gives that pattern a
+new GHOST seed, and about one evolve in four mutates it, so GHOST changes along with the melody.
 
-| LOCK | What it does |
-|---|---|
-| **OFF** | The chords follow the 303, and SEL generates a new sound (the default). |
-| **SOUND** | Keep this timbre. The chords still follow the 303. |
-| **ALL** | Freeze the sound and the chord. The chord no longer follows the 303. |
+### 9.8 Mixing, CPU, saving and defaults
 
-### 9.4 When you press STOP
+- GHOST goes into the mix after the 303. The drum kick ducks it a little (DRUM FX, DUCK), as before.
+- **REVERB → PAD SEND** now sends GHOST to the reverb (section 6.1). The delay stays on the 303 only.
+- GHOST is drawn on the second core after the drums and added on the first core, as the pad was; it is not part of the
+  303's timing budget. Its CPU load has been estimated from the code, **not measured on a device**.
+- **SAVE** (pressed twice) keeps every GHOST setting, the 16 seeds and, on the SMK-37 Elite, scene B, SPACE and SCENE
+  (save format 8).
+- **Defaults:** OFF; LEVEL 80, MOOD HOME, FOLLOW 70 %, COLOR 7TH, EVERY 1 BAR, VOICES 6, SPREAD 40, LOOPS PRIME, LINE OFF,
+  LOCK 70 %, LENGTH 8, PULSE OFF, TONE 40, SHAPE SAW, MOTION 30, TIDE 25; SMK-37 Elite: ENSEMBLE 0, GRAIN 0, MIDI OUT OFF,
+  EDIT A, MORPH 0 %, scene B = scene A.
+- Old saves: see sections 10.8 and 10.9.
 
-In v1.8 the pad kept sounding after STOP. In v1.9 it **fades out in under a second** and stays silent. While the sequencer is
-stopped, **hold a key** and the pad blooms a chord for about a second, so you can still hear the pad.
+### 9.9 Credits
 
-### 9.5 PAD LINK — let the pad change with the pattern
+GHOST is new code, written for HV-303 (GPL-3.0-only). Ideas, not code, come from:
 
-**ACID GEN 3/3, K4 (SMK: K8) PAD LINK**, default **OFF**. When ON:
-
-- a **new random pattern** (SEL on ACID GEN 1/2 or 2/2) also rolls a **new scene** for that pattern;
-- an **evolve** (by SEL on 3/3, or by AUTO) now and then (about one in four) moves **one part** of that pattern's scene: the
-  rotation, the hit count, the loop or the salt of the seed, one at a time.
-
-With PAD LINK OFF the scenes only change when you press SEL on PAD PLAY. The chords still follow the new notes either way,
-because the pad reads the playing pattern.
-
-### 9.6 Ducking, saving and defaults
-
-If you turn up **DUCK** on **DRUM FX**, the pad also dips under the kick, a little more than the 303 does.
-
-**SAVE** (twice) stores the pad: on/off, all the knobs, the generated sound, the lock, PAD LINK, and the **16 scene seeds**
-(save format 6). Saves from v1.8 and v1.7 load with the pad settings mapped (section 10.7); saves from v1.6 and earlier load
-with the pad **OFF**. A new unit starts with the pad OFF.
-
-**Defaults** (fresh start): pad OFF, LEVEL 80, STYLE RIFF, EVERY 1 BAR, CHORD TRIAD, FEEL PAD, HITS SCENE, CHANCE 80,
-DRIFT 0, TONE 40, LFO RATE 30, LFO DEPTH 25, LOCK OFF, PAD LINK OFF. EVOLVE stays OFF until you switch it on.
-
-USB MIDI out of the pad chords is not in this version.
-
-### 9.7 Credits
-
-The ideas behind SCENES come from other people's open work. The code is new, written for the HV-303 (GPL-3.0-only); none of
-it is copied.
-**AMB-1** (Charles Vestal, MPL-2.0): chords stacked from the scale's own notes, voice leading, a weighted walk through the
-degrees, voices that breathe on unequal cycles, shared tones staying in their voice, a Euclidean pulse, and an evolve that
-mutates one element of the plan. **HYP-1 and LOF-1** (GPL-3.0): the idea of choosing the chord by how well it fits the notes
-of the line, and off-beat chord stabs. **Dmitri Tymoczko**: voice leading by smallest movement.
-**Godfried Toussaint**: Euclidean rhythms.
+- **Tom Whitwell, Music Thing Modular Turing Machine** (*Random Sequencer documentation v2.1*, 2012): the looping shift
+  register behind FATE and LOCK; also Mutable Instruments Marbles.
+- **Godfried Toussaint**, "The Euclidean Algorithm Generates Traditional Musical Rhythms" (Bridges 2005): PULSE.
+- **Dmitri Tymoczko**, "The Geometry of Musical Chords" (*Science* 313, 2006): voicing by the least movement.
+- **Charles Ames**, "The Markov Process as a Compositional Model" (*Leonardo* 22, 1989): the MOOD tables.
+- **Brian Eno**, *Music for Airports* (tape loops of unequal length): LOOPS.
+- **AMB-1** (Charles Vestal), **SAMSARA** and **POND** (FM-1 firmware, MPL-2.0): breathing voices, tide, freeze and a
+  screen that shows the generative state. Only their manuals were read; no code was read or copied.
+- **MAKU**, **HYP-1 / LOF-1**, **Jangada**, **Polly** (FM-1 firmware, GPL-3.0): ideas from their manuals (moves, chord
+  following, Euclid and chance). Nothing was copied.
+- The reverb that GHOST is sent to: J. Dattorro, "Effect Design, Part 1" (JAES 1997), as in v2.0.
 
 ---
+
 
 ## 10. Patterns, presets and saving
 
@@ -1037,8 +1124,9 @@ The sound pauses for a moment while saving.
 - SETUP: KEY OCTAVE, LIVE ACCENT, CLOCK, MIDI CH
 - DISPLAY: SKIN (v1.6)
 - the drum lane: all drum settings, the 16 USER beats and their chances (not ONPLAY or PERFORM KEYS)
-- the pad / chord synth (v1.7, SCENES v1.9): on/off, all the knobs, the generated timbre, the lock, and the **16 scene seeds** (one per pattern)
+- GHOST (v2.1): on/off, every knob on its pages, the **16 seeds** (one per pattern) and, on the SMK-37 Elite, scene B, SPACE and SCENE
 - EVOLVE (v1.8): on/off, NOTES and AUTO (not the one-step undo, which is only in memory); PAD LINK (v1.9)
+- DELAY, REVERB and the 303 EQ (v2.0): every value and EQ ON / OFF
 
 
 **Undo trick:** if you have not saved yet, switching the device off and on brings back your last save.
@@ -1090,7 +1178,36 @@ level, tone, LFO, lock and FEEL (v1.8's MODE) are kept exactly. Two settings cha
 
 The new settings start at HITS SCENE, CHANCE 80, DRIFT 0, and the 16 scene seeds at their defaults. **PAD LINK starts OFF.**
 A pad that was OFF stays OFF. Press SAVE twice to store it in the new format. The 303, the drums and EVOLVE are unchanged.
-Saves from v1.7 map the same way; saves from v1.6 and earlier start with the pad at its defaults (OFF).
+Saves from v1.7 map the same way; saves from v1.6 and earlier start with the pad at its defaults (OFF). (In v2.1 the pad is GHOST: these settings carry on to it as in section 10.9.)
+
+### 10.8 Coming from v1.9 / v1.9.1 (save format 7)
+
+A save from v1.9 or v1.9.1 loads with everything else as saved. DELAY, REVERB and the 303 EQ start at their defaults
+(all off). The SCENES pad becomes GHOST as described in 10.9.
+
+### 10.9 Coming from v2.0 (save format 8)
+
+A save from v2.0 loads with the 303, the patterns, the drums, EVOLVE, PAD LINK, DELAY, REVERB and the 303 EQ **exactly as
+saved**. The SCENES pad no longer exists; its settings are carried over to GHOST:
+
+| v1.9 / v2.0 SCENES | v2.1 GHOST |
+|---|---|
+| pad ON / OFF | ON / OFF (**a pad that was OFF stays OFF**, so the save sounds exactly as in v2.0) |
+| LEVEL, TONE, EVERY | LEVEL, TONE, EVERY (the same values) |
+| LFO DEPTH | MOTION |
+| CHORD TRIAD / 7TH / SUS / QUARTAL | COLOR TRIAD / 7TH / SUS / QUARTAL |
+| STYLE RIFF / WALK / LOOP / HOLD | MOOD HOME / WANDER / FLOAT / HOME |
+| the generated pad sound's wave (1st to 4th kind) | SHAPE SAW / PULSE / WIDE / SAW |
+| FEEL STAB or COMP | PULSE = HITS (or 5 when HITS was SCENE) |
+| FEEL STRUM / ARP | LINE SPARSE / BUSY |
+| LOCK ALL | LOCK 100 % |
+| DRIFT | FOLLOW 70 % − DRIFT / 2 |
+| the 16 scene seeds | the 16 GHOST seeds (unchanged) |
+
+Everything else starts at the GHOST defaults; on the SMK-37 Elite scene B starts as a copy of scene A. A pad that was ON
+**sounds different** (GHOST is a new instrument). Press SAVE twice to store the save in the new format (save format 8).
+Saves from v1.8 and v1.7 bring over ON / OFF, LEVEL, TONE, LFO DEPTH (as MOTION) and CHORD (as COLOR); older saves start
+with GHOST OFF.
 
 ---
 
@@ -1233,14 +1350,14 @@ DISPLAY → SKIN = CLASSIC, then SAVE twice.
 OCT− was held at power-on. Switch off and on without holding it.
 
 
-**I don't hear the pad.**
-The pad starts **OFF**. Press EDIT / PARA until you pass DRUM LANE and reach PAD HARMONY 1/3, then press SEL (SMK: SCALE) to
-turn it on, and press PLAY. Turn LEVEL up if it is still quiet. SEL on PAD SND 3/3 picks a new sound. The pad is silent when the
-sequencer is stopped (v1.9); hold a key for a moment and it blooms a chord.
+**I don't hear GHOST (the pad).**
+GHOST starts **OFF**. Press EDIT / PARA until you pass DRUM LANE and reach GHOST PLAY 1/4 (SMK: 1/6), then press SEL (SMK: SCALE) to
+turn it on, and press PLAY. Turn LEVEL up if it is still quiet, and TONE up if it is too dark. GHOST fades out after STOP unless it is
+frozen; while stopped, play a key and it blooms a chord for about a second.
 
 **My old save has no pad sound after the update.**
-Saves from v1.6 and earlier load with the pad OFF, so your 303 and drums sound as they did. A v1.7 or v1.8 save loads with its pad settings mapped (section 10.7). Turn the pad on when you
-want it, then SAVE twice.
+Saves from v1.6 and earlier load with the pad OFF, so your 303 and drums sound as they did. A v1.7 to v2.0 save loads with its pad settings mapped to GHOST
+(sections 10.7 and 10.9); a pad that was ON now plays GHOST, which sounds different from the old pad. Turn GHOST on when you want it, then SAVE twice.
 
 **The screen said "v1.3 SAVE: MIGRATED".**
 Your v1.3 save was loaded into v1.9. Press SAVE twice to keep it in the new format.
@@ -1274,7 +1391,7 @@ it, then SAVE twice.
 | Tempo, length | ENV | CHORD |
 | Step edit | SEQ | SEQ |
 | Acid gen | ARP | ARP |
-| DEVILFISH FX | FX | FX |
+| DEVILFISH, DELAY, REVERB, 303 EQ | FX | FX |
 | Model | GLO | GLOBE |
 | Setup, system, display | LFO | NOTE REPEAT |
 | Action | SEL | SCALE |
@@ -1323,13 +1440,16 @@ it, then SAVE twice.
 | PERFORM | LANE · STATE · KEYS · — |
 | DRUM STEP | LANE · STEP · CHANCE · ONPLAY |
 | DRUM LANE | LEVEL · TUNE · DECAY · SOUND |
-| PAD HARMONY 1/3 | LEVEL · STYLE · EVERY · CHORD (SEL = on/off) |
-| PAD PLAY 2/3 | FEEL · HITS · CHANCE · DRIFT (SEL = new scene) |
-| PAD SND 3/3 | TONE · LFO RATE · LFO DEPTH · LOCK (SEL = new sound) |
+| GHOST PLAY 1/4 | LEVEL · MOOD · FOLLOW · COLOR (SEL = on/off) |
+| GHOST TIME 2/4 | EVERY · VOICES · SPREAD · LOOPS (SEL = freeze) |
+| GHOST FATE 3/4 | LINE · LOCK · LENGTH · PULSE (SEL = new seed) |
+| GHOST VOICE 4/4 | TONE · SHAPE · MOTION · TIDE (SEL = mutate) |
+| GHOST SPACE 5/6 (SMK) | ENSEMBLE · GRAIN · MIDI OUT · — (SEL = freeze) |
+| GHOST SCENE 6/6 (SMK) | EDIT A/B · MORPH · — · — (SEL = copy scene) |
 | ACID GEN 3/3 | EVOLVE · NOTES · AUTO · PAD LINK |
 
 **SEL:** STEP = note/rest · ACID GEN 1/2 and 2/2 = new pattern · ACID GEN 3/3 = evolve (or new pattern if EVOLVE is off) · DF 3/3 = BASS on/off · DRUMS = on/off · DRIFT = on/off · GROOVE, GENERATE = new beat ·
-PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · PAD HARMONY = pad on/off · PAD PLAY = new scene · PAD SND = new pad sound
+PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · GHOST PLAY = on/off · GHOST TIME, SPACE = freeze · GHOST FATE = new seed · GHOST VOICE = mutate · GHOST SCENE = copy scene
 
 **REC (drums):** DRUMS, PERFORM = fill (hold) · DRIFT = restore · GROOVE = break → build, hold = drop · others = live REC
 
@@ -1345,9 +1465,9 @@ PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · PAD HARMONY
 | New acid line | ARP → SEL |
 | New drum beat | EDIT → GENERATE → SEL |
 | Drums on / off | EDIT → DRUMS → SEL |
-| Pad on / off | EDIT → PAD HARMONY 1/3 → SEL |
-| New pad scene | EDIT → PAD PLAY 2/3 → SEL |
-| New pad sound | EDIT → PAD SND 3/3 → SEL |
+| GHOST on / off | EDIT → GHOST PLAY → SEL |
+| Freeze GHOST | EDIT → GHOST TIME → SEL |
+| New GHOST seed | EDIT → GHOST FATE → SEL |
 | Accent live | FM-1: LIVE ACCENT · SMK: play hard |
 | Save everything | SAVE, SAVE (within 3 s) |
 | Big or small screen text | LFO ×3 → DISPLAY → K1 (SMK: K5) → SAVE ×2 |

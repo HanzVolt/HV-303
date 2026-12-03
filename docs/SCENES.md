@@ -32,7 +32,7 @@ ACID GEN 3/3 ties the seed to the generator and EVOLVE.
   is excluded (it always moves) and the previous degree is -12 (no bouncing). The best fit among those wins, with no margin.
 * **STYLE LOOP**: a 4-chord loop from 8 (`TBP_LOOPS`, e.g. i bVI III bVII), chosen by bits 7-9 of the pattern's scene seed.
 * **STYLE HOLD**: the tonic.
-* **EVERY**: 1/8, 1/4, 1/2 BAR, 1 BAR, 2 BARS, 4 BARS; a "bar" is one pass of the 303 pattern (its own length), not a fixed 16 steps.
+* **EVERY**: 1/8T, 1/8, 1/8., 1/4T, 1/4, 1/4., 1/2T, 1/2 BAR, 1/2., 1 BAR, 2 BARS, 4 BARS (v1.9.1: stored 6 0 7 8 1 9 10 2 11 3 4 5 in knob order; the stored values 0..5 are v1.9's); a "bar" is one pass of the 303 pattern (its own length), not a fixed 16 steps.
 * **Voice leading** (Tymoczko): of the 3 inversions x 3 octaves, the voicing with the smallest summed movement from the last chord
   (x4) + inversion penalty + off-centre octave penalty + a centring cost on the register (this fixed a slow drift up to G5); a note the new
   chord shares with the old one stays in its voice. Range G3..G5 (outside costs +200).
@@ -59,6 +59,23 @@ The v1.8 STAB envelope was a per-sample multiply `env = env * kenv >> 16` with `
 millisecond, i.e. a click, in v1.8 too (measured: peak 1,476, RMS ~0 in 0.25 s windows). v1.9 sets `kenv = 65536 - 65536/tau` with
 `tau = 3000 + dec*150` samples (a few tens of ms to ~0.5 s). Measured pad-alone: STAB peak RMS 1,058, COMP 929, dying to 0 between hits and after STOP.
 This changes STAB in v1.9 (v1.8's STAB was close to silent); pad OFF is unaffected.
+
+### 2.5 STAB, v1.9.1 (a hardware report: "stab doesn't work, it never has")
+Traced end to end (page value -> FEEL -> `tbp_set.mode` -> `tbp_publish` -> `tbpv.mode`/`kenv` -> trigger in `tbp_plan` on core 0 -> `tbp_mix` on core 1 -> `tb_mix` on core 0).
+* v1.7 / v1.8: the envelope decayed with a time constant of about 2 ms (`kenv = 64000 - dec*80`, a multiply per sample): a click, not a chord. That is why STAB "never worked".
+* v1.9: the trigger, the data hand-over (core 0 writes `tbpv.env` before it starts core 1, reads after `fm1_cpu1_wait`, `csync` around each, shared caches) and the knob mapping have no device-only difference from the host build; the host and the device run the same `tbp_mix`.
+  What v1.9 left was loudness: pad alone, STAB's RMS was 366 against the PAD mode's 1,161 (and the pad sits ~16 dB under a full mix), with the stab's filter at the pad's TONE (about 700 Hz at the default): a dull thump 10 dB under the sustained pad.
+* v1.9.1: `tbp_mix` opens the filter on a stab (+6000 on the coefficient at full envelope, falling with the envelope) and runs the stab 6 dB hotter (`esh` 14 instead of 15). Pad alone, final v1.9.1 build: STAB RMS 956 over 13 s, loudest 0.1 s window 3,402 (the sustained PAD is 1,427 RMS with the two-pole filter), peak 10,881, a 0.3-0.5 s ring, dead between hits and after STOP; COMP 1,290 RMS. Only STAB and COMP change; every other FEEL and pad OFF are bit-identical to v1.9.
+* Not verified: how it sounds on the device. The host tests measure level and length only.
+
+### 2.6 v1.9.1: HITS / CHANCE / DRIFT, the LFO, EVERY (hardware reports)
+* **HITS, CHANCE (cause):** the code read both only in the COMP branch of `tbp_plan` (`mode == COMP && comp_hit && hash < chance`), so in PAD / STAB / STRUM / ARP / BREATH they could not do anything, and the manual said "for COMP only". In COMP the knobs did reach the engine on the host (HITS 3 -> 6 -> 10 gave 3.1 -> 5.4 stabs a bar), but the COMP stab was 10 dB under the PAD level and dark (section 2.5), and CHANCE 80 against 100 drops one hit in five.
+  **Fix:** a HITS value 1..16 plays the same rhythm in the other feels: STAB adds a stab on each hit, the others pump (`tbpv.dip`, a 90 % level dip with a 0.7 ms attack and a ~0.1 s release). SCENE in those feels = no rhythm, so v1.9 settings sound as before. CHANCE decides each hit.
+* **DRIFT (cause):** it added `+-64 * DRIFT` to the cutoff coefficient (TONE 40 = 3400): at 100 the filter closed to silence (24.8 dB level swing, an on/off wobble), at 25 it was hidden under the LFO, and the 3 s smoothing was longer than a 1-bar chord slot, so it only ever got half way to each target.
+  **Fix:** the wander is upward from TONE (x1 .. x4 of the coefficient, up to two octaves), so the level stays put; the smoothing is ~0.75 s.
+* **LFO (cause):** it added `+-80 * DEPTH` to the cutoff coefficient of a one-pole low-pass at a dark TONE: the cutoff swept down through the chord's fundamentals (a pad of 262-392 Hz at a 300 Hz cutoff) and the level moved with it (5 dB at depth 25, 24.5 dB at depth 50, 19 dB at TONE 10). **Fix:** the LFO opens the cutoff from TONE up (x2 at depth 25, x5 at 100), the filter has two poles (steeper, so the sweep is heard as brightness) each opened 1.5x to keep TONE's old brightness and level. The (inaudible, +-0.001 Hz) detune LFO is unchanged.
+* **EVERY:** + 1/8T 1/8. 1/4T 1/4. 1/2T 1/2. Stored 6..11 (v1.9's 0..5 unchanged); the knob steps through 6 0 7 8 1 9 10 2 11 3 4 5. A twelfths-of-a-step clock (`tbp_acc`) fires a chord on the first 303 step at or after each boundary.
+* Host measurements: `tests-host/v191_checks.sh`.
 
 ### 2.5 Controls (both boards)
 Pad pages come after DRUM LANE in the EDIT (SMK: PARA) section (`SEC_N` = 11). Titles: `PAD HARMONY 1/3`, `PAD PLAY 2/3 SEL=NEW`, `PAD SND 3/3 SEL=GEN`

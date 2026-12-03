@@ -274,8 +274,14 @@ __attribute__((noinline)) void tb303_render(int32_t *out, uint32_t n)
             int32_t vth = tb_mul24(vsv, c->sw_vth);
             s.vc += tb_mul24(vth - s.vc, c->sw_aon);
             vw = vth + tb_mul24(s.vc - vth, c->sw_won);
-        } else
-            s.vc -= tb_mul24(s.vc, c->sw_aoff);                   /* C13 drains through the pot and the 100k */
+        } else {
+            int32_t dv = tb_mul24(s.vc, c->sw_aoff);              /* C13 drains through the pot and the 100k */
+#ifdef TB_LEGACY_ACC_DRAIN                                    /* host tests only: the v1.8 .. v2.1 drain, to prove that nothing else in the sound changed */
+            s.vc -= dv;
+#else
+            s.vc -= dv ? dv : s.vc > 0;                           /* v2.1.1: the last steps drain too (dv rounds to 0 below ~4880: vc stuck, the wiper kept the VCA ~0.7 % open and the oscillator leaked: a faint tone after STOP) */
+#endif
+        }
         /* cutoff [3.2]: expo of pot + env mod + sweep; DF adds linear tracking */
         oct = c->oct_base + (int32_t)(((int64_t)s.meg * c->env_oct) >> 24) + (int32_t)(((int64_t)vw * c->sw_oct) >> 16);
         if (oct > 6 * 65536) oct = 6 * 65536;
