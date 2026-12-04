@@ -15,9 +15,6 @@
   "smk37": {
     "what": "HV-303 90s Acid Dream Box on the SMK-37 Elite: 37 velocity keys, 16 RGB pads, 8 encoders, 4 faders, two wheels. Same engine as the FM-1 build: ORIGINAL and DEVILFISH, ACID GEN, EVOLVE, GHOST generative pad, 303 delay and reverb, 10-band 303 EQ, LIVE and RADIO with a robot DJ, calmer pads, house song structure.",
     "install": "https://github.com/HanzVolt/HV-303/releases/download/v2.2.4-3030/HV-303-Flash-SMK37-Elite-3030-v2.2.4.html",
-    "guide": "https://github.com/HanzVolt/HV-303/releases/download/v2.2.4-3030/TB303-3030-v2.2.4-Manual.pdf",
-    "devices": [
-      "m-vave-smk-37-elite"
-    ]
+    "guide": "https://github.com/HanzVolt/HV-303/releases/download/v2.2.4-3030/TB303-3030-v2.2.4-Manual.pdf"
   }
 }
