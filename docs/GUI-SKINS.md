@@ -73,3 +73,5 @@ No Roland logo or other artwork was copied. Everything is drawn in code. Text us
 - **Static controls.** RUN/STOP, PATTERN CLEAR, FUNCTION, PITCH MODE, BACK, WRITE/NEXT, the red buttons by TEMPO and Accent, and the jack labels have no screen function. The device's own buttons do the work.
 - **Fonts.** The "Devil Fish" and "Bass Line" lettering uses Liberation Serif/Sans. They are not the original typefaces.
 - **Removed setting.** SETUP COLOUR is gone, because the screen palettes no longer apply.
+
+> **v2.2:** the CLASSIC skin and the DISPLAY page were removed; LARGE is the only look and a save made with CLASSIC loads LARGE. The CLASSIC sections above are history.

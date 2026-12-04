@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Streamlined HV-303 flash page (v2.1.1-3030; the TCM-18 v2.0 template, text updated for GHOST), one page per device, never combined.
+"""Streamlined HV-303 flash page (v2.2-3030; the TCM-18 v2.0 template, text updated for v2.2: sections, LIVE, RADIO, PAD DUCK), one page per device, never combined.
 
 The standard page of the same version (tools-release/make_flash_page_tb303.py output, read only) is the parent. Everything from
 <script id="production-libraries"> to the end of the file (production libraries, the embedded .fwsc, the helper with the
@@ -12,7 +12,7 @@ Layout and flow follow the P-Vox Soviet flash page (hero header, what's-new ribb
 Details, licence footer; /workspace/artifacts/pvox-flashpage-soviet-20261202) and the HV-GTAR page (version badge,
 panel-knob strip, 80s hero; guitar-fw tools/flash_theme). Fonts: Bungee and Barlow Condensed (SIL OFL 1.1, subset).
 
-usage: TB303_VER=2.1.1-3030 make_flash_page_streamlined.py fm1|smk37 PARENT_STANDARD.html OUT.html"""
+usage: TB303_VER=2.2-3030 make_flash_page_streamlined.py fm1|smk37 PARENT_STANDARD.html OUT.html"""
 import base64, hashlib, html, re, sys
 from pathlib import Path
 
@@ -47,7 +47,7 @@ pkg_name = re.search(r"<strong>(TB303-[^<]+\.fwsc)</strong>", s).group(1)
 
 DEV = {"fm1": "FM-1", "smk37": "SMK-37 Elite"}[board]
 import os
-VER = os.environ.get("TB303_VER", "2.1.1-3030")
+VER = os.environ.get("TB303_VER", "2.2-3030")
 SPARE = APP_SLOT - APP_SIZE
 store = {"fm1": "one 4 KiB flash sector, blob 2 at 0xF6000 (SAVE pressed twice; nothing is written otherwise)",
          "smk37": "one 4 KiB flash sector, blob 2 at 0xA0000 of the SMK store (SAVE pressed twice), and the platform's SMK owner-tag check at boot (family VOLT: data of other VOLT-family firmware is not cleared)"}[board]
@@ -191,15 +191,21 @@ SPIN = ('<svg id="trefoil" viewBox="0 0 120 120" role="img" aria-label="A 303 kn
 spin = ('<div id="trefoil-wrap" class="knobspin-wrap" hidden aria-hidden="true">' + SPIN + '</div>') if board == "fm1" else ""
 
 if board == "fm1":
+    BT = dict(snd="HOME", pat="SEQ", drm="EDIT", pad="ARP", fx="FX", seq="ENV", setup="LFO", k1="K1", k2="K2", k3="K3", k4="K4", sel="SEL")
+else:
+    BT = dict(snd="PATCH", pat="SEQ", drm="PARA", pad="ARP", fx="FX", seq="CHORD", setup="NOTE REPEAT", k1="K5", k2="K6", k3="K7", k4="K8", sel="SCALE")
+NEW_RIBBON = (f"One button per part: {BT['snd']} the 303 sound, {BT['pat']} its pattern, {BT['drm']} drums, {BT['pad']} GHOST, {BT['fx']} effects. "
+              f"LIVE (hold GLO): mute, throw, break and drop. RADIO: the box plays its own acid show. PAD DUCK, a louder GHOST top.")
+if board == "fm1":
     GHOST_TILE = "A generative pad that listens to the 303 and picks its own chords. 4 pages: PLAY, TIME, FATE, VOICE. SEL on TIME freezes it. Off until you turn it on."
     GHOST_RIBBON = "(2.1:) GHOST replaces the SCENES pad: a generative pad that listens to the 303. 4 pages, FREEZE on SEL. Off until you turn it on."
-    GHOST_ROW = ('<tr><td>GHOST (v2.1)</td><td>Replaces the SCENES pad. EDIT &rarr; GHOST PLAY 1/4 (LEVEL, MOOD, FOLLOW, COLOR), GHOST TIME 2/4 (EVERY, VOICES, SPREAD, LOOPS; '
+    GHOST_ROW = ('<tr><td>GHOST (v2.1)</td><td>Replaces the SCENES pad. ARP &rarr; GHOST PLAY 1/4 (LEVEL, MOOD, FOLLOW, COLOR), GHOST TIME 2/4 (EVERY, VOICES, SPREAD, LOOPS; '
                  'SEL = FREEZE), GHOST FATE 3/4 (LINE, LOCK, LENGTH, PULSE; SEL = new seed), GHOST VOICE 4/4 (TONE, SHAPE, MOTION, TIDE; SEL = mutate). Up to 8 voices of 2 oscillators; '
                  'chords picked from what the 303 is about to play, voiced with the least movement. Off by default. Runs on core 1 after the drums, mixed on core 0.</td></tr>')
 else:
     GHOST_TILE = "A generative pad that listens to the 303 and picks its own chords. 6 pages: PLAY, TIME, FATE, VOICE, SPACE (ensemble, grain freeze, MIDI out) and SCENE (A/B morph). Off until you turn it on."
     GHOST_RIBBON = "(2.1:) GHOST replaces the SCENES pad: a generative pad that listens to the 303, with ensemble, grain freeze, A/B scenes and MIDI out. Off until you turn it on."
-    GHOST_ROW = ('<tr><td>GHOST (v2.1)</td><td>Replaces the SCENES pad. EDIT &rarr; GHOST PLAY 1/6 (LEVEL, MOOD, FOLLOW, COLOR), GHOST TIME 2/6 (EVERY, VOICES, SPREAD, LOOPS; '
+    GHOST_ROW = ('<tr><td>GHOST (v2.1)</td><td>Replaces the SCENES pad. ARP &rarr; GHOST PLAY 1/6 (LEVEL, MOOD, FOLLOW, COLOR), GHOST TIME 2/6 (EVERY, VOICES, SPREAD, LOOPS; '
                  'SEL = FREEZE), GHOST FATE 3/6 (LINE, LOCK, LENGTH, PULSE; SEL = new seed), GHOST VOICE 4/6 (TONE, SHAPE, MOTION, TIDE; SEL = mutate), GHOST SPACE 5/6 '
                  '(ENSEMBLE, GRAIN, MIDI OUT channel; SEL = FREEZE), GHOST SCENE 6/6 (EDIT A/B, MORPH; SEL copies the scene). Up to 8 voices of 2 oscillators. MIDI out sends the chords as notes on USB MIDI. '
                  'Off by default. Runs on core 1 after the drums, mixed on core 0.</td></tr>')
@@ -207,37 +213,47 @@ def tile(h, p, new=False): return f'<div class="tile{" new" if new else ""}"><h3
 tiles = "".join([
     tile("303 voice", "Saw + square core, 24&nbsp;dB diode ladder, MEG / VEG, accent and slide. ORIGINAL or DEVILFISH, with a BASS control that gives back the low end."),
     tile("Sequencer", "16 patterns with NOTE / TIE / REST, a random acid generator, EVOLVE, and MIDI clock follow (INT / EXT / AUTO)."),
-    tile("Drums", f"8 lanes, ACID / HOUSE / TECHNO / TRANCE, 48 factory + 16 USER patterns. 26 of Hans Volt&rsquo;s own 808 / 909 recordings."),
-    tile("GHOST &middot; new in 2.1", GHOST_TILE, True),
+    tile("Drums", f"8 lanes, ACID / HOUSE / TECHNO / TRANCE, 48 factory + 16 USER patterns. 26 of Hanz Volt&rsquo;s own 808 / 909 recordings."),
+    tile("LIVE &middot; new in 2.2", f"Hold GLO: {BT['snd']}, {BT['drm']} and {BT['pad']} mute the 303, drums and GHOST; hold {BT['fx']} to throw delay and reverb; {BT['pat']} for break, build and drop; {BT['k1']}-{BT['k4']} on two layers; SELECT sets the tempo.", True),
+    tile("RADIO &middot; new in 2.2", f"OCT&minus; then OCT+: the box plays an endless acid show of its own, built like house tracks (fills on phrase ends, builds, drops). {BT['k1']} = INTENSITY, {BT['k2']} KEY, {BT['k3']} SCALE, {BT['k4']} a new pad; {BT['pat']} = next track. 2.2.4: a calm pad under the 303, and the robot DJ on screen plays along in poses drawn from his picture. Your patterns are never overwritten.", True),
+    tile("GHOST", GHOST_TILE + " 2.2: up to +9&nbsp;dB louder at the top of LEVEL, and PAD DUCK tucks it under the 303."),
     tile("Delay", "On the 303 only, tempo-synced (1/16 to 1/2, with triplets and dotted). FEEDBACK, MIX, TONE."),
     tile("Reverb", "SIZE and DECAY, with a separate send for the 303 and for GHOST. The drums stay dry."),
     tile("303 EQ", "10 bands, 31&nbsp;Hz to 16&nbsp;kHz, &plusmn;12&nbsp;dB, right after the 303 and before the effects. Has an on/off switch that keeps your settings."),
-    tile("Screen &amp; saves", "HV-303 panel in LARGE or CLASSIC. SAVE (pressed twice) keeps your settings. Older saves load: a v1.9 / v2.0 pad becomes GHOST, and a pad that was off stays off."),
+    tile("Screen &amp; saves", "The HV-303 panel with big knobs, the 303 pattern row and a KEY plate when transposed; P1* means unsaved changes. SAVE (pressed twice) keeps your settings; older saves load."),
 ])
 chips = (f'<div class="chip"><span>Identity</span><b>{IDENT}</b></div>'
          f'<div class="chip"><span>Package</span><b>{chip_pkg}</b></div>'
          f'<div class="chip"><span>App</span><b>{APP_SIZE:,} of {APP_SLOT:,} B</b></div>'
-         f'<div class="chip hot"><span>Hardware</span><b>Not yet confirmed on {"an " if board=="fm1" else "an "}{DEV}</b></div>')
+         f'<div class="chip hot"><span>Hardware</span><b>v{VER.split("-")[0]}: not yet confirmed on {"an " if board=="fm1" else "an "}{DEV}</b></div>')
 
+HW_LINE = ("HV-303 has run on Hans&rsquo;s own FM-1 since v1.8; each release is played on hardware before it is published." if board == "fm1" else
+           "Each HV-303 release is played on hardware by Hans before it is published.")
 facts = (f'<table class="facts">'
  f'<tr><td>Package</td><td><strong>{html.escape(pkg_name)}</strong>, {PKG_SIZE:,} bytes, SHA-256 {PKG_SHA[:8]}…{PKG_SHA[-4:]} (full: <small>{PKG_SHA}</small>), identity <strong>{IDENT}</strong>, the platform&rsquo;s update loader unchanged.</td></tr>'
  f'<tr><td>App</td><td>volt.bin {APP_SIZE:,} B of the {APP_SLOT:,} B app slot ({SPARE:,} B spare), SHA-256 {APP_SHA[:8]}…{APP_SHA[-6:]}.</td></tr>'
  f'<tr><td>303 voice</td><td>One TB-303 voice modelled from the service notes and the circuit reference: saw core + Q8 square, 24 dB diode ladder (C18 ratio), MEG / VEG, BA662 VCA, accent (R119/C36 path, C13 sweep), slide (C35 RC), ORIGINAL / DEVILFISH toggle (GLO), BASS (resonance bass compensation, on/off, saved).</td></tr>'
  f'<tr><td>Sequencer</td><td>16 patterns with NOTE / TIE / REST, random acid generator, EVOLVE, and MIDI clock follow (24 PPQN, Start / Continue / Stop / Song Position Pointer; CLOCK INT / EXT / AUTO, default AUTO). Cubase set-up is in docs/CONTROLS.md.</td></tr>'
- f'<tr><td>Drums</td><td>An 8-lane drum lane (ACID / HOUSE / TECHNO / TRANCE, 48 factory patterns, 16 USER patterns). The drum sounds are 26 of Hans Volt&rsquo;s own Roland TR-808 / TR-909 recordings, built into the firmware (this page does not load or replace sounds).</td></tr>'
+ f'<tr><td>Drums</td><td>An 8-lane drum lane (ACID / HOUSE / TECHNO / TRANCE, 48 factory patterns, 16 USER patterns). The drum sounds are 26 of Hanz Volt&rsquo;s own Roland TR-808 / TR-909 recordings, built into the firmware (this page does not load or replace sounds).</td></tr>'
  f'{GHOST_ROW}'
- f'<tr><td>Effects (v2.0)</td><td>FX button, after the DEVILFISH pages: DELAY (303 only), REVERB (303 send and pad send, which feeds GHOST in v2.1; the drums stay dry), 303 EQ 1/3&ndash;3/3 (10 bands, 31 Hz&ndash;16 kHz, &plusmn;12 dB; 3/3 K3 EQ ON/OFF). The EQ sits right after the 303, before the delay and reverb. Everything is off by default. Saved with SAVE (save format 8 in v2.1).</td></tr>'
- f'<tr><td>Screen</td><td>Two HV-303 panel skins drawn in code (SETUP 3/3 SKIN): LARGE and CLASSIC. The screen says HV-303 everywhere.</td></tr>'
- f'<tr><td>Fix (2.1.1)</td><td>Fixed a faint tone that kept sounding after accented notes: in v1.8 to v2.1 the accent sweep capacitor stopped draining a little above zero, so after STOP the 303 stayed faintly open and its oscillator leaked through (about -54 dBFS in the default pattern, louder with delay, reverb or EQ on). The capacitor now drains to zero. Host model: the output is a steady line within 0.11 s of STOP (about 6.4 s with strong delay and reverb). Not yet confirmed on hardware.</td></tr>'
+ f'<tr><td>Sections (v2.2)</td><td>One button per part: {BT["snd"]} 303 SOUND 1/5&ndash;5/5 (panel, DEVILFISH, BASS), {BT["pat"]} 303 PATTERN (STEP EDIT, ACID GEN, EVOLVE), {BT["drm"]} DRUMS (8 pages), {BT["pad"]} GHOST, {BT["fx"]} FX (DELAY, REVERB, 303 EQ; {BT["sel"]} = on/off with the amounts kept), {BT["seq"]} SEQUENCER, {BT["setup"]} SETUP. PLAY, REC, SAVE, PRESETS, ALGORITHM, OCT and the keys are unchanged.</td></tr>'
+ f'<tr><td>LIVE (v2.2)</td><td>GLO tapped = ORIGINAL / DEVILFISH (on release); held 0.45 s = LIVE on / off. In LIVE: {BT["snd"]} / {BT["drm"]} / {BT["pad"]} mute the 303 / drums / GHOST, {BT["fx"]} held throws the delay and reverb (eased back on release), {BT["pat"]} = BREAK, BUILD, held = DROP, {BT["setup"]} = knob layer A (CUTOFF, RESONANCE, ENV MOD, DECAY) / B (ACCENT, DELAY MIX, REVERB SEND, SWEEP), {BT["sel"]} = GHOST FREEZE, REC held = drum FILL, SELECT = tempo.</td></tr>'
+ f'<tr><td>RADIO (v2.2)</td><td>In LIVE, OCT&minus; then OCT+ within 0.4 s starts or stops it (both together still sets the middle octave). It picks genre, tempo, key, sound, drums and GHOST and plays INTRO, BUILD, DROP, BREAK and OUTRO sections, track after track. {BT["k1"]} = INTENSITY, {BT["pat"]} = SKIP to the next track on a phrase line; the other controls rest. It plays from scratch slots 15 / 16 and puts your patterns 15 / 16 back afterwards; SAVE waits until RADIO stops. Resonance is guarded (at most 63, 70 at the top of a build, 59 or less on the drop).</td></tr>'
+ f'<tr><td>RADIO knobs, HOUSE (v2.2.3)</td><td>{BT["k2"]} = KEY (AUTO, C&hellip;B) and {BT["k3"]} = SCALE (AUTO, MIN PENT, MINOR, PHRYGIAN, DORIAN, BLUES, ACID): a lock re-keys the playing line at once and holds for new tracks. {BT["k4"]} = PAD ROLL: every click a new GHOST pad, faded in, level-matched. All back to AUTO at each RADIO start. The show follows house song structure: fills planned on phrase ends (bigger on longer phrases, never twice in a row), drum groups coming in and out through intros and outros, the 303 resting at the start of long intros and some breaks, one switch-up per 8 drop bars.</td></tr>'
+ f'<tr><td>RADIO pad, robot DJ (v2.2.4)</td><td>RADIO&rsquo;s GHOST pad is calm: fewer, longer chords from about C4 up, rootless, with a low cut and slow fades, sparser when the 303 is busy and on drops; some tracks and phrases go without it ({BT["k4"]} brings it back). The robot DJ screen (both boards) now moves in 12 poses drawn from his own picture: a hand on CUTOFF (two grips), RESONANCE, ENV MOD or ACCENT, both hands, three hits on the step keys during fills, a fist in the air on a drop and the hands back while the 303 rests. Each pose is whole (only the changed pixels are stored; everything else is his picture) and blends into the next in 80&ndash;170 ms, starting on a 16th and held at least 2 beats (the keys and fists are quicker); the knob pose is the knob RADIO is turning. The sound is unchanged by the screen, bit for bit.</td></tr>'
+ f'<tr><td>GHOST level, PAD DUCK (v2.2)</td><td>GHOST LEVEL 0&ndash;80 is unchanged; above 80 it rises smoothly to +9 dB at 127, with a soft limiter on the pad. DRUMS &rarr; DRUM FX {BT["k4"]} PAD DUCK 0&ndash;127 ducks GHOST under the 303 (fast attack, about 150 ms release; up to &minus;12 dB). The kick DUCK now ducks GHOST as deep as the 303 (was 1.5&times;). Old saves load with PAD DUCK 0.</td></tr>'
+ f'<tr><td>Effects (v2.0)</td><td>{BT["fx"]} button: DELAY (303 only), REVERB (303 send and pad send, which feeds GHOST; the drums stay dry), 303 EQ 3/5&ndash;5/5 (10 bands, 31 Hz&ndash;16 kHz, &plusmn;12 dB; 5/5 K3 EQ ON/OFF). The EQ sits right after the 303, before the delay and reverb. Everything is off by default. Saved with SAVE (save format 8 in v2.1).</td></tr>'
+ f'<tr><td>Screen (v2.2)</td><td>One HV-303 panel drawn in code (LARGE; the CLASSIC skin and the SETUP 3/3 DISPLAY page are gone, a CLASSIC save opens in LARGE). The 303 pattern row on the pattern pages, a KEY plate while transposed, P1* while changes are unsaved. The screen says HV-303 everywhere.</td></tr>'
+ f'<tr><td>Fix (2.1.1)</td><td>Fixed a faint tone that kept sounding after accented notes: in v1.8 to v2.1 the accent sweep capacitor stopped draining a little above zero, so after STOP the 303 stayed faintly open and its oscillator leaked through (about -54 dBFS in the default pattern, louder with delay, reverb or EQ on). The capacitor now drains to zero (kept in 2.2).</td></tr>'
  f'<tr><td>Flash writes</td><td>{store}.</td></tr>'
- f'<tr><td>Tested</td><td>Host model only (DSP checks, the whole app on the host board model, screens, simulated MIDI clock) and the 23 offline page simulations. v{VER.split("-")[0]} has not yet been confirmed on a {DEV}; the CPU load of the effects and of GHOST is estimated, not measured on hardware. With GHOST OFF the 303, drums, effects, EQ and sequencer give the same audio as v2.0, bit for bit, on the host model, except the 2.1.1 fix: after an accented note the 303 now falls silent after STOP (v2.0 and v2.1 kept a faint tone sounding).</td></tr></table>')
+ f'<tr><td>Tested</td><td>{HW_LINE} v{VER.split("-")[0]} itself: host model (DSP checks, the whole app on the host board model, screens, simulated MIDI clock, RADIO shows) and the offline page simulations; not yet confirmed on a {DEV}. With the factory settings the audio is v2.1.1&rsquo;s, bit for bit, on the host model (GLO now switches the model on release, so a tap lands a few ms later).</td></tr></table>')
 
-hw_banner = (f'<p class="banner">NOT YET HARDWARE-TESTED: Hans must flash and test this package on a spare {DEV}. THIS FIRMWARE WRITES TO {DEV.upper()} FLASH only when SAVE is pressed twice: {store}. That write path has only run against a computer model.</p>')
+hw_banner = (f'<p class="banner">v{VER.split("-")[0]} NOT YET CONFIRMED ON HARDWARE: {HW_LINE} Hans flashes and plays this package on a {DEV} first. THIS FIRMWARE WRITES TO {DEV.upper()} FLASH only when SAVE is pressed twice: {store}. That write path has only run against a computer model.</p>')
 body = f'''<div class="page">
 <header class="hdr"><div class="hl"><div class="by">HanzVolt <span>presents</span></div><h1 class="logo"><span>HV</span><span class="dash">-</span><span>303</span></h1><div class="tag">90s Acid Dream Box</div></div>
 <div class="board"><div class="b1">M-VAVE {DEV}</div><div class="b2"><span>v{VER}</span></div><span class="b3">identity {IDENT}</span></div></header>
 {face}
-<div class="ribbon"><b>WHAT&rsquo;S NEW IN 2.1.1</b><span>Fixed a faint tone that kept sounding after accented notes. {GHOST_RIBBON}</span><span class="r2">ONE-CLICK UPDATE</span></div>
+<div class="ribbon"><b>WHAT&rsquo;S NEW IN 2.2</b><span>{NEW_RIBBON}</span><span class="r2">ONE-CLICK UPDATE</span></div>
 <main class="cards">
 <section class="card c1" aria-labelledby="h-flash">
 <div class="ch"><span class="num">1</span><h2 id="h-flash">Flash firmware</h2><span class="sub">Plug in &middot; click &middot; done</span></div>

@@ -3,9 +3,9 @@
 # Nothing is flashed and nothing leaves the box.
 set -e
 cd "$(dirname "$0")"
-R=release; D=$(date +%Y%m%d); DT=$(date "+%-d %b %Y")
-export TB303_VER=2.1.1-3030
-V=v2.1.1
+R=release; D=$(TZ=America/New_York date +%Y%m%d); DT=$(TZ=America/New_York date "+%-d %b %Y")
+export TB303_VER=2.2.4-3030
+V=v2.2.4   # (file names: v2.2.4. The screen still says v2.2-3030, the SETUP title has no room for more; the date tells the builds apart)
 FM1_ID=FM-1_3030; SMK_ID="SMK-37 Elite_3030"
 case "$(cd $R 2>/dev/null && pwd -P)" in /workspace/hv303-v2/*) echo "refusing to write into the v2.0 tree"; exit 1;; esac   # (v2.1 / v2.1.1: this worktree's own release/ only)
 rm -rf $R/fm1 $R/smk37 $R/logs; mkdir -p $R/fm1 $R/smk37 $R/logs renders/dsp
@@ -35,19 +35,14 @@ tests-host/gui.sh > $R/logs/gui-shots.txt
 (cd common && gcc -O2 -Wall -Wno-unused-function -std=c11 -o /tmp/test_clock host/test_clock.c -lm && /tmp/test_clock) > $R/logs/test-clock.txt
 python3 tools/import_drums.py --wav /workspace/tb303-research/drum-samples --map tools/drum_kit_map.txt --room-from both --reserve 1024 --reserve-smk37 7168 --check --out /tmp/tbd_check.h > $R/logs/drum-samples-budget.txt
 cmp /tmp/tbd_check.h common/tb303_drum_samples.h   # the shipped kit is the one the map makes
+FM1KIT_DIR=/tmp/fm1kit tools/fm1_kit_check.sh > $R/logs/fm1-kit.txt   # v2.2 FM-1: its kit is the shared one stored losslessly (every sound decodes exactly)
 # (v1.7: FM-1 reserve 4,096 B, SMK-37 7,168 B. v1.8: Hans set the FM-1 reserve to 1,536 B so EVOLVE fits with the
 #  v1.5 kit kept byte for byte; the SMK-37 reserve stays 7,168 B. v2.1: Hans lowered the FM-1 reserve to 1,024 B for GHOST.)
-tests-host/v14_checks.sh > $R/logs/v14-checks.txt
-tests-host/v15_checks.sh > $R/logs/v15-checks.txt
-tests-host/v16_checks.sh > $R/logs/v16-checks.txt     # v1.6: the LARGE skin, DISPLAY, the skin in the save, fit, sound unchanged
-tests-host/v17_checks.sh > $R/logs/v17-checks.txt     # v1.7: pad OFF by default, old saves, ON/OFF save, audio, GENERATE / LOCK, shots
-tests-host/v18_checks.sh > $R/logs/v18-checks.txt     # v1.8: EVOLVE off by default, v4->v5, undo, pattern-end, bit-identical, 3/3 shots
-# (v19_checks.sh / v191_checks.sh tested the SCENES pad, which v2.1 removes: retired; v21_checks.sh covers the pad now)
 gcc -O2 -Wall -Wno-unused-function -std=gnu11 -o /tmp/test_fx common/host/test_fx.c -lm && /tmp/test_fx > $R/logs/test-fx.txt   # v2.0: the EQ / delay / reverb DSP
 gcc -O1 -fsanitize=undefined -fno-sanitize-recover=all -w -I. -o /tmp/fx_stress common/host/test_fx_stress.c && /tmp/fx_stress > $R/logs/test-fx-stress.txt   # v2.0: full-scale, extreme knobs, UBSan (no signed overflow)
-tests-host/v20_checks.sh > $R/logs/v20-checks.txt      # v2.0: FX off = v1.9.1 bit for bit, v1.9.1 saves -> ver 7, ver 7 round trip, FX audio, fit (needs a v1.9.1 checkout at $V191_SRC or /tmp/v191src)
+tests-host/v22_checks.sh > $R/logs/v22-checks.txt      # v2.2: sound = v2.1.1 (translated navigation, NO_AGC / no TWEAK), old saves, auto-gain numbers, PAD DUCK, LIVE, RADIO (full show, hand-back), titles and fit
+# (v14..v18, v20 and v21 checks are retired: they drove the v1.x-v2.1 navigation and the CLASSIC skin; v22_checks.sh redoes their jobs against v2.1.1)
 tests-host/v211_checks.sh > $R/logs/v211-checks.txt    # v2.1.1: the tone after accented notes is gone: idle zeros, a constant line after STOP (no FX, strong FX), the old drain still shows it, no-accent audio unchanged
-tests-host/v21_checks.sh > $R/logs/v21-checks.txt      # v2.1 GHOST: OFF = v2.0 bit for bit, ver 6/7 -> 8 mapping, ver 8 round trip, audio, SMK extras, fit, shots (needs v2.0 at $V20_SRC or /tmp/v20src and v1.9.1 at /tmp/v191src)
 gcc -O2 -Wall -Wno-unused-function -Wno-attributes -std=gnu11 -I common -o /tmp/test_tail common/host/test_tail.c -lm && /tmp/test_tail > $R/logs/test-tail.txt                                   # v2.1.1: 120 random-knob trials: nothing sounds 15 s after STOP
 gcc -O2 -Wall -Wno-unused-function -Wno-attributes -std=gnu11 -DTB_LEGACY_ACC_DRAIN=1 -I common -o /tmp/test_tail_legacy common/host/test_tail.c -lm && /tmp/test_tail_legacy >> $R/logs/test-tail.txt   # (the old drain must be found: the test can see the tone)
 tests-host/fx_shots.sh > $R/logs/fx-shots.txt          # v2.0: DELAY / REVERB / EQ pictures (LARGE, 3x) for both boards + the manual
@@ -62,20 +57,16 @@ for b in fm1/TB303-Flash-FM1-3030-$V-$D smk37/TB303-Flash-SMK37-Elite-3030-$V-$D
 done
 HV_RELEASE=$PWD/$R HV_V=$V HV_D=$D timeout 600 python3 tools-release/verify_flash_pages.py > $R/logs/flashpage-flow-mock.txt 2>&1   # offline: a mock device, nothing real is touched
 # the manual (docs/MANUAL.md -> PDF; the builder names it from TB303_VER)
-rm -f $R/TB303-3030-$V-Manual.pdf; python3 tools-release/build_manual.py > /dev/null; test -s $R/TB303-3030-$V-Manual.pdf
+rm -f $R/TB303-3030-v${TB303_VER%%-*}-Manual.pdf; python3 tools-release/build_manual.py > /dev/null; test -s $R/TB303-3030-v${TB303_VER%%-*}-Manual.pdf
 cp docs/CONTROLS.md fm1/docs/; cp docs/CONTROLS.md smk37/docs/
-(cd $R && sha256sum fm1/*.fwsc fm1/volt.bin fm1/*.html smk37/*.fwsc smk37/volt.bin smk37/*.html TB303-3030-$V-Manual.pdf > SHA256SUMS)
+(cd $R && sha256sum fm1/*.fwsc fm1/volt.bin fm1/*.html smk37/*.fwsc smk37/volt.bin smk37/*.html TB303-3030-v${TB303_VER%%-*}-Manual.pdf > SHA256SUMS)
 cat $R/logs/score-fm1.txt $R/logs/score-smk37.txt | grep -E "SCORE|DRUM LINE|PAD LINE"
 grep -E "PASS,|FAIL" renders/dsp/test_tb303.log | tail -3
 grep -h simsum $R/logs/headless-*.json
 grep -E "PASS|FAIL" $R/logs/test-mirror.txt $R/logs/mirror.txt $R/logs/test-knob.txt | tail -8
 grep -E "PASS,|FAIL" $R/logs/test-clock.txt | tail -2
 grep -E "FITS|OVER" $R/logs/drum-samples-budget.txt
-grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v14-checks.txt
-grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v15-checks.txt
-grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v16-checks.txt
-grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v17-checks.txt
-grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v18-checks.txt
-grep -E "ALL PASS|FAIL" $R/logs/v20-checks.txt $R/logs/v21-checks.txt $R/logs/v211-checks.txt $R/logs/test-fx.txt; grep -E "PASS|FAIL" $R/logs/test-tail.txt
+grep -E "ALL PASS|FAIL" $R/logs/fm1-kit.txt
+grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v22-checks.txt; grep -E "ALL PASS|FAIL" $R/logs/v211-checks.txt $R/logs/test-fx.txt; grep -E "PASS|FAIL" $R/logs/test-tail.txt
 cat $R/logs/reserve.txt; grep -E "simulations passed" $R/logs/flashpage-flow-mock.txt
 cat $R/SHA256SUMS

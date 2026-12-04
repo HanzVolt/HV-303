@@ -262,7 +262,9 @@ typedef struct {
 } lg_cell_t;
 typedef struct { char title[30]; uint8_t bassline; } lg_hdr_t;                         /* band 0 */
 typedef struct { uint8_t dflook, w[4]; lg_cell_t c[4]; } lg_cells_t;                    /* bands 0..3 */
-typedef struct { char model[12], msg[30], popn[16], pop[16]; uint16_t bpm; uint8_t ext, df, gate; } lg_band_t;   /* bands 3..4 */
+typedef struct { char model[12], msg[30], popn[16], pop[16]; uint16_t bpm; uint8_t ext, df, gate; int8_t trn;   /* v2.2: trn = the KEY plate (UX4) */
+                 uint8_t live, radio, vfr; tbr_vis_t v; } lg_band_t;   /* bands 3..4; v2.2 LIVE chips (bit 7 LIVE, 0 303, 1 DRUMS, 2 GHOST, 3 THROW, 4 FROZEN),
+                                                                         RADIO (v: the tbrv snapshot, seq 0; vfr: the core-1 frame shown, TBR_VIS_C1) */
 typedef struct { uint8_t x0x, play, cur, steps[16]; uint16_t keyled; } lg_low_t;      /* bands 4..5 */
 static lg_hdr_t lg_h SK_BSS, lg_h_shown SK_BSS;
 static lg_cells_t lg_c SK_BSS, lg_c_shown SK_BSS;
@@ -445,6 +447,43 @@ __attribute__((minsize)) static void lg_paint_cells(const lg_cells_t *v)
         lg_value(c, cx, cw, v->dflook);
     }
 }
+/* v2.2 RADIO, variant A (a placeholder until the animation spec): the right of the band is an INTENSITY meter (16 segments, the 303's LED
+ * colours); SKIP: "SKIP" and three chevrons stepping right with the 16ths until the next track starts. The knobs above are the 303's four
+ * (RADIO turns them; they move as it plays) and the row below is the 303 pattern with the step playing. Painted by the screen loop only. */
+/* v2.2 hook for a visualizer that renders on core 1 (the design is pending; nothing of this is built unless TBR_VIS_C1 is defined).
+ * The area is TBR_VIS_X/Y/W/H in screen pixels (the right of the lettering band and the band below it, where the placeholder draws).
+ * Two frames: core 0 shows tbr_vis_fb[tbr_vis_front]; core 1 draws into the other one only while tbr_vis_want is 1, then flips
+ * tbr_vis_front and clears tbr_vis_want. Core 0 sets tbr_vis_want again once a whole screen frame has been painted (lg_present), so the
+ * two cores never touch the same frame. Pixels are stored as the LCD wants them (byte-swapped RGB565, as cv_px). Core 1's slice is
+ * tbr_vis_c1(t0), called at the end of tbd_job with the half's start time: it must stop on its own budget (fm1_c1_ticks() - t0) well
+ * inside the half, so the drums and the pad are never late (a late core 1 holds it for good: "1 CORE LATE"). Input: tbrv (the seqlock
+ * snapshot in tb303_app.c). */
+#ifdef TBR_VIS_C1
+/* (the frames and the area: tb303_drums.c, before tbd_job) */
+__attribute__((minsize)) static void lg_vis_blit(void)   /* core 0: the front frame into the strip being painted */
+{
+    int32_t y0 = TBR_VIS_Y, y1 = TBR_VIS_Y + TBR_VIS_H - 1, y;
+    if (!lg_rows(&y0, &y1)) return;
+    for (y = y0; y <= y1; y++)
+        memcpy(&cv_px[(uint32_t)(y + cv_oy) * cv_w + TBR_VIS_X], &tbr_vis_fb[tbr_vis_front][(uint32_t)(y - TBR_VIS_Y) * TBR_VIS_W], TBR_VIS_W * 2u);
+}
+#endif
+__attribute__((minsize)) static void lg_radio_band(const lg_band_t *b)
+{
+#ifdef TBR_VIS_C1
+    if (b->vfr) { lg_vis_blit(); return; }          /* (until core 1's first frame: the placeholder) */
+#endif
+    int32_t k, n = ((int32_t)b->v.inten * 16 + 126) / 127;
+    if (b->v.skip) {
+        lg_text(118, 133, &LGF_BC14, "SKIP", LG_PATRED);
+        for (k = 0; k < 3; k++) {
+            int32_t x = 160 + k * 24 + (b->v.cnt & 3) * 4;
+            lg_line(P16(x), P16(132), P16(x + 9), P16(140), 40, LG_PATRED);
+            lg_line(P16(x + 9), P16(140), P16(x), P16(148), 40, LG_PATRED);
+        }
+    } else lg_text(118, 133, &LGF_BC14, "INTENSITY", LG_INK);
+    for (k = 0; k < 16; k++) lg_box(P16(118 + k * 7), P16(155), P16(118 + k * 7 + 5), P16(168), k < n ? (k >= 12 ? LG_LED_PLAY : LG_LED_ON) : LG_LED_OFF);
+}
 __attribute__((minsize)) static void lg_paint_band(const lg_band_t *b)
 {
     int32_t w;
@@ -457,16 +496,36 @@ __attribute__((minsize)) static void lg_paint_band(const lg_band_t *b)
     w = 4 + lg_tw(&LGF_LB14, b->ext ? "EXT " : "TEMPO ");
     u2s(n, (int)b->bpm);
     lg_text(w, 153, &LGF_LB18D, n, LG_INK);
-    if (b->df) {
+    if (b->radio) lg_radio_band(b);
+    else if (b->live) {                                             /* v2.2 LIVE: what plays (lit) and what is muted (dark) */
+        static const char *const NM[4] = {"303", "DRUMS", "GHOST", "THROW"};
+        int32_t k;
+        for (k = 0; k < 4; k++) {
+            int32_t x = 116 + (k & 1) * 62, y = 129 + (k >> 1) * 22, on = (b->live >> k) & 1;
+            const char *s = k == 2 && (b->live & 0x10u) ? "FROZEN" : NM[k];
+            lg_box(P16(x), P16(y), P16(x + 58), P16(y + 19), on ? LG_PATRED : LG_INK);
+            if (!on) lg_box(P16(x + 1), P16(y + 1), P16(x + 57), P16(y + 18), LG_PANEL);
+            lg_textc(P16(x + 29), y + 3, &LGF_BC14, s, on ? LG_WHITE : LG_INK);
+        }
+    } else if (b->df) {
         int32_t x = 232 - LGW_DEVIL.adv;
         lg_plate(112, 126, 238, 170);
         lg_bm(x, 133, &LGW_DEVIL, LG_DFRED);
         lg_disc(P16(x) + LG_GATE_DX16, LG_GATE_CY16, LG_GATE_R16, b->gate ? LG_GATE_ON : LG_MEG_OFF);   /* Gate LED in the "e" */
-        lg_bm(232 - LGW_DFBL.adv, 157, &LGW_DFBL, LG_INK);
+        if (!b->trn) lg_bm(232 - LGW_DFBL.adv, 157, &LGW_DFBL, LG_INK);   /* (transposed: the KEY plate takes this line) */
     } else {
         lg_bm(236 - LGW_HV303.adv, 132, &LGW_HV303, LG_INK);
         sk_fill(124, 154, 112, 1, LG_INK);
         lg_bm(236 - LGW_CC.adv, 158, &LGW_CC, LG_INK);
+    }
+    if (b->trn) {                                                   /* v2.2 (UX4): the key is not the pattern's own: always shown */
+        char t[12];
+        int32_t tw, x = 4 + lg_tw(&LGF_LB14, b->model) + 14, y = 132;
+        s_cpy(t, b->trn > 0 ? "KEY +" : "KEY "); u2s(t + s_len(t), b->trn);
+        tw = lg_tw(&LGF_LB14, t);
+        if (b->df) { x = 228 - tw; y = 153; }                       /* (DEVILFISH: inside the plate, under "Devil Fish") */
+        lg_box(P16(x), P16(y), P16(x + tw + 8), P16(y + 16), LG_PATRED);
+        lg_text(x + 4, y + 3, &LGF_LB14, t, LG_WHITE);
     }
     if (b->msg[0] || b->pop[0]) {                                   /* a message / a control not on this page */
         lg_box(P16(4), P16(129), P16(236), P16(170), LG_PATRED);
@@ -502,7 +561,11 @@ __attribute__((minsize)) static void lg_paint_low(const lg_low_t *l)
         for (i = 0; i < 16; i++) {
             int32_t cx = P16(4) + i * 232 + 116, s = l->steps[i];
             if (i && !(i & 3)) lg_line(P16(4) + i * 232, P16(176), P16(4) + i * 232, P16(224), 16, LG_INK);
+            if (l->x0x == 2 && (s & 8) && i < 15) lg_line(cx, P16(186), cx + 232, P16(186), 30, LG_LED_ON);   /* v2.2 (UX1): a slide runs into the next step */
+            if (l->x0x == 2 && (s & 0x80)) { lg_disc(cx, P16(186), 36, LG_INK); goto cur; }                  /* past the pattern's length */
             lg_disc(cx, P16(186), 45, (uint32_t)i == l->play ? LG_LED_PLAY : (s & 3) == 2 ? LG_LED_GH : (s & 3) ? LG_LED_ON : LG_LED_OFF);
+            if (l->x0x == 2 && (s & 4) && (s & 3) == 1) lg_disc(cx, P16(186), 20, LG_WHITE);                  /* accent: a white core */
+        cur:
             lg_button(cx, P16(206), P16(10), P16(18), 0);
             if ((uint32_t)i == l->cur) {
                 lg_box(cx - 112, P16(194), cx + 112, P16(194) + 24, LG_INK); lg_box(cx - 112, P16(219) - 24, cx + 112, P16(219), LG_INK);
@@ -539,6 +602,9 @@ __attribute__((minsize)) static void lg_present(void)
     lg_h_shown = lg_h; lg_c_shown = lg_c; lg_b_shown = lg_b; lg_l_shown = lg_l; lg_valid = 1;
     for (b = 0; b < 6u && n < 2u; b++)
         if (lg_pending & (1u << b)) { lg_paint_bands(1u << b); lg_pending &= ~(1u << b); n++; }
+#ifdef TBR_VIS_C1
+    if (!lg_pending) tbr_vis_want = 1;               /* (the whole frame is on the screen: core 1 may draw the next) */
+#endif
 }
 
 /* ------------------------------------------------------------------ the view from the app state (after sk_build) */
@@ -546,7 +612,7 @@ static const uint8_t LG_W_DF1[4] = {64, 56, 62, 58}, LG_W_DF2[4] = {58, 58, 64, 
 __attribute__((noinline, minsize)) static int lg_is_selector(uint8_t fmt)          /* switch-like settings: a MODE-style selector (DEVILFISH look: a toggle) */
 {
     return fmt == FMT_WAVE || fmt == FMT_OFFON || fmt == FMT_MUF || fmt == FMT_SWEEP || fmt == FMT_ACCSW || fmt == FMT_MODEL ||
-           fmt == FMT_SOCT || fmt == FMT_CLOCK || fmt == FMT_SKIN || fmt == FMT_GATE || fmt == FMT_LST || fmt == FMT_MUTATE ||
+           fmt == FMT_SOCT || fmt == FMT_CLOCK || fmt == FMT_GATE || fmt == FMT_LST || fmt == FMT_MUTATE ||
            fmt == FMT_CHANGE || fmt == FMT_FILL || fmt == FMT_NOTES || fmt == FMT_AUTO;
 }
 __attribute__((minsize)) static void lg_title_case(char *d, const char *s, uint32_t n)   /* "ACC SW/HI RES" -> "Acc Sw/Hi Res" (the Devil Fish plate) */
@@ -591,14 +657,14 @@ __attribute__((noinline, minsize)) static void lg_build(void)
         int k = pitch_ix_of(p, s);
         uint8_t q = k >= 0 ? p->pitch[k & 15] : 0, t = p->time[s];
         lg_cell_t *c = lg_c.c;
-        c[0].kind = LGK_KNOB; sk_cpy(c[0].lab, "PITCH", 16);
+        c[0].kind = LGK_KNOB; sk_cpy(c[0].lab, BOARD_SMK37 ? "K5 PITCH" : "K1 PITCH", 16);   /* v2.2 (UX7): the knob's own name (SMK K5-K8) */
         c[0].ang = (int16_t)sk_angle(k >= 0 ? (int32_t)(TBP_OCT(q) * 13u + TBP_KEY(q) % 13u) : 0, 0, 38);
         if (k >= 0) { s_cpy(b, NOTE_NAME[TBP_KEY(q) % 13u]); s_cat(b, TBP_OCT(q) == 0 ? " DOWN" : TBP_OCT(q) == 2 ? " UP" : ""); sk_cpy(c[0].val, b, 16); }
         else sk_cpy(c[0].val, "-", 16);
-        c[1].kind = LGK_SEL; c[1].n = 3; c[1].pos = (uint8_t)(t == TB_NOTE ? 0 : t == TB_TIE ? 1 : 2); sk_cpy(c[1].lab, "TIME", 16);
+        c[1].kind = LGK_SEL; c[1].n = 3; c[1].pos = (uint8_t)(t == TB_NOTE ? 0 : t == TB_TIE ? 1 : 2); sk_cpy(c[1].lab, BOARD_SMK37 ? "K6 TIME" : "K2 TIME", 16);
         sk_cpy(c[1].val, t == TB_NOTE ? "NOTE" : t == TB_TIE ? "TIE" : "REST", 16);
-        c[2].kind = LGK_BTN; sk_cpy(c[2].lab, "ACC", 16); sk_cpy(c[2].bar, "ACCENT", 8);
-        c[3].kind = LGK_BTN; sk_cpy(c[3].lab, "SLIDE", 16); sk_cpy(c[3].bar, "SLIDE", 8);
+        c[2].kind = LGK_BTN; sk_cpy(c[2].lab, BOARD_SMK37 ? "K7 ACC" : "K3 ACC", 16); sk_cpy(c[2].bar, "ACCENT", 8);
+        c[3].kind = LGK_BTN; sk_cpy(c[3].lab, BOARD_SMK37 ? "K8 SLIDE" : "K4 SLIDE", 16); sk_cpy(c[3].bar, "SLIDE", 8);
         c[2].led = (uint8_t)(k >= 0 && (q & TBP_ACC) ? LGL_RED_ON : LGL_RED_OFF);
         c[3].led = (uint8_t)(k >= 0 && (q & TBP_SLD) ? LGL_RED_ON : LGL_RED_OFF);
         sk_cpy(c[2].val, k < 0 ? "-" : (q & TBP_ACC) ? "ON" : "OFF", 16);
@@ -636,8 +702,16 @@ __attribute__((noinline, minsize)) static void lg_build(void)
     sk_cpy(lg_b.model, df ? "DEVILFISH" : "ORIGINAL", sizeof lg_b.model);
     lg_b.bpm = (uint16_t)sk_bpm(); lg_b.ext = (uint8_t)sk_ext(); lg_b.df = (uint8_t)df;
     lg_b.gate = (uint8_t)((playcode & 3u) != 0 && !(playcode & 0x80u));
+    lg_b.trn = tb_bank.transpose;
+    if (ui_sec == SEC_LIVE) lg_b.live = (uint8_t)(0x80u | (~tbl_mute & 7u & (tbp_set.on ? 7u : 3u) & (tbd_set.on ? 7u : 5u)) | (tbl.thr | tbl.ease ? 8u : 0u) | (tbg_frz ? 0x10u : 0u));
+    if (tbrv.on) {
+        lg_b.radio = 1; lg_b.v = tbrv; lg_b.v.seq = 0;   /* (core 0 writes tbrv: no seqlock needed here) */
+#ifdef TBR_VIS_C1
+        lg_b.vfr = tbr_vis_frame;                    /* (core 1 counts its frames from 1: a new one repaints the band) */
+#endif
+    }
     if (ui_msg) sk_cpy(lg_b.msg, ui_msg, sizeof lg_b.msg);
-    else if (ui_pop_id && (pp = param_find((uint8_t)(ui_pop_id - 1u))) != 0 && pp->id != TBX_TEMPO) {
+    else if (ui_pop_id && !tbrv.on && (pp = param_find((uint8_t)(ui_pop_id - 1u))) != 0 && pp->id != TBX_TEMPO) {
         int on = 0;
         for (i = 0; i < 4; i++) if (PG_PARAM[ui_page][i].id == pp->id) on = 1;
         if (!on) { sk_cpy(lg_b.popn, pp->name, sizeof lg_b.popn); param_text(pp, b); sk_cpy(lg_b.pop, b, sizeof lg_b.pop); }
@@ -649,9 +723,14 @@ __attribute__((noinline, minsize)) static void lg_build(void)
         sk_drum_steps(lg_l.steps, ui_page == PG_DSTEP);
         if (tbs.running) lg_l.play = (uint8_t)tbd.pos;
         if (ui_page == PG_DSTEP) lg_l.cur = ui_dstep;
+    } else if ((ui_page >= PG_STEP && ui_page <= PG_GEN3) || ui_page == PG_SEQ || ui_sec == SEC_LIVE) {   /* v2.2 (UX1): the 303 pattern */
+        uint8_t cd, pq;
+        lg_l.x0x = 2;
+        for (i = 0; i < 16; i++) { sk_step_code(p, (uint32_t)i, &cd, &pq); lg_l.steps[i] = cd; }
+        if (tbs.running) lg_l.play = tbs.play_step;
+        if (ui_page == PG_STEP) lg_l.cur = ui_cursor;
     } else lg_l.keyled = sk_low.keyled;
 }
-__attribute__((minsize)) static void lg_invalidate(void) { lg_valid = 0; sk_valid = 0; lg_pending = 0; sk_pending = 0; }
 #ifdef DINGHY_HOST
 /* host check (TB_FIT_CHECK=1): every page, both models, every value of every control (wide ranges: ends and middle)
  * - each label and value fits its cell in the LARGE skin; then the paint time of a full screen, LARGE and CLASSIC */
@@ -766,20 +845,13 @@ __attribute__((minsize)) static void lg_fit_check(void)
     }
     ui_rec = 0; tb_bank.cur = 0; tbs.cur_pat = 0;
     printf("fit: %u label / value / title / message checks, %u fail: %s\n", n, bad, bad ? "FAIL" : "PASS");
-    {   /* paint time of the full screen (6 bands) on the host, LARGE and CLASSIC, home page and Devil Fish home */
-        uint32_t k, r;
+    {   /* paint time of the full screen (6 bands) on the host, home page and Devil Fish home (v2.2: LARGE only) */
+        uint32_t r;
         for (m = 0; m < 2; m++) {
-            double t[2];
+            clock_t c0 = clock();
             ui_page = PG_PANEL_A; kn[TBK_MODEL] = (uint8_t)m;
-            for (k = 0; k < 2; k++) {
-                clock_t c0 = clock();
-                for (r = 0; r < 200u; r++) {
-                    sk_build();
-                    if (k) { lg_build(); lg_paint_bands(0x3F); } else sk_paint_bands(0x3F);
-                }
-                t[k] = (double)(clock() - c0) / CLOCKS_PER_SEC / 200.0 * 1e3;
-            }
-            printf("paint (host CPU, full screen, %s HOME): CLASSIC %.3f ms, LARGE %.3f ms (x%.1f)\n", m ? "DEVILFISH" : "ORIGINAL", t[0], t[1], t[1] / t[0]);
+            for (r = 0; r < 200u; r++) { sk_build(); lg_build(); lg_paint_bands(0x3F); }
+            printf("paint (host CPU, full screen, %s HOME): LARGE %.3f ms\n", m ? "DEVILFISH" : "ORIGINAL", (double)(clock() - c0) / CLOCKS_PER_SEC / 200.0 * 1e3);
         }
         kn[TBK_MODEL] = 0;
     }

@@ -73,9 +73,23 @@ typedef struct {
 static tbg_v_t tbgv TBP_BSS;
 static uint8_t tbg_note[TBG_NV] TBP_BSS, tbg_have TBP_BSS, tbg_deg TBP_BSS, tbp_armed TBP_BSS, tbg_frz TBP_BSS, tbg_cyc TBP_BSS;
 static volatile uint8_t tbg_chg TBP_BSS;         /* the chord changed (the title shows it) */
+static volatile uint8_t tbp_dip TBP_BSS;         /* v2.2.3 RADIO K8: 1 = the pad's master level is pulled to 0, fast (46 ms): the crossfade of a pad reroll; 0 = as before */
+/* v2.2.4 RADIO's calm pad (Hans: "the pads sound so busy at times and they fight the 303"; docs: hv303-pads/RESEARCH.md). Set by RADIO only (0 in LIVE and by hand:
+   the pad is exactly as before). tbp_calm 1: the voicing sits over the 303 (lowest voice the 3rd or 5th, rootless 7ths, from G3..C4 by the line's top note), a 12 dB/oct
+   high-pass at ~180 Hz, a slow attack and release (~0.74 s), PULSE a gentle pump (to 60 %, not to silence), LINE one pluck in about 16 steps. tbp_gate 1: RADIO's pad-free
+   phrase: the pad fades out (~0.74 s) and stays silent (GHOST stays on); 0: it fades back in. */
+static volatile uint8_t tbp_calm TBP_BSS, tbp_gate TBP_BSS;
+static uint8_t tbp_floor TBP_BSS;
+static int32_t tbp_hp1 TBP_BSS, tbp_hp2 TBP_BSS;
 static uint16_t tbg_reg TBP_BSS;                 /* FATE: the shift register */
 static uint32_t tbg_slotn TBP_BSS, tbg_acc TBP_BSS, tbg_hold TBP_BSS, tbg_stepn TBP_BSS, tbg_tide TBP_BSS, tbg_lfo TBP_BSS, tbg_rat TBP_BSS;
 static int32_t tbg_bright TBP_BSS;               /* the 303's accents open the filter (FOLLOW) */
+#ifdef DINGHY_HOST
+static FILE *tbp_hl; static int tbp_hl0;            /* host: PAD_LOG=<file>: "ms what ..." per pad event (chord, line pluck, stab) for the density / register checks */
+#define TBP_HLOG(...) do { if (!tbp_hl0) { tbp_hl0 = 1; if (getenv("PAD_LOG")) tbp_hl = fopen(getenv("PAD_LOG"), "w"); } if (tbp_hl) { fprintf(tbp_hl, "%u ", (unsigned)fm1_ms); fprintf(tbp_hl, __VA_ARGS__); fputc('\n', tbp_hl); } } while (0)
+#else
+#define TBP_HLOG(...) ((void)0)
+#endif
 #define TBP_NSMARK 16u
 static uint16_t tbp_moff[TBP_NSMARK] TBP_BSS;
 static uint8_t tbp_mstep[TBP_NSMARK] TBP_BSS, tbp_nm TBP_BSS;
@@ -168,11 +182,13 @@ __attribute__((minsize)) static int32_t tbg_voice(const uint8_t *pc, uint8_t *ou
     uint32_t nv = tbgv.nv, k = TBG_CK[tbg_e.color % 6u], r, i, j, cm = 0;
     int32_t best = 0x7FFFFFF, gap = 3 + (int32_t)tbg_e.spread * 6 / 127;
     for (i = 0; i < k; i++) cm |= 1u << pc[i];
+    if (tbp_calm && k > 3u) cm &= ~(1u << pc[0]);   /* calm: a rootless 7th / 9th (the 303 has the root) */
     for (r = 0; r < 16u; r++) {               /* (r 8..15: the tight stack, voice on voice: only when nothing else stays under E6) */
         uint8_t c[TBG_NV];
-        uint32_t used = 1u << pc[0];
+        uint32_t b0 = tbp_calm ? pc[1u + (r & 1u)] : pc[0], used = 1u << b0;
         if (r == 8u && (best < 256 || !full)) break;   /* (the MIND's estimate: the 8 open starts only) */
         int32_t cost = (int32_t)(r >> 3) * 128, nt = 41 + (int32_t)((pc[0] + 7u) % 12u) + (int32_t)(r & 1u) * 12;   /* the bass: F2..E3, or an octave up */
+        if (tbp_calm) nt = tbp_floor + (int32_t)((b0 + 12u - tbp_floor % 12u) % 12u);   /* calm: the 3rd (or the 5th) lowest, at the floor or the next one up */
         for (i = 0; i < nv; i++) {
             if (i) {
                 int32_t g = (88 - nt) / (int32_t)(nv - i), st, f = -1;   /* (the room left shared by the voices left) */
@@ -186,7 +202,7 @@ __attribute__((minsize)) static int32_t tbg_voice(const uint8_t *pc, uint8_t *ou
                 used |= 1u << ((uint32_t)nt % 12u);
             }
             c[i] = (uint8_t)nt;
-            cost += tbg_have ? (nt > tbg_note[i] ? nt - tbg_note[i] : tbg_note[i] - nt) : (nt > 62 ? nt - 62 : 62 - nt);
+            cost += tbg_have ? (nt > tbg_note[i] ? nt - tbg_note[i] : tbg_note[i] - nt) : (nt > 62 + tbp_calm * 8 ? nt - 62 - tbp_calm * 8 : 62 + tbp_calm * 8 - nt);
         }
         if (cost < best) { best = cost; memcpy(out, c, nv); }
     }
@@ -200,11 +216,20 @@ static const uint8_t TBG_MOODT[4][7][4] = {   /* (two 4-bit weights a byte: degr
     {{0x11,0x35,0x72,0x05},{0x13,0x22,0x55,0x04},{0x24,0x21,0x62,0x06},{0x25,0x12,0x53,0x06},{0x35,0x22,0x71,0x05},{0x26,0x32,0x13,0x06},{0x27,0x22,0x63,0x01}},   /* DARK: bVI, bVII, iv */
     {{0x51,0x51,0x51,0x01},{0x11,0x15,0x15,0x05},{0x15,0x51,0x51,0x01},{0x51,0x11,0x15,0x05},{0x15,0x15,0x51,0x01},{0x51,0x51,0x11,0x05},{0x15,0x15,0x15,0x01}},   /* FLOAT: a third away */
 };
+__attribute__((minsize)) static void tbp_floor_of(void)   /* calm: the voicing's floor: a step over the 303 line's top note (C2 = 36), G3..C4 */
+{
+    const tb_pat_t *p = &tb_bank.pat[tbs.cur_pat & 15u];
+    uint32_t j, k = 0; int32_t t = 0;
+    for (j = 0; j < tb_len(p); j++) if (p->time[j] == TB_NOTE) { uint8_t e = p->pitch[(uint32_t)tb_pitch_index(p, j) & 15u]; int32_t m = 36 + (int32_t)(TBP_OCT(e) * 12u + TBP_KEY(e)) + tb_bank.transpose; if (m > t) t = m; k++; }
+    t = k ? t + 1 : 60;
+    tbp_floor = (uint8_t)(t < 55 ? 55 : t > 60 ? 60 : t);
+}
 __attribute__((minsize)) static uint32_t tbg_pick(const uint8_t *w, uint32_t slot)
 {
     static const int8_t IVS[12] = {10, -5, 0, 8, 8, 2, -3, 6, -3, 1, 4, 3};   /* a note this many semitones above the chord root: how well it sits */
     uint32_t n = tbp_n_of(), cur = tbg_deg % n, d, i, best = cur, seed = tbp_cur_seed(), fol = tbg_e.follow;
     int32_t bs = -0x7FFFFFF, cs = 0;
+    if (tbp_calm) tbp_floor_of();
     for (d = 0; d < n; d++) {
         uint8_t pc[TBG_NV], vo[TBG_NV];
         uint32_t dd = d * 7u / n;
@@ -270,6 +295,7 @@ __attribute__((minsize)) static void tbg_set_chord(uint32_t deg)
     uint8_t pc[TBG_NV], vo[TBG_NV];
     uint32_t i, sh = tbgv.shape == 1u ? 7u : 10u;   /* WIDE: ~7 cents apart, else ~1.7 */
     tbg_deg = (uint8_t)deg;
+    if (tbp_calm) tbp_floor_of();
     tbg_tones(deg, pc);
     tbg_voice(pc, vo, 1);
     for (i = 0; i < TBG_NV; i++) {
@@ -284,6 +310,7 @@ __attribute__((minsize)) static void tbg_set_chord(uint32_t deg)
     printf("pad: chord deg %u notes", (unsigned)deg);
     for (i = 0; i < tbgv.nv; i++) printf(" %u", (unsigned)tbg_note[i]);
     printf(" (slot %u)\n", (unsigned)tbg_slotn);
+    TBP_HLOG("C %u %u %u %u %u %u %u %u %u %u", (unsigned)tbgv.nv, tbg_note[0], tbg_note[1], tbg_note[2], tbg_note[3], tbg_note[4], tbg_note[5], tbg_note[6], tbg_note[7], (unsigned)tbp_set.on);
 #endif
 }
 
@@ -304,6 +331,11 @@ static uint32_t tbp_slot_unit(uint32_t len)
     return len;
 }
 
+/* v2.2: the louder top of the GHOST LEVEL curve: the extra gain at LEVEL 127 (Q15; 59584 ~ 32767 x (10^(9/20) - 1) = 59583.0, so 127 = +9.00 dB).
+ * The one place to change it (0 = the v2.1.1 curve). TBP_G80 = the LEVEL 80 gain, (80 x 80 x 32767) / 16129 */
+#define TBP_LEVEL_TOP 59584u
+#define TBP_G80 13001
+_Static_assert(TBP_G80 == (80 * 80 * 32767) / 16129, "LEVEL 80 gain");
 /* what plays (control rate, also called by the knobs): scene A, or A..B by MORPH; then the coefficients */
 __attribute__((minsize)) static void tbp_publish(void)
 {
@@ -325,7 +357,12 @@ __attribute__((minsize)) static void tbp_publish(void)
     tbgv.shape = tbg_e.shape;
     tbgv.pulse = tbg_e.pulse;
     tbgv.line = tbg_e.line;
-    tbgv.g = (int32_t)((tbg_e.level * tbg_e.level * 32767) / 16129);   /* Q15, squared (127 = 1.0) */
+    {   /* Q15, squared (127 = 1.0, v1.7-v2.1.1). v2.2 (Hans: the pads louder at the top): LEVEL 0..80 keep that gain exactly; above 80 a
+           smooth lift (u^2: no step and no kink at 80, rising all the way) adds up to TBP_LEVEL_TOP at 127 = +9.00 dB (32767 -> 92351) */
+        uint32_t lv = tbg_e.level, g0 = (lv * lv * 32767u) / 16129u, u = lv > 80u ? lv - 80u : 0u;
+        tbgv.g = (int32_t)(g0 + ((g0 * u * u) / 2209u) * TBP_LEVEL_TOP / 32767u);   /* (2209 = 47^2; <= 32767 x 59584 fits 32 bits) */
+        if (tbp_calm) tbgv.g -= tbgv.g >> 2;     /* v2.2.4 calm: -2.5 dB (the keytracked filter and no PULSE gating would make it ~2.5 LU louder; it must not be: measured over 30-min shows) */
+    }
     {
         static const uint8_t NORM[6] = {181, 157, 140, 128, 118, 111};  /* 256 x sqrt(3 / voices): the level does not jump with VOICES */
         tbgv.norm = NORM[tbgv.nv - 3u];
@@ -334,8 +371,9 @@ __attribute__((minsize)) static void tbp_publish(void)
     k += ((k * lfo) >> 12) * (int32_t)tbg_e.motion >> 7;                  /* MOTION: up to x5 at the top of the LFO (brightness, not level) */
     k -= (k * (int32_t)(127u - tide) >> 8) * (int32_t)tbg_e.tide >> 7;   /* TIDE: the slow ebb closes it up to half */
     k += tbg_bright;
+    if (tbp_calm) k += k >> 1;                   /* v2.2.4 calm: the filter keytracks the voicing's lift (about 7 semitones up: the cutoff x 1.5), so TONE sounds as before */
     tbgv.k = k < 120 ? 120 : k > 16000 ? 16000 : k;
-    tbgv.envt = (tbs.running || tbg_hold || (tbg_frz && tbg_have)) ? 32767 : 0;   /* stopped: it lets go (FREEZE keeps it) */
+    tbgv.envt = (tbs.running || tbg_hold || (tbg_frz && tbg_have)) && !tbp_dip && !tbp_gate ? 32767 : 0;   /* stopped: it lets go (FREEZE keeps it) */
 }
 
 static int tbp_active(void) { return tbp_set.on && (tbs.running || tbgv.env > 32 || tbgv.envt > 0); }
@@ -358,20 +396,24 @@ __attribute__((noinline, minsize)) static void tbg_step(uint32_t st)
     r = ((r << 1) | fb) & 0xFFFFu;               /* bit len-1 comes back round: a loop of LENGTH steps */
     tbg_reg = (uint16_t)r;
     tbg_stepn++;
-    if (tbgv.line && ((r & 3u) == 3u || (tbgv.line == 2u && (r & 1u)))) {
+    if (tbgv.line && (tbp_calm ? (r & 15u) == 15u : ((r & 3u) == 3u || (tbgv.line == 2u && (r & 1u))))) {   /* (calm: one step in 16) */
         uint32_t note = tbg_note[(r >> 2) % tbgv.nv] + 12u, b;
         if (note > 96u) note -= 12u;
         b = tbp_inc_of((int)note);
         tbgv.inc[2u * TBG_NV] = b; tbgv.inc[2u * TBG_NV + 1u] = b + (b >> 9);
         tbgv.lenv = 26000;
+        TBP_HLOG("L %u", (unsigned)note);
 #if TBG_FULL
         if (tbg_mch) { tbg_midi_off(1); tbg_mon[TBG_NV] = (uint8_t)note; tbg_mput(1, note, 90); }
 #endif
     }
     if (tbgv.pulse && (((st & 15u) + (tbp_cur_seed() & 15u)) * tbgv.pulse) % 16u < tbgv.pulse) {
-        tbgv.stab = 32767;
-        if (r & 16u) tbg_rat = (tbs.per_q16 >> 16) * 6u;
+        tbgv.stab = 32767; TBP_HLOG("P");
+        if ((r & 16u) && !tbp_calm) tbg_rat = (tbs.per_q16 >> 16) * 6u;   /* (calm: no ratchet) */
     }
+#ifdef DINGHY_HOST
+    if (p->time[st & 15u] == TB_NOTE) { uint8_t e = p->pitch[(uint32_t)tb_pitch_index(p, st & 15u) & 15u]; TBP_HLOG("N %d %u", 36 + (int)(TBP_OCT(e) * 12u + TBP_KEY(e)) + tb_bank.transpose, (unsigned)((e & TBP_ACC) != 0)); }
+#endif
     if (p->time[st & 15u] == TB_NOTE && (p->pitch[(uint32_t)tb_pitch_index(p, st & 15u) & 15u] & TBP_ACC))
         tbg_bright = (int32_t)tbg_e.follow * 40;   /* an accent of the 303 opens the cloud a little (decays in ~0.1 s) */
 }
@@ -469,7 +511,7 @@ static inline int32_t tbg_tap(uint32_t dq)       /* the ENSEMBLE line dq / 256 s
 /* core 1 (tbd_job): the cloud, the line, the filter; SMK: GRAIN, ENSEMBLE */
 __attribute__((noinline)) static void tbp_mix(int32_t *bus, uint32_t n)
 {
-    uint32_t i, v, sh = tbgv.shape, nv = tbgv.nv;
+    uint32_t i, v, sh = tbgv.shape, nv = tbgv.nv, calm = tbp_calm;
     int32_t lp = tbgv.lp, lp2 = tbgv.lp2, k = tbgv.k, g = tbgv.g, lenv = tbgv.lenv;
     int32_t amp[TBG_NV];
 #if TBG_FULL
@@ -480,9 +522,9 @@ __attribute__((noinline)) static void tbp_mix(int32_t *bus, uint32_t n)
         int32_t x = 0, y;
         if ((i & 31u) == 0u) {                   /* the levels at 1/32 the rate: breath x the master envelope x the stab */
             int32_t m;
-            tbgv.env += (tbgv.envt - tbgv.env) >> (tbgv.envt > tbgv.env ? 5 : 8);
+            tbgv.env += (tbgv.envt - tbgv.env) >> (tbp_dip && tbgv.envt < tbgv.env ? 6 : tbp_calm ? 10 : tbgv.envt > tbgv.env ? 5 : 8);   /* (calm: 0.74 s both ways) */
             if (tbgv.pulse) tbgv.stab = (tbgv.stab * 32610) >> 15;
-            m = ((tbgv.env * (tbgv.pulse ? tbgv.stab : 32767)) >> 15) * tbgv.norm >> 8;
+            m = ((tbgv.env * (tbgv.pulse ? (tbp_calm ? 19661 + ((tbgv.stab * 13107) >> 15) : tbgv.stab) : 32767)) >> 15) * tbgv.norm >> 8;   /* (calm PULSE: 60 %..100 %, a 4.4 dB pump) */
             for (v = 0; v < TBG_NV; v++) {
                 amp[v] = v < nv ? (tbp_breath(tbgv.bph[v]) * m) >> 16 : 0;   /* Q14 */
                 tbgv.bph[v] += tbgv.binc[v] * 32u;
@@ -503,6 +545,10 @@ __attribute__((noinline)) static void tbp_mix(int32_t *bus, uint32_t n)
         lp += ((x - lp) * k) >> 15;              /* two poles: brightness */
         lp2 += ((lp - lp2) * k) >> 15;
         y = (int32_t)(((int64_t)lp2 * g) >> 15);
+        if (calm) {                              /* calm: two one-pole high-passes at ~180 Hz (12 dB / octave): the pad leaves the 303's body alone */
+            tbp_hp1 += ((y - tbp_hp1) * 830) >> 15; y -= tbp_hp1;
+            tbp_hp2 += ((y - tbp_hp2) * 830) >> 15; y -= tbp_hp2;
+        }
 #if TBG_FULL
         if (!tbg_frz) tbg_gbuf[tbg_gw++ & (TBG_GN - 1u)] = (int16_t)tbg_sat16(y);   /* GRAIN: it records while it moves, */
         else if (gr) {                           /* FREEZE plays two overlapping grains of it */
@@ -525,7 +571,7 @@ __attribute__((noinline)) static void tbp_mix(int32_t *bus, uint32_t n)
             tbg_ew++;
         }
 #endif
-        bus[i] = y;
+        bus[i] = g > TBP_G80 ? tb_limit(y) : y;   /* v2.2: above LEVEL 80 the bus goes through the mix's soft limiter (a wide-open ENSEMBLE can't overshoot); 0..80 untouched */
     }
     tbgv.lp = lp; tbgv.lp2 = lp2; tbgv.lenv = lenv;
 }

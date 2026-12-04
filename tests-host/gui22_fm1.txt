@@ -1,0 +1,77 @@
+# v2.2 page shots (fm1): native v2.2 navigation; names in gui.sh
+400 shot
+600 btn 7
+2300 shot
+2700 btn 12
+2800 btn 8
+2810 btn 8
+3600 shot
+3700 btn 8
+4200 shot
+4300 btn 8
+4400 enc 4 30
+4900 shot
+4950 btn 3
+5400 shot
+5450 btn 3
+7000 btn 11
+7500 shot
+7600 btn 11
+8000 shot
+8100 btn 11
+8500 shot
+8600 btn 11
+9000 shot
+9100 enc 2 1
+9500 shot
+9550 enc 4 2
+9950 shot
+10300 btn 6
+10800 shot
+10900 enc 0 1
+10920 enc 0 1
+10940 enc 0 1
+10960 enc 0 1
+10980 enc 0 1
+11000 enc 0 1
+11500 shot
+11600 btn 10
+12100 shot
+12200 btn 3
+14700 shot
+14800 enc 0 1
+15300 shot
+15400 btn 3
+15900 shot
+16000 btn 3
+16100 enc 0 1
+16500 shot
+16600 enc 0 1
+17000 shot
+17100 btn 2
+17600 shot
+17700 enc 0 1
+18200 shot
+18300 enc 0 1
+18800 shot
+18900 enc 0 1
+18910 enc 0 1
+19500 shot
+19600 btn 5
+19700 enc 0 1
+20100 shot
+20200 enc 0 1
+20700 shot
+20800 btn 4
+21300 shot
+21400 btndown 7
+22000 btnup 7
+22500 shot
+22600 btn 5
+23100 shot
+23200 btn 0
+23400 btn 1
+26600 shot
+26700 btn 0
+26900 btn 1
+27100 end

@@ -16,6 +16,7 @@
 #define TB303_DSP_C
 #include <stdint.h>
 #include "tb303_tables.h"
+#include "tb303_agc.h"
 
 #define TB_ONE (1 << 24)
 
@@ -41,6 +42,7 @@ typedef struct {
     int32_t cv_off;         /* tuning + expo constant, Q16 */
     int32_t out_hp;         /* output coupling caps */
     int32_t out_gain;       /* VOLUME, Q14 (v1.2; 16384 = VOLUME 127) */
+    int32_t agc;            /* v2.2 auto-gain target, Q14 (16384 = 0 dB) from TB_AGC (CUTOFF, RESO, model, DRIVE) */
     int32_t muf_lim;        /* DF muffler clip level (Q20) above the 150 Hz split */
     int32_t bass_g, bass_k; /* v1.4 BASS: parallel bass gain Q16 (0 = off, bit-exact v1.3), its LP coefficient Q24 */
     uint8_t wave, df, muffler, pad;
@@ -66,11 +68,40 @@ typedef struct {
 static tb_coef_t tb_coef_buf[2];
 static volatile uint32_t tb_coef_idx;
 static tb_voice_t tbv;
+static int32_t tba_s = 16384, tba_e = -1;   /* v2.2 auto-gain: the smoothed gain (Q14) and the effective output gain in use (Q14, -1 = take the first target) */
 static uint8_t tb_bass_on = 1;          /* v1.5 BASS ON/OFF (FX 3/3 SEL): OFF = gain 0 = the BASS 0 sound; the knob keeps its amount */
 
 static const int32_t *const TB_SW_TAB[5] = {TB_SW_AON, TB_SW_AOFF, TB_SW_VTH, TB_SW_WON, TB_SW_WOFF};
 
 /* knobs -> coefficients (main loop; integer only, 32-bit divides only: no 64-bit libcalls are linked) */
+/* v2.2 auto-gain: the level match from TB_AGC (tb303_agc.h, derived from the measured loudness grid, tools/agc), bilinear in dB over
+ * CUTOFF x RESO and linear in dB over the DF drive (nodes 25/45/65/85/105/127); drive below 25 uses the drive-25 plane (turning it down is quieter).
+ * 32-bit integer only (no 64-bit divide). Returns the gain Q14. */
+static uint32_t tb_exp2f_(uint32_t f);
+__attribute__((minsize)) static int32_t tba_gain(int df, int cut, int res, int drv)
+{
+    static const uint8_t X[5] = {0, 32, 64, 96, 127}, Y[9] = {0, 4, 10, 20, 40, 63, 80, 100, 127};
+    int i = cut >= 96 ? 3 : cut >> 5, j = 0, m = 0, k;
+    int32_t fx, fy, f = 0, d4[2], e, q;
+    while (j < 7 && res >= Y[j + 1]) j++;
+    fx = ((cut - X[i]) << 8) / (X[i + 1] - X[i]);
+    fy = ((res - Y[j]) << 8) / (Y[j + 1] - Y[j]);
+    if (df) {
+        if (drv > 25) { k = (drv - 25) / 20; if (k > 4) k = 4; f = ((drv - 25 - k * 20) << 8) / (k == 4 ? 22 : 20); m = 1 + k; }
+        else m = 1;
+    }
+    for (k = 0; k < 2; k++, m++) {
+        const int8_t (*P)[9] = TB_AGC[m < 7 ? m : 6];
+        int32_t a = P[i][j] * 256 + (P[i + 1][j] - P[i][j]) * fx;
+        int32_t b = P[i][j + 1] * 256 + (P[i + 1][j + 1] - P[i][j + 1]) * fx;
+        d4[k] = a + (((b - a) * fy) >> 8);                       /* dB x 4 x 256 */
+        if (!df || f == 0) { d4[1] = d4[0]; break; }
+    }
+    q = ((d4[0] + (((d4[1] - d4[0]) * f) >> 8)) * 21770) >> 11;  /* octaves Q16: dB x 1024 / 6.0206 (x 10.629) */
+    e = q >> 16;
+    f = (int32_t)tb_exp2f_((uint32_t)q & 0xFFFFu);
+    return e >= 0 ? (f << e) >> 2 : (f >> -e) >> 2;              /* Q16 -> Q14 */
+}
 __attribute__((minsize)) static void tb_coef_make(const uint8_t *kn, tb_coef_t *c)
 {
     int df = kn[TBK_MODEL] != 0;
@@ -125,6 +156,11 @@ __attribute__((minsize)) static void tb_coef_make(const uint8_t *kn, tb_coef_t *
     c->sw_woff = TB_SW_TAB[4][spd * 128 + res];
     c->cv_off = TB_CV_OFF_Q16 + (int32_t)TB_TUNE_SPAN_Q16 * (kn[TBK_TUNE] - 64) / 128;
     c->out_gain = (int32_t)(kn[TBK_VOLUME]) * 16384 / 127;          /* v1.2: x4 (+12 dB) over v1.1's 4096 */
+#ifndef TB_NO_AGC                                                      /* host tests: -DTB_NO_AGC = the v2.1 level, to prove nothing else in the sound changed */
+    c->agc = tba_gain(df, kn[TBK_CUTOFF], res, kn[TBK_DF_DRIVE]);
+#else
+    c->agc = 16384;
+#endif
     c->wave = kn[TBK_WAVE] != 0;
     {   /* v1.4 BASS (an added feature, not the 303 circuit): g = BASS/127 x Gc[cutoff] x Gr[res], tables in gen_tb303_tables.py */
         int m = !df ? 0 : hires ? 2 : 1;
@@ -253,12 +289,24 @@ static inline __attribute__((always_inline)) uint32_t tb_exp2f(uint32_t f)
     y = (uint32_t)(((uint64_t)(45588u + y) * f) >> 16);
     return 65536u + y;
 }
+static uint32_t tb_exp2f_(uint32_t f) { return tb_exp2f(f); }
 
 __attribute__((noinline)) void tb303_render(int32_t *out, uint32_t n)
 {
     const tb_coef_t *c = &tb_coef_buf[tb_coef_idx];
     tb_voice_t s = tbv;
     uint32_t i;
+    /* v2.2 auto-gain: the target (c->agc) is smoothed by a block-rate one-pole (tau 15 ms = 662 samples), folded into the VOLUME gain and ramped
+     * across the block: one add per sample, no extra multiply (the product with VOLUME is taken once per block) */
+    int32_t ge, gd = 0, gt;
+    {
+        uint32_t kk = n * 65536u / 662u;
+        if (kk > 65536u) kk = 65536u;
+        tba_s += (int32_t)(((int64_t)(c->agc - tba_s) * (int32_t)kk) >> 16);
+        gt = (int32_t)(((int64_t)c->out_gain * tba_s) >> 14);
+        ge = tba_e < 0 ? gt : tba_e;
+        if (n) gd = (gt - ge) / (int32_t)n;
+    }
     for (i = 0; i < n; i++) {
         int32_t vs, vsv, vw, oct, g, osc, x, y, ya, fb, u, t, ctl, o, kq, sum;
         uint32_t inc, oi;
@@ -362,11 +410,13 @@ __attribute__((noinline)) void tb303_render(int32_t *out, uint32_t n)
             if (hi < -c->muf_lim) hi = -c->muf_lim;
             o = s.mlp + hi;
         }
-        o = (int32_t)(((int64_t)o * c->out_gain) >> 16);              /* Q20 x Q14 -> Q15: +18 dB (v1.2: +12 dB over v1.1) */
+        o = (int32_t)(((int64_t)o * ge) >> 16);                       /* Q20 x Q14 -> Q15: +18 dB (v1.2: +12 dB over v1.1); ge = VOLUME x auto-gain */
+        ge += gd;
         /* v1.4: the v1.2 soft limiter (tb_limit) moved to the mix, after the drum bus is added (tb303_app.c app_audio) */
         out[2 * i] = o;
         out[2 * i + 1] = o;
     }
     tbv = s;
+    tba_e = gt;
 }
 #endif

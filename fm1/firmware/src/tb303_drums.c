@@ -15,7 +15,11 @@
 #define TB303_DRUMS_C
 #include <stdint.h>
 #include "tb303_drum_pat.h"
+#if !defined(TBD_SHARED_KIT)
+#include "tb303_drum_samples_fm1.h"     /* v2.2 both boards: the same kit, its PCM16 sounds stored losslessly (tools/fm1_kit.py; room for the RADIO robot). The name is from the FM-1 branch; the SMK-37 uses it too */
+#else
 #include "tb303_drum_samples.h"
+#endif
 
 enum { TBD_KICK, TBD_SNARE, TBD_CLAP, TBD_CH, TBD_OH, TBD_RIDE, TBD_TOM, TBD_PERC, TBD_NL };
 #define TBD_NPAT (1u + TBD_NGENRE * TBD_NFAC)  /* PATTERN 0 = USER (the 303 pattern's own), 1..48 the genre packs */
@@ -28,8 +32,9 @@ typedef struct {
                                                     MUTATE OFF SHIFT MORPH, POOL 1-2..1-12 / ALL */
     uint8_t swing, busy, fill;                   /* GROOVE: SWING 50..75, HAT BUSY OFF HALF ASIS 8THS 16THS, FILL */
     uint8_t style, dens, surprise, lock;         /* GENERATE: STYLE AUTO ACID HOUSE TECHNO TRANCE, DENSITY, SURPRISE, LOCK */
-    uint8_t drive, duck, gate;                   /* DRUM FX: DRIVE, DUCK (the 303 under the kick), GATE OFF 1/16 1/8 */
-    uint8_t perf, onplay, pad;                   /* PERFORM keys armed; ONPLAY (not saved, as P-Vox) */
+    uint8_t drive, duck, gate;                   /* DRUM FX: DRIVE, DUCK (the 303 and GHOST under the kick), GATE OFF 1/16 1/8 */
+    uint8_t perf, onplay, pduck;                 /* PERFORM keys armed; ONPLAY (not saved, as P-Vox); v2.2 PAD DUCK 0-127 (GHOST under
+                                                    the 303; was a spare byte, always 0: old saves load PAD DUCK 0) */
     tbd_lane_t lane[TBD_NL];                     /* DRUM LANE */
     uint8_t lst[TBD_NL];                         /* PERFORM: 0 PLAY, 1 MUTE, 2 SOLO */
 } tbd_set_t;
@@ -198,6 +203,77 @@ __attribute__((noinline)) static void tbd_moment(void)
     if (tbd_set.mutate) for (i = 0; i < 2u; i++) if (tbd_mut_once(tbd_set.mutate == 2u)) tbd.mutations++;
     if (tbd_set.surprise && tbd_rndn(127) < tbd_set.surprise) tbd_surprise();
 }
+/* ---- v2.2.2: the BUILD's variants (RADIO picks one per build; a manual BUILD is variant 0). Rows: 4 bars; columns: snare, ghost snare, accent snare, clap, tom, closed hat. */
+enum { TBD_BV_CLASSIC, TBD_BV_ACCEL, TBD_BV_HALF, TBD_BV_GHOST, TBD_BV_FLAM, TBD_BV_TOMS, TBD_BV_CLAP, TBD_BV_GAP, TBD_NBV };
+static const uint16_t TBD_BV[TBD_NBV][4][6] = {
+    {{0, 0x1111, 0, 0, 0, 0x4444}, {0, 0x5555, 0, 0, 0, 0x5555}, {0x5555, 0xAAAA, 0, 0, 0, 0xFFFF}, {0xFFFF, 0, 0, 0, 0, 0xFFFF}},      /* CLASSIC: quarter ghosts, 8ths, 16ths, the full 16th roll */
+    {{0x1010, 0, 0, 0, 0, 0x4444}, {0x1111, 0, 0, 0, 0, 0x5555}, {0x5555, 0, 0, 0, 0, 0x5555}, {0x3F55, 0, 0xC000, 0, 0, 0x5555}},      /* ACCEL: quarters -> 8ths -> 16ths in the last half bar only */
+    {{0x0100, 0, 0, 0, 0, 0x1111}, {0x0100, 0x4000, 0, 0, 0, 0x1111}, {0x1010, 0x8080, 0, 0, 0, 0x5555}, {0x5555, 0, 0x8000, 0, 0, 0x5555}},   /* HALF-TIME, then double */
+    {{0, 0, 0, 0, 0, 0x4444}, {0, 0, 0, 0, 0, 0x5555}, {0, 0, 0, 0, 0, 0x5555}, {0, 0, 0, 0, 0, 0xFFFF}},                              /* GHOST: skipped / ghosted (hash, in tbd_step_vel) */
+    {{0, 0x0800, 0x1000, 0, 0, 0x4444}, {0, 0x0808, 0x1010, 0, 0, 0x4444}, {0, 0x8888, 0x1111, 0, 0, 0x5555}, {0, 0xA888, 0x5111, 0, 0, 0x5555}},   /* FLAMS and accents */
+    {{0x1010, 0, 0, 0, 0, 0x4444}, {0x1010, 0, 0, 0x1010, 0x8000, 0x5555}, {0x5555, 0, 0, 0x1010, 0xA000, 0x5555}, {0x0055, 0, 0, 0x1100, 0xF500, 0xFFFF}},   /* TOMS and a clap mixed in */
+    {{0, 0, 0, 0x1010, 0, 0x4444}, {0, 0, 0, 0x1111, 0, 0x5555}, {0, 0x2222, 0, 0x5555, 0, 0x5555}, {0, 0x2222, 0x8000, 0xFF55, 0, 0xFFFF}},     /* CLAP-led, the snare only ghosts and one accent */
+    {{0, 0, 0, 0, 0, 0x1111}, {0x1010, 0, 0, 0, 0, 0x5555}, {0x5555, 0, 0, 0, 0, 0x5555}, {0x07FF, 0, 0x0800, 0, 0, 0x0555}},          /* SHORT: the roll stops on the 12th 16th: a beat of silence into the drop */
+};
+static const uint8_t TBD_BV_W[TBD_NBV] = {3, 4, 3, 4, 3, 3, 3, 3};   /* weights: the full roll 3 of 26, and never twice within 4 builds; no variant twice in a row */
+static uint8_t tbd_bv_en, tbd_bv, tbd_bv_last = 0xFFu, tbd_bv_cool;   /* RADIO: varied builds on; this build; the last; builds left before the full roll may come back */
+static uint32_t tbd_bv_seed;
+#ifdef DINGHY_HOST
+static uint8_t tbd_bv_new; static uint32_t tbd_bv_cnt[TBD_NBV];
+#endif
+static uint32_t tbd_bvh(uint32_t x) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x *= 0x9E3779B1u; return (x ^ (x >> 15)) * 0x85EBCA6Bu >> 8; }
+static void tbd_bv_pick(void)                    /* the BUILD starts: a weighted pick from the show's own state (the drum random numbers are only read, never advanced) */
+{
+    uint32_t i, tot = 0, r;
+    tbd_bv_seed = tbd.rng * 0x2545F491u + tbd.bar * 0x9E3779B1u;
+    if (tbd_bv_cool) tbd_bv_cool--;
+    for (i = 0; i < TBD_NBV; i++) if (i != tbd_bv_last && !(i == TBD_BV_CLASSIC && tbd_bv_cool)) tot += TBD_BV_W[i];
+    r = tbd_bvh(tbd_bv_seed) % tot;
+    for (i = 0; i < TBD_NBV; i++) {
+        if (i == tbd_bv_last || (i == TBD_BV_CLASSIC && tbd_bv_cool)) continue;
+        if (r < TBD_BV_W[i]) break;
+        r -= TBD_BV_W[i];
+    }
+    tbd_bv = tbd_bv_last = (uint8_t)i;
+    if (i == TBD_BV_CLASSIC) tbd_bv_cool = 4;
+#ifdef DINGHY_HOST
+    tbd_bv_new = (uint8_t)(i + 1u); tbd_bv_cnt[i]++;
+#endif
+}
+/* ---- v2.2.3 RADIO fills (house structure, /workspace/hv303-house-structure/RESEARCH.md): RADIO plans one fill per phrase end, bar by bar, into two slots (bar & 1),
+   so the plan for the next bar never touches the bar playing. Rows: snare, ghost snare, accent snare, clap, tom, open hat (one bit per 16th), then the lanes cut
+   (bits 0-7; a row with snare hits cuts the groove's snare from its first 16th) | the first 16th << 8 | a crash (ride accent) on the next downbeat << 12. Tiers of 4: 0 the last beat (4 bars), 1 one beat (8 bars), 2 half a bar (16),
+   3 the section's last bar. Kick 0 snare 1 clap 2 c-hat 3 o-hat 4 ride 5 tom 6 perc 7. */
+#define TBD_NRF 16u
+static const uint16_t TBD_RF[TBD_NRF][7] = {
+    {0x4000, 0x2000, 0x8000, 0, 0, 0, 0x0C02},           /* PICKUP: ghost, hit, accent on the last three 16ths */
+    {0, 0, 0, 0, 0, 0x4000, 0x0E08},                     /* OPEN HAT on the and of 4 (the closed hat out) */
+    {0, 0, 0, 0, 0, 0x4000, 0x0C01},                     /* KICK OUT for the last beat, an open hat */
+    {0, 0, 0, 0xA000, 0, 0, 0x0C00},                     /* CLAPS doubled */
+    {0x6000, 0x1000, 0x8000, 0, 0, 0, 0x1C1A},           /* SNARE BUILD: four 16ths, ghost to accent, the hats stop */
+    {0, 0, 0, 0, 0xF000, 0, 0x1C1A},                     /* TOMS falling, one beat */
+    {0, 0xB600, 0x4900, 0, 0, 0, 0x181E},                /* 3+3+2 accents across beats 3-4 */
+    {0x5000, 0, 0, 0xA000, 0, 0, 0x1C0E},                /* SNARE + CLAP trade */
+    {0x3800, 0x0700, 0xC000, 0, 0, 0, 0x181C},           /* HALF-BAR ROLL rising */
+    {0x0500, 0, 0, 0, 0xF800, 0, 0x181E},                /* SNARE then TOMS falling */
+    {0x6000, 0x1000, 0x8000, 0, 0, 0x0100, 0x1803},      /* KICK OUT half a bar, a snare build */
+    {0x0500, 0, 0, 0xF000, 0, 0, 0x180C},                /* CLAP ROLL (acid) */
+    {0x6511, 0x1000, 0x8000, 0, 0, 0, 0x1003},           /* KICK OUT the whole bar (quarters, 8ths, 16ths) */
+    {0, 0, 0, 0, 0xF111, 0, 0x1016},                     /* TOMS one a beat, then falling 16ths */
+    {0, 0, 0x0400, 0x0400, 0, 0x0400, 0x1AFF},           /* STAB AND STOP: all on the and of 3, then silence */
+    {0x0C00, 0x0300, 0x3000, 0, 0, 0, 0x18FF},           /* ROLL INTO A GAP: everything out from beat 3, a snare roll, the last 2 16ths silent */
+};
+static volatile uint8_t tbd_rf_id[2];            /* main loop: the fill + 1 (0 none) for the bar tbd_rf_bar[k] (k = bar & 1) */
+static volatile uint16_t tbd_rf_bar[2];
+static uint32_t tbd_rf_now(uint32_t bar) { uint32_t k = bar & 1u; return tbd_rf_id[k] && tbd_rf_bar[k] == (uint16_t)bar ? tbd_rf_id[k] : 0u; }
+static void tbd_row(const uint16_t *e, uint32_t st, uint8_t *v, int8_t *semi, uint32_t hat)   /* a row's hits at st (BUILD variants: hat = the closed hat; fills: the open hat) */
+{
+    uint32_t b = 1u << st, x = e[2] & b ? 3u : e[0] & b ? 2u : e[1] & b ? 1u : 0u;
+    if (x) v[TBD_SNARE] = (uint8_t)x;
+    if (e[3] & b) v[TBD_CLAP] = 2;
+    if (e[4] & b) { v[TBD_TOM] = 2; semi[TBD_TOM] = (int8_t)(((15u - st) * 5u) >> 2); }
+    if (e[5] & b) v[hat] = 2;
+}
 static uint32_t tbd_every(void) { return tbd_set.every ? 4u << (tbd_set.every - 1u) : 0u; }   /* 0 = PAT (the 303 pattern changes) */
 __attribute__((noinline)) static void tbd_bar_start(uint32_t bar)
 {
@@ -206,10 +282,11 @@ __attribute__((noinline)) static void tbd_bar_start(uint32_t bar)
     tbd.bar = bar; tbd.crash_next = 0; tbd.smute = 0;
     if (tbd.brk >= 2u) tbd.brk = (uint8_t)(tbd.brk >= 5u ? 0u : tbd.brk + 1u);   /* BUILD 1..4, then the drop */
     if (tbd.brk_req == 1u && tbd.brk == 0u) tbd.brk = 1;
-    else if (tbd.brk_req == 2u && tbd.brk == 1u) tbd.brk = 2;
+    else if (tbd.brk_req == 2u && tbd.brk == 1u) { tbd.brk = 2; if (tbd_bv_en) tbd_bv_pick(); else tbd_bv = 0; }
     else if (tbd.brk_req == 3u) tbd.brk = 0;
     tbd.brk_req = 0;
     if (was && !tbd.brk) tbd.crash_next = 1;     /* the drop lands on a ride accent (no crash lane: CHOICE) */
+    { uint32_t f = tbd_rf_now(bar - 1u); if (f && (TBD_RF[f - 1u][6] & 0x1000u)) tbd.crash_next = 1; }   /* v2.2.3: a crash after a RADIO fill */
     if (tbd_set.drift && !tbd.brk && !was) {
         if (!N) {
             if (tbd.chg_cnt == 2u) { fill = 1; tbd.chg_cnt = 1; }
@@ -229,13 +306,22 @@ __attribute__((noinline)) static void tbd_step_vel(uint32_t st, uint8_t *v, int8
     uint32_t l, b = 1u << st;
     for (l = 0; l < TBD_NL; l++) { v[l] = (uint8_t)tbd_cell(tbd.wp.v[l], st); semi[l] = 0; }
     if (tbd.brk == 1u) { memset(v, 0, TBD_NL); return; }            /* BREAK: the drums drop out */
-    if (tbd.brk >= 2u) {                         /* BUILD 1..4: no kick, the hats come in, the snare roll speeds up */
-        static const uint16_t BS[4] = {0x0000, 0x0000, 0x5555, 0xFFFF}, BG[4] = {0x1111, 0x5555, 0xAAAA, 0x0000},
-                              BH[4] = {0x4444, 0x5555, 0xFFFF, 0xFFFF};
-        uint32_t k = tbd.brk - 2u;
+    if (tbd.brk >= 2u) {                         /* BUILD 1..4: no kick, the hats come in; v2.2.2: one of 8 builds (tbd_bv, picked when the BUILD starts; 0 = the v2.2.1 one, the 16th roll) */
+        const uint16_t *e = TBD_BV[tbd_bv][tbd.brk - 2u];   /* snare, ghost, accent, clap, tom, closed hat: one bit per 16th */
         memset(v, 0, TBD_NL);
-        v[TBD_SNARE] = BS[k] & b ? 2u : BG[k] & b ? 1u : 0u;
-        v[TBD_CH] = BH[k] & b ? 2u : 0u;
+        tbd_row(e, st, v, semi, TBD_CH);
+        if (tbd_bv == TBD_BV_GHOST) {            /* skipped / ghosted hits: a hash of the build's seed (never the drum random numbers: the rest of the show is the same) */
+            uint32_t k = tbd.brk - 2u, r1 = tbd_bvh(tbd_bv_seed + k * 3u), r2 = tbd_bvh(tbd_bv_seed + k * 3u + 1u), r3 = tbd_bvh(tbd_bv_seed + k * 3u + 2u);
+            uint32_t m = (k == 0u ? r1 & r2 : k == 1u ? r1 : k == 2u ? r1 | (r2 & r3) : r1 | r2) & 0xFFFFu;
+            if (k) m |= 0x1111u & r3;
+            if (k == 3u) m &= 0xB6DBu;           /* (never the full roll: the 3rd step of every 3 is a rest) */
+            v[TBD_SNARE] = m & b ? ((b & 0xAAAAu) ? 1u : 2u) : 0u;   /* (the 16ths between are ghosts) */
+            if (k == 3u && st >= 12u && v[TBD_SNARE] == 1u) v[TBD_SNARE] = 2;
+        }
+#ifdef DINGHY_HOST
+        { static FILE *bl; static int ob; if (!ob) { ob = 1; if (getenv("TB_BVLOG")) bl = fopen(getenv("TB_BVLOG"), "w"); }
+          if (bl) fprintf(bl, "%u %u %u %u %u %u %u %u\n", (unsigned)tbd_bv, (unsigned)tbd.brk - 2u, (unsigned)st, (unsigned)v[TBD_SNARE], (unsigned)v[TBD_CLAP], (unsigned)v[TBD_TOM], (unsigned)v[TBD_CH], 0u); }
+#endif
         return;
     }
     if (tbd.fill_hold || (tbd.fill_on && st >= 8u)) {
@@ -268,6 +354,21 @@ __attribute__((noinline)) static void tbd_step_vel(uint32_t st, uint8_t *v, int8
         return;
     }
     if (st == 0u && tbd.crash_next) v[TBD_RIDE] = 3;
+    {   /* v2.2.3: RADIO's fill for this bar (after the groove's own hits: it cuts lanes from its first 16th, then plays its row) */
+        uint32_t f = tbd_rf_now(tbd.bar);
+        if (f) {
+            const uint16_t *e = TBD_RF[f - 1u];
+            if (st >= ((e[6] >> 8) & 15u)) {
+                for (l = 0; l < TBD_NL; l++) if ((e[6] >> l) & 1u) v[l] = 0;
+                tbd_row(e, st, v, semi, TBD_OH);
+#ifdef DINGHY_HOST
+                { static FILE *rl; static int o; if (!o) { o = 1; if (getenv("TB_RFLOG")) rl = fopen(getenv("TB_RFLOG"), "w"); }
+                  if (rl) { fprintf(rl, "%u %u %u", (unsigned)tbd.bar, (unsigned)st, (unsigned)f - 1u); for (l = 0; l < TBD_NL; l++) fprintf(rl, " %u", v[l]); fprintf(rl, "\n"); } }
+#endif
+                return;
+            }
+        }
+    }
     switch (tbd_set.busy) {                      /* HAT BUSY: thin out or fill in the closed hat (2 = as it is) */
     case 0: v[TBD_CH] = 0; break;
     case 1: if (st & 1u) v[TBD_CH] = 0; break;
@@ -347,7 +448,10 @@ static void tbd_spp(uint32_t steps) { tbd.cnt = steps; }   /* TB_SEQ_SPP_HOOK: t
 typedef struct {
     const uint8_t *d; uint32_t n, ip, frac, rate, env, k, cnt;   /* env Q15 (32768 = 1) */
     int32_t s0, s1, pred, idx, g, gq;
-    uint8_t on, choke, lane, pcm;                /* pcm: the sound is 16-bit PCM (TBD_FMT_PCM16), else IMA ADPCM */
+    uint8_t on, choke, lane, pcm;                /* pcm: the sound's format (TBD_FMT_PCM16, TBD_FMT_LL, else IMA ADPCM) */
+#ifdef TBD_FMT_LL
+    const uint8_t *lp; int16_t lb[16];           /* v2.2 FM-1 lossless sounds: the next block, the decoded block (lb[13..15]: the history) */
+#endif
 } tbd_voice_t;
 static tbd_voice_t tbd_v[TBD_NL];
 static int32_t tbd_bus[256];
@@ -379,6 +483,9 @@ __attribute__((noinline)) static void tbd_voice_start(const tbd_hit_t *h)
     if (dec > 127 || L->decay == 127u) dec = 127;
     v->d = S->d; v->n = S->n; v->ip = 0; v->frac = 0; v->rate = TBD_RATE[semi + 24];
     v->pred = 0; v->idx = S->idx0; v->s0 = 0; v->s1 = 0; v->pcm = S->fmt;
+#ifdef TBD_FMT_LL
+    v->lp = S->d; v->lb[13] = v->lb[14] = v->lb[15] = 0;
+#endif
     v->env = 32768u; v->k = TBD_DECAY_K[dec]; v->choke = 0; v->cnt = 0;
     v->g = (TBD_VEL_Q15[h->vel & 3u] * tbd_sq15(L->level)) >> 15;     /* (32-bit only: this runs on core 1) */
     v->g = (v->g * tbd_sq15(tbd_set.level)) >> 15;
@@ -386,11 +493,41 @@ __attribute__((noinline)) static void tbd_voice_start(const tbd_hit_t *h)
     v->on = 1; v->lane = h->lane;
     if (h->lane == TBD_CH && tbd_v[TBD_OH].on) { tbd_v[TBD_OH].choke = 1; tbd_v[TBD_OH].k = 45875u; }   /* the closed hat cuts the open one (2 ms) */
 }
+#ifdef TBD_FMT_LL
+/* v2.2 FM-1: one block of a lossless sound (tools/fm1_kit.py): header W | O << 5, then 16 residuals of W bits (LSB
+ * first, 2W bytes). The fixed predictor of order O runs on the previous samples (lb[13..15] from the last block). */
+__attribute__((noinline)) static void tbd_ll_block(tbd_voice_t *v)
+{
+    const uint8_t *p = v->lp;
+    uint32_t h = *p++, w = h & 31u, o = h >> 5, i, bit = 0, sh = 32u - w;
+    int32_t x1 = v->lb[15], x2 = v->lb[14], x3 = v->lb[13];
+    for (i = 0; i < 16u; i++) {
+        int32_t r = 0, pr;
+        if (w) {
+            const uint8_t *q = p + (bit >> 3);
+            uint32_t u = (uint32_t)q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16 | (uint32_t)q[3] << 24;
+            r = (int32_t)((u >> (bit & 7u)) << sh) >> sh;
+            bit += w;
+        }
+        pr = o == 0u ? 0 : o == 1u ? x1 : o == 2u ? 2 * x1 - x2 : 3 * (x1 - x2) + x3;
+        x3 = x2; x2 = x1; x1 = pr + r;
+        v->lb[i] = (int16_t)x1;
+    }
+    v->lp = p + 2u * w;
+}
+#endif
 static inline __attribute__((always_inline)) int32_t tbd_dec(tbd_voice_t *v)
 {
     uint32_t b, code, st;
     int32_t d;
     if (v->ip >= v->n) { v->ip++; return 0; }
+#ifdef TBD_FMT_LL
+    if (v->pcm == TBD_FMT_LL) {                  /* v2.2 FM-1: lossless, a block of 16 at a time */
+        uint32_t j = v->ip++ & 15u;
+        if (!j) tbd_ll_block(v);
+        return v->lb[j];
+    }
+#endif
     if (v->pcm) return ((const int16_t *)(const void *)v->d)[v->ip++];   /* v1.4: 16-bit PCM sounds */
     b = v->d[v->ip >> 1];
     code = (v->ip & 1u) ? b >> 4 : b & 15u;
@@ -449,6 +586,15 @@ __attribute__((noinline)) static void drums_mix(int32_t *bus, uint32_t n)
         }
     }
 }
+#ifdef TBR_VIS_C1                                /* v2.2: the RADIO visualizer's frames on core 1 (the hook: tb303_large.c) */
+#define TBR_VIS_X 116
+#define TBR_VIS_Y 128
+#define TBR_VIS_W 120
+#define TBR_VIS_H 44
+static uint16_t tbr_vis_fb[2][TBR_VIS_W * TBR_VIS_H];
+static volatile uint8_t tbr_vis_front, tbr_vis_want, tbr_vis_frame;
+static void tbr_vis_c1(uint32_t t0);                 /* the design's renderer (core 1) */
+#endif
 static int tbd_any_voice(void);
 static void tbd_job(uint32_t n)                  /* core 1: drums, then the pad (v1.7). Pad off: drums_mix only, as v1.6. */
 {
@@ -458,6 +604,9 @@ static void tbd_job(uint32_t n)                  /* core 1: drums, then the pad 
     if (tbd_set.on || tbd.nh || tbd_any_voice()) drums_mix(tbd_bus, n);
     if (tbp_set.on) tbp_mix(tbp_bus, n);
 #ifndef DINGHY_HOST
+#ifdef TBR_VIS_C1
+    if (tbr_vis_want) tbr_vis_c1(t0);           /* v2.2 hook: the RADIO visualizer's slice, after the audio work (tb303_large.c); counted in core 1's CPU */
+#endif
     tbd_c1_ticks = fm1_c1_ticks() - t0;
 #endif
 }
@@ -481,7 +630,77 @@ static void tbd_end(uint32_t n)
 #include "tb303_fx.c"
 /* ---- the mix (core 0): 303 (v2.0: EQ) x DUCK x GATE (v2.0: + delay + reverb) + the drum bus -> the soft limiter. With nothing to duck or gate and a
  * silent bus the 303 passes as v1.3 did (bit-identical). */
-static struct { int32_t duck, duck_t, gate, gctr, glen; uint8_t gpar, gopen; } tbx;
+/* ---- v2.2 COMP: the 303-bus compressor (FX 3/3 "COMP"; RADIO forces it on) and, in RADIO only, a slow level ride. THE 303 ONLY: it runs on out[2i] right after the
+ * EQ, before the kick DUCK, the pad, the FX and the drums, so nothing the 303 does can move the drums. Peak follower (attack ~1 ms, release ~100 ms per sample) ->
+ * soft-knee 3:1 above TBC_THR (a 1-octave knee, 6 dB, in log2 units from clz and a corrected 8-bit mantissa) -> a gain smoothed 3 ms down / 93 ms up. The curve is
+ * computed every 4th sample. RADIO's ride (tbc.gl, Q12): a 0.75 s mean of |303| compared with TBC_TGT; below it the 303 is lifted up to +6 dB at 0.37 s per step (gated:
+ * it holds in rests, and the 303-out half bar), above it the compressor alone acts. The comp is a pure function of the 303: its state is only 7 words. */
+#ifndef TBC_THR
+#define TBC_THR 16384                            /* the peak threshold (-6 dBFS); the 303's 100 ms peaks sit at -4.5..-5.7 dBFS median, +0.5..+3 at the top */
+#endif
+#ifndef TBC_TGT
+#define TBC_TGT 4400                             /* RADIO's ride: the 0.75 s mean |303| it steers to (-17.5 dBFS; the show median stays where it was, -14.9 LUFS) */
+#endif
+#define TBC_GATE 1200                            /* mean |303| below this (-28.7 dBFS): the ride holds */
+static struct { int32_t pe, g, m, gl; uint32_t k; } tbc_s = {0, 32767, 0, 4096, 32767};
+static uint8_t tb_comp_force;                    /* RADIO: the comp (and the ride) are on whatever the setting says; hand-back clears it */
+static inline __attribute__((always_inline)) int32_t tbc_l2(uint32_t v)   /* log2(v) in Q8 (v >= 1), error < 0.01 octave */
+{
+    uint32_t n = 31u - (uint32_t)__builtin_clz(v), m = (v << (31u - n) >> 23) & 255u;
+    return (int32_t)(n * 256u + m + ((m * (256u - m) * 89u) >> 16));
+}
+__attribute__((noinline)) static int32_t tbc_curve(int32_t pe)   /* Q15 gain for a peak of pe (Q15 samples) */
+{
+    int32_t x, red, ri, rf;
+    if (pe < TBC_THR / 2) return 32767;
+    x = tbc_l2((uint32_t)pe) - tbc_l2(TBC_THR);   /* octaves over the threshold, Q8 */
+    if (x <= -128) return 32767;
+    red = x < 128 ? (171 * (x + 128) * (x + 128)) >> 9 : 171 * x;   /* 2/3 of x, soft over +-0.5 octave (Q16 of an octave: x 256 x 171 / 256) */
+    red >>= 8;                                   /* Q8 octaves of reduction */
+    ri = red >> 8; rf = red & 255;
+    if (ri > 13) return 0;
+    if (!rf) return 32767 >> ri;
+    return (int32_t)(tb_exp2f((uint32_t)(256 - rf) << 8) >> (ri + 2));
+}
+#ifndef TBC_CEIL
+#define TBC_CEIL 26800                           /* the 303 side's ceiling with COMP on (-1.74 dBFS sample peak: about -1.2 dBTP measured) */
+#endif
+#define TBC_KNEE 2048
+/* COMP on: what is left of the ceiling after the drums goes to the 303 (and pad / FX): a soft knee, then a hold. The drums are never touched (d is added after). */
+static inline __attribute__((always_inline)) int32_t tbc_cap(int32_t x, int32_t d)
+{
+    int32_t u = TBC_CEIL - d, l = -TBC_CEIL - d, t;
+    if (x > u - TBC_KNEE) { t = x - (u - TBC_KNEE); x = t >= 2 * TBC_KNEE ? u : x - ((t * t) >> 13); }
+    else if (x < l + TBC_KNEE) { t = (l + TBC_KNEE) - x; x = t >= 2 * TBC_KNEE ? l : x + ((t * t) >> 13); }
+    return x;
+}
+__attribute__((noinline)) static void tb_comp(int32_t *out, uint32_t n, int ride)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t x = out[2u * i], a, gt;
+        if (ride) x = (int32_t)(((int64_t)x * tbc_s.gl) >> 12);
+        a = x < 0 ? -x : x;
+        if (a > tbc_s.pe) tbc_s.pe += (a - tbc_s.pe) >> 2; else tbc_s.pe -= (tbc_s.pe >> 10) + 1;
+        if (tbc_s.pe < 0) tbc_s.pe = 0;
+        if ((i & 3u) == 0) tbc_s.k = (uint32_t)tbc_curve(tbc_s.pe);
+        gt = (int32_t)tbc_s.k;
+        if (gt < tbc_s.g) tbc_s.g -= (tbc_s.g - gt) >> 7; else tbc_s.g += ((gt - tbc_s.g) >> 12) + (tbc_s.g < gt);
+        out[2u * i] = (int32_t)(((int64_t)x * tbc_s.g) >> 15);
+        tbc_s.m += ((a << 8) - tbc_s.m) >> 15;
+        if ((i & 255u) == 255u) {                /* 5.8 ms: the ride */
+            int32_t m = tbc_s.m >> 8, tg = 4096;
+            if (ride && m >= TBC_GATE) { tg = (int32_t)((int64_t)TBC_TGT * tbc_s.gl / m); if (tg < 4096) tg = 4096; if (tg > 8192) tg = 8192; }   /* (m is of the leveled 303: TGT / (m / gl)) */
+            if (!ride || m >= TBC_GATE) tbc_s.gl += (tg - tbc_s.gl) >> 8;   /* (1.5 s; in a rest it holds, off it eases back to 1) */
+        }
+    }
+}
+static struct { int32_t duck, duck_t, gate, gctr, glen, pe; uint8_t gpar, gopen; } tbx;
+/* v2.2 PAD DUCK: GHOST under the 303. A follower on |303| (after the EQ, the kick DUCK and the GATE; before the delay / reverb), x256:
+ * attack 256 samples (5.8 ms), release 6554 samples (149 ms). The cut = depth(PAD DUCK) x min(level / 2^TBX_PD_EF, 1); depth: -12 dB at
+ * 127, even in dB along the knob (0 / -3 / -6 / -9 / -12 dB at 0 / 32 / 64 / 96 / 128, straight lines between). */
+#define TBX_PD_EF 14
+static const uint16_t TBX_PD[5] = {0, 9598, 16384, 21183, 24576};   /* 32768 x (1 - 2^(-k/2)) */
 #ifdef DINGHY_HOST
 static int tb_padonly;
 #endif
@@ -490,10 +709,15 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
     uint32_t i, h = 0, s = 0;
     int32_t depth = (int32_t)tbd_set.duck * 200, glen = (int32_t)(tbc_step_q8() >> 9);   /* DUCK up to -12 dB; half a 16th */
     int fx = tbd_set.duck || tbd_set.gate || tbx.duck || tbx.gate != 0;
+    uint32_t pv = tbd_set.pduck, pj = pv >> 5;
+    int32_t pdr = pads && pv ? TBX_PD[pj] + (((int32_t)TBX_PD[pj + 1u] - TBX_PD[pj]) * (int32_t)(pv & 31u) >> 5) : 0;   /* PAD DUCK depth */
+    int cmp = tbfx_set.comp || tb_comp_force || tbc_s.g < 32767 || tbc_s.gl != 4096;   /* v2.2 COMP: the 303 compressor (RADIO: always, + its ride) */
+    if (!pdr) tbx.pe = 0;
     tbfx_block(n);                                   /* v2.0: coefficients on change, tails, the delay time */
     if (tbeq_on) tbeq_run(out, n);                   /* v2.0: the 303 EQ, right after the voice (flat: not run) */
+    if (cmp) tb_comp(out, n, tb_comp_force);
     if (!drums && !fx && !pads && !(tbf.dlive | tbf.rlive)) {
-        for (i = 0; i < n; i++) { int32_t o = tb_limit(out[2u * i]); out[2u * i] = o; out[2u * i + 1u] = o; }
+        for (i = 0; i < n; i++) { int32_t o = cmp ? tbc_cap(out[2u * i], 0) : tb_limit(out[2u * i]); out[2u * i] = o; out[2u * i + 1u] = o; }
         return;
     }
     for (i = 0; i < n; i++) {
@@ -519,12 +743,15 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
 #endif
         {
             int32_t p = 0;
-            if (pads) {                                  /* v1.7: pad bus, ducked a bit deeper than the 303 */
+            if (pads) {                                  /* v1.7: pad bus; v2.2: under the kick as deep as the 303, and PAD DUCK */
                 p = tbp_bus[i];
-                if (tbx.duck) {
-                    int32_t pd = 32767 - tbx.duck - (tbx.duck >> 1);
-                    if (pd < 0) pd = 0;
-                    p = (p * pd) >> 15;
+                if (tbx.duck) p = (p * (32767 - tbx.duck)) >> 15;
+                if (pdr) {
+                    int32_t a = (o < 0 ? -o : o) << 8, f;
+                    if (a > tbx.pe) tbx.pe += (a - tbx.pe) >> 8; else tbx.pe -= (tbx.pe >> 13) + (tbx.pe >> 15);
+                    f = tbx.pe >> 8;
+                    if (f > (1 << TBX_PD_EF)) f = 1 << TBX_PD_EF;
+                    p = (p * (32767 - ((pdr * f) >> TBX_PD_EF))) >> 15;
                 }
             }
             if (tbf.dlive | tbf.rlive) tbfx_apply(&o, p);   /* v2.0 delay: 303 only. reverb: 303 send + pad send. drums dry */
@@ -533,11 +760,14 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
 #ifdef DINGHY_HOST
         if (!tb_padonly)
 #endif
+        if (cmp) { int32_t d = drums ? bus[i] : 0; o = tbc_cap(o, d) + d; if (o > 32767) o = 32767; if (o < -32767) o = -32767; }   /* COMP: the 303 side takes the limiting, the drums go through as they are */
+        else {
         if (drums) o += bus[i];
 #ifdef DINGHY_HOST
         if (!tb_padonly)
 #endif
         o = tb_limit(o);
+        }
         out[2u * i] = o; out[2u * i + 1u] = o;
     }
 }

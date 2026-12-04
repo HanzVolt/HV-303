@@ -1,8 +1,2 @@
-# build outputs
 build/
 __pycache__/
-*.pyc
-# release outputs and local renders are published as release assets, not committed
-release/
-renders/
-superseded/

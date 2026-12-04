@@ -18,7 +18,7 @@ typedef struct {
     uint8_t time, fb, mix, tone;                /* DELAY: note value, feedback, wet mix, high-pass in the feedback */
     uint8_t size, decay, s303, spad;            /* REVERB: size, decay, 303 send, pad send (the pad has no delay) */
     uint8_t eq[10];                             /* 303 EQ: 0..24 = -12..+12 dB (12 = 0 dB), 31 Hz .. 16 kHz */
-    uint8_t eq_on, pad_;                        /* EQ ON (1) / bypass (0, the bands are kept) */
+    uint8_t eq_on, comp;                        /* EQ ON (1) / bypass (0, the bands are kept); v2.2 COMP: the 303 compressor OFF / ON (a spare byte before: 0, so old saves sound as they did) */
 } tbfx_set_t;
 static tbfx_set_t tbfx_set;
 static volatile uint8_t tbfx_dirty;             /* the UI moved a setting: core 0 recomputes at the next block */
@@ -79,7 +79,7 @@ static int32_t tbfx_sat18(int32_t v) { return v > 262143 ? 262143 : v < -262143 
 static int32_t tbfx_sat16(int32_t v) { return v > 32767 ? 32767 : v < -32767 ? -32767 : v; }
 
 /* the defaults: EQ flat (every band 0 dB, EQ ON), delay dotted 1/8 with MIX 0 (OFF), reverb a short room with both sends 0 */
-static const tbfx_set_t TBFX_DEF = {TB_DD_8D, 50, 0, 70, 48, 56, 0, 0, {12, 12, 12, 12, 12, 12, 12, 12, 12, 12}, 1, 0};
+static const tbfx_set_t TBFX_DEF = {TB_DD_8D, 50, 0, 70, 48, 56, 0, 0, {12, 12, 12, 12, 12, 12, 12, 12, 12, 12}, 1, 0};   /* (COMP OFF by default: LIVE sounds as v2.2 did until Hans says otherwise) */
 __attribute__((noinline, minsize)) static void tbfx_defaults(void) { tbfx_set = TBFX_DEF; tbfx_dirty = 1; }
 __attribute__((minsize)) static void tbfx_clamp(void)   /* a loaded record: anything out of range back to its default */
 {
@@ -88,7 +88,7 @@ __attribute__((minsize)) static void tbfx_clamp(void)   /* a loaded record: anyt
     if (tbfx_set.time >= TB_DD_N) tbfx_set.time = TB_DD_8D;
     for (i = 1; i < 8u; i++) if (p[i] > 127u) p[i] = 0;
     for (i = 0; i < 10u; i++) if (tbfx_set.eq[i] > 24u) tbfx_set.eq[i] = 12;
-    tbfx_set.eq_on = tbfx_set.eq_on != 0;
+    tbfx_set.eq_on = tbfx_set.eq_on != 0; tbfx_set.comp = tbfx_set.comp != 0;
     tbfx_dirty = 1;
 }
 __attribute__((noinline, minsize)) static int tbeq_live(void) { uint32_t i; if (tbfx_set.eq_on) for (i = 0; i < 10u; i++) if (tbfx_set.eq[i] != 12u) return 1; return 0; }

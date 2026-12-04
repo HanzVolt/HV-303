@@ -1,0 +1,81 @@
+# v2.2 page shots (smk37): native v2.2 navigation; names in gui.sh
+400 shot
+600 btn 10
+2300 shot
+2700 btn 16
+2800 btn 12
+2810 btn 12
+3600 shot
+3700 btn 12
+4200 shot
+4300 btn 12
+4400 enc 6 30
+4900 shot
+4950 btn 8
+5400 shot
+5450 btn 8
+7000 btn 15
+7500 shot
+7600 btn 15
+8000 shot
+8100 btn 15
+8500 shot
+8600 btn 15
+9000 shot
+9100 enc 4 1
+9500 shot
+9550 enc 6 2
+9950 shot
+10300 btn 13
+10800 shot
+10900 enc 1 1
+10920 enc 1 1
+10940 enc 1 1
+10960 enc 1 1
+10980 enc 1 1
+11000 enc 1 1
+11500 shot
+11600 btn 6
+12100 shot
+12200 btn 8
+14700 shot
+14800 enc 1 1
+15300 shot
+15400 btn 8
+15900 shot
+16000 btn 8
+16100 enc 1 1
+16500 shot
+16600 enc 1 1
+17000 shot
+17100 enc 1 1
+17500 shot
+17600 enc 1 1
+18000 shot
+18600 btn 14
+19100 shot
+19200 enc 1 1
+19700 shot
+19800 enc 1 1
+20300 shot
+20400 enc 1 1
+20410 enc 1 1
+21000 shot
+21100 btn 7
+21200 enc 1 1
+21600 shot
+21700 enc 1 1
+22200 shot
+22300 btn 9
+22800 shot
+22900 btndown 10
+23500 btnup 10
+24000 shot
+24100 btn 7
+24600 shot
+24700 btn 4
+24900 btn 5
+28100 shot
+28200 btn 4
+28400 btn 5
+28600 end

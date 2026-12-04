@@ -1,0 +1,82 @@
+#!/bin/sh
+# v2.2 host checks (both boards, each its own build). Replaces the v1.4-v2.1 check scripts (v14..v18, v20, v21, which drove the old
+# navigation and the CLASSIC skin; their jobs are done here by the equivalence tests against v2.1.1):
+#  1. SOUND UNCHANGED: every tests-host script of v2.1.1, translated to the v2.2 buttons (translate_nav.py), renders the same WAV from v2.2
+#     built with -DTB_NO_AGC -DTBR_TWEAK=0 as from the v2.1.1 build (git da29b6e) -- bit for bit; the only allowed difference is the GLO model
+#     switch, which v2.2 does when the button is released (the audio may differ from that tap on). The DISPLAY scripts are skipped (page gone).
+#  2. OLD SAVES: the v1.3 .. v2.1.1 store fixtures load and play the same in v2.2 (NO_AGC) as in v2.1.1.
+#  3. AUTO-GAIN: factory cell gain 0; RESO 127 / CUTOFF 0 untouched; OVERDRIVE 25 -> 127 adds <= 5 dB (the build without it: > 10 dB); RESO 0 is
+#     <= 3.5 dB over RESO 20 at the same CUTOFF (both models), limiter hold <= 3.5 %; DEVILFISH OVERDRIVE 0 silent.
+#  4. PAD DUCK: 0 = bit for bit the build without it (check 1); > 0 lowers GHOST under the 303.
+#  5. LIVE: the 303 mute ramps to silence and back, the drums mute, GLO held leaves LIVE.
+#  6. RADIO (full 5-minute show, with its TWEAK moves): user patterns INTACT, RESONANCE <= 70 outside excursions and <= 59 on the drop downbeats,
+#     excursions happen, the TWEAK events happen; stopping hands back (a RESONANCE turned during the hand-back stays); -DTBR_TWEAK=0 still runs.
+#  8. v2.2.1 COMP (the 303 compressor; OFF = the v2.2 output sample for sample, ON: true peak <= -1 dBTP at the worst knobs, the drums = the drum bus exactly, saved), RADIO (comp forced on, 303 within +-3 LU, drops hold the level,
+#     pad -10.5..-5 LU from the 303, true peak <= -1 dBTP, drums exact), RADIO from 15 screens and back, single / slow / reversed OCT never start it.
+#  10. v2.2.2 RADIO's BUILD variants: 8 of them, none twice in a row, the full 16th snare roll in a minority, the SHORT build's gap, same seed same builds.
+#  11. v2.2.3 RADIO K2 KEY / K3 SCALE (re-key keeps the line's rhythm, accents, slides; in key; AUTO = no change; restart AUTO) and K4 pad roll (8 feels, no repeats, 303 bit-identical, faded: no click, level within 1.2 LU).
+#  12. v2.2.3 RADIO HOUSE: fills only on phrase / section ends with the tier of the phrase, 14+ of 16 used, never twice in a row, played by the drums, no 16-hit roll,
+#     the gaps silent; the 303 rests only at the HOUSE places and comes back; the switch-ups happen; same seed same show.
+#  13. v2.2.4 RADIO's calm pad: density while in (chords <= 12 / min, onsets <= 40 / min), 3..5 voices (<= 4 on drops), lowest voice >= G3 and over the 303,
+#     <= 45 % of the 303 notes with a pad voice within 2 semitones, pad out 25..55 % of the show and 15..45 % of the tracks, fades on 8-bar lines only, never
+#     out in a break the 303 sits out, K8 brings it back: v22/pads.py.
+#  7. page titles <= 23 characters and the LARGE layout fits (TB_TITLE_CHECK, TB_FIT_CHECK).
+#  9. the robot DJ (RADIO visualizer, both boards; v2.2.4 pose frames: each pose his picture plus its sprite exactly, crossfaded whole-pose moves on 16ths,
+#     knob poses and home held >= 2 beats, knob poses follow the knob RADIO turns) and the lossless kit (sample for sample the shared kit): v22/robot.py.
+# Needs ffmpeg (loudness), numpy, python3, git (the v2.1.1 sources; or V211_SRC=<dir with fm1/ smk37/>). Nothing leaves the box.
+set -e
+cd "$(dirname "$0")"
+REPO=$(cd .. && pwd)
+../common/sync.sh > /dev/null
+W=${V22C_DIR:-/tmp/v22c}; rm -rf $W; mkdir -p $W/base $W/base22 $W/tree $W/o
+fail=0
+pass() { echo "PASS $*"; }
+bad() { echo "FAIL $*"; fail=1; }
+if [ -n "$V211_SRC" ]; then cp -r $V211_SRC/. $W/base/; else git -C $REPO archive da29b6e | tar -x -C $W/base; fi
+git -C $REPO archive 5560d26 | tar -x -C $W/base22   # the v2.2 release commit: COMP OFF must sound exactly like it
+for b in fm1 smk37; do mkdir -p $W/tree/$b; cp -r $REPO/$b/firmware $REPO/$b/tests $W/tree/$b/; done
+(cd $W && python3 $REPO/tools/agc/tap_patch.py)          # taps (TAP303 / TAPMIX) and TB_KN / TB_BASSON / TB_DRUMS in a scratch copy only
+hb() {   # hb <tree> <board> <out> [cflags]
+  R=$1; bd=$2; O=$3; shift 3; D=""; [ $bd = smk37 ] && D="-DBOARD_SMK37=1"
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2-3030\" $D "$@" -I$R/$bd/firmware/hal -I$R/$bd/firmware/src -I$R/$bd/firmware/gen -o $O $R/$bd/firmware/src/volt.c -lm
+}
+for b in fm1 smk37; do
+  hb $W/base $b $W/v211_$b
+  hb $REPO $b $W/e_$b -DTB_NO_AGC -DTBR_TWEAK=0
+  hb $W/tree $b $W/t_$b                        # full v2.2, with taps
+  hb $W/tree $b $W/tn_$b -DTB_NO_AGC           # the same without the auto-gain (raw level)
+  hb $W/tree $b $W/t0_$b -DTBR_TWEAK=0         # without the RADIO TWEAK
+  hb $REPO $b $W/f_$b                          # as shipped (title / fit checks)
+  hb $W/base22 $b $W/b22_$b                    # v2.2 (5560d26), for the COMP OFF = v2.2 comparison
+done
+
+# ---- 1. translated-navigation equivalence against v2.1.1
+python3 v22/eqv.py $W $REPO || fail=1
+# ---- 2. old saves
+python3 v22/saves.py $W $REPO || fail=1
+# ---- 3. auto-gain, 4. PAD DUCK
+python3 v22/agc.py $W $REPO || fail=1
+# ---- 5. LIVE
+python3 v22/live.py $W $REPO || fail=1
+# ---- 6. RADIO
+python3 v22/radio.py $W $REPO || fail=1
+# ---- 8. v2.2.1: COMP, RADIO levels / pad / peaks, RADIO from every screen
+python3 v22/comp.py $W $REPO || fail=1
+# ---- 10. v2.2.2: RADIO's BUILD variants
+python3 v22/builds.py $W $REPO || fail=1
+# ---- 11. v2.2.3: RADIO's KEY / SCALE / pad roll knobs
+python3 v22/knobs.py $W $REPO || fail=1
+# ---- 12. v2.2.3: RADIO HOUSE structure (fills by phrase, drum layers, 303 rests and switch-ups)
+python3 v22/house.py $W $REPO || fail=1
+# ---- 13. v2.2.4: RADIO's calm pad (density, voices, register against the 303, pad-free moments, K8 brings it back)
+python3 v22/pads.py $W $REPO || fail=1
+# ---- 7. titles and layout
+for b in fm1 smk37; do
+  printf "100 end\n" > $W/o/end.txt
+  TB_TITLE_CHECK=1 TB_FIT_CHECK=1 HOST_STORE= $W/f_$b $W/o/fit_$b $W/o/end.txt > $W/o/fit_$b.txt 2>&1 || true
+  grep -E "^title:" $W/o/fit_$b.txt | grep -q PASS && pass "$b page titles: $(grep -E '^title:' $W/o/fit_$b.txt)" || bad "$b page titles: $(grep -E '^title:' $W/o/fit_$b.txt)"
+  grep -E "^fit:.*checks, 0 fail: PASS" $W/o/fit_$b.txt > /dev/null && pass "$b layout: $(grep -E '^fit:.*checks' $W/o/fit_$b.txt)" || bad "$b layout fit: $(grep '^fit:' $W/o/fit_$b.txt | tail -1)"
+done
+# ---- 9. SMK robot DJ and the lossless kit
+python3 v22/robot.py $W $REPO || fail=1
+[ $fail = 0 ] && echo "v2.2 host checks: ALL PASS" || { echo "v2.2 host checks: FAIL"; exit 1; }

@@ -5,6 +5,9 @@
  * Main loop only: the screen is painted in six 240 x 40 bands, and only the bands whose content changed
  * (sk_view_t compared field group by field group). Nothing here runs in the audio interrupt. */
 #include "tb303_skin_assets.h"
+#ifndef TB_CLASSIC
+#define TB_CLASSIC 0                              /* v2.2: the CLASSIC skin is dropped (Hans); its painter stays in the source for reference, not built */
+#endif
 
 /* ------------------------------------------------------------------ colours */
 #define SK_PANEL    RGB(214, 209, 193)   /* warm silver / cream-beige aluminium */
@@ -53,13 +56,16 @@ static inline void sk_blend(int32_t x, int32_t y, uint32_t c, int32_t a)   /* a 
     i = (uint32_t)y * cv_w + (uint32_t)x;
     cv_px[i] = swap16(a >= 16 ? c : sk_mix(swap16(cv_px[i]), c, a));
 }
+#if TB_CLASSIC
 __attribute__((minsize)) static uint16_t sk_shade(uint32_t c, int32_t d)          /* lighten (d > 0) / darken, d in 5-bit steps */
 {
     int32_t r = (int32_t)(c >> 11) + d, g = (int32_t)((c >> 5) & 63u) + 2 * d, b = (int32_t)(c & 31u) + d;
     r = r < 0 ? 0 : r > 31 ? 31 : r; g = g < 0 ? 0 : g > 63 ? 63 : g; b = b < 0 ? 0 : b > 31 ? 31 : b;
     return (uint16_t)((r << 11) | (g << 5) | b);
 }
+#endif  /* TB_CLASSIC */
 __attribute__((minsize)) static void sk_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { if (SK_IN(y, y + h)) cv_rect(x, y, w, h, c); }
+#if TB_CLASSIC
 __attribute__((minsize)) static void sk_panel(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t base)   /* brushed metal: a grain per row */
 {
     int32_t r;
@@ -114,9 +120,11 @@ __attribute__((minsize)) static void sk_tri(int32_t x, int32_t y, uint16_t c)   
     sk_fill(x + 2, y, 1, 1, c); sk_fill(x + 1, y + 1, 3, 1, c); sk_fill(x, y + 2, 5, 1, c);
 }
 
+#endif  /* TB_CLASSIC */
 /* ------------------------------------------------------------------ shapes */
 static inline int32_t sk_sin(int32_t a) { return SK_SIN[a & 255]; }
 static inline int32_t sk_cos(int32_t a) { return SK_SIN[(a + 64) & 255]; }
+#if TB_CLASSIC
 __attribute__((minsize)) static void sk_polar(int32_t cx, int32_t cy, int32_t r, int32_t a, int32_t *x, int32_t *y)
 {
     *x = cx + ((r * sk_sin(a) + 8192) >> 14);
@@ -155,7 +163,9 @@ __attribute__((minsize)) static void sk_ticks(int32_t cx, int32_t cy, int32_t r0
         sk_line(x0, y0, x1, y1, c);
     }
 }
+#endif  /* TB_CLASSIC */
 __attribute__((minsize)) static int32_t sk_angle(int32_t v, int32_t lo, int32_t hi) { return hi > lo ? -96 + (v - lo) * 192 / (hi - lo) : -96; }
+#if TB_CLASSIC
 enum { SKK_CREAM, SKK_BLACK };
 __attribute__((minsize)) static void sk_knob(int32_t cx, int32_t cy, int32_t r, int32_t a, int style)
 {
@@ -205,9 +215,11 @@ __attribute__((minsize)) static void sk_toggle(int32_t cx, int32_t cy, int pos)
         sk_disc(cx, ey, 2, RGB(255, 255, 255), RGB(140, 140, 144), 16);
     }
 }
+#endif  /* TB_CLASSIC */
 
 /* ------------------------------------------------------------------ view state */
 #define SK_NONE 0xFFu
+#if TB_CLASSIC
 typedef struct {                          /* bands 0..1: top strip, logo, knob row, jack block */
     uint8_t model, wave, k[6], act[4];
     uint8_t pop_id; char pop[16];
@@ -220,15 +232,19 @@ typedef struct {                          /* bands 1..3: the middle band (panel 
     uint8_t steps[16], ncur, nplay, grid;
     uint8_t ext;                          /* v1.4: following the MIDI clock (TEMPO shows EXT and the host's tempo) */
 } sk_mid_t;
+#endif  /* TB_CLASSIC */
 typedef struct {                          /* bands 3..5: keyboard section */
     uint8_t model;
     uint16_t keyled;
     uint8_t leds;
 } sk_low_t;
 enum { SKL_ACC = 1, SKL_SLD = 2, SKL_DOWN = 4, SKL_UP = 8, SKL_SECA = 16, SKL_SECB = 32, SKL_RUN = 64, SKL_NORMAL = 128 };
+#if TB_CLASSIC
 static sk_top_t sk_top SK_BSS, sk_top_shown SK_BSS;
 static sk_mid_t sk_mid SK_BSS, sk_mid_shown SK_BSS;
+#endif  /* TB_CLASSIC */
 static sk_low_t sk_low SK_BSS, sk_low_shown SK_BSS;
+#if TB_CLASSIC
 static uint8_t sk_valid SK_BSS;
 
 static const uint8_t SK_TOPK[6] = {TBK_TUNE, TBK_CUTOFF, TBK_RESO, TBK_ENVMOD, TBK_DECAY, TBK_ACCENT};
@@ -450,8 +466,10 @@ __attribute__((noinline, minsize)) static void sk_paint_mid(const sk_mid_t *m)
         sk_textc(120, 102, &SKF_S, m->msg, SK_WHITE);
     }
 }
+#endif  /* TB_CLASSIC */
 /* the keyboard section: one octave, its LEDs, the left column and TIME MODE */
 static const uint8_t SK_WHITE_SEMI[8] = {0, 2, 4, 5, 7, 9, 11, 12};
+#if TB_CLASSIC
 static const uint8_t SK_BLACK_SEMI[5] = {1, 3, 6, 8, 10};
 static const uint8_t SK_BLACK_POS[5] = {0, 1, 3, 4, 5};         /* the black key sits right of this white key */
 __attribute__((minsize)) static void sk_paint_low(const sk_low_t *l)
@@ -559,3 +577,4 @@ __attribute__((minsize)) static void sk_present(void)
     for (b = 0; b < 6u && n < 2u; b++)
         if (sk_pending & (1u << b)) { sk_paint_bands(1u << b); sk_pending &= ~(1u << b); n++; }
 }
+#endif  /* TB_CLASSIC */

@@ -1,0 +1,218 @@
+[
+ {
+  "name": "cutoff",
+  "frame": "78e408b1081701e890d184c41658052e8607c49eb5c614192502ff77ada56b9e.jpg",
+  "what": "right fingers on CUTOFF",
+  "ecc": 0.9957,
+  "affine": [
+   [
+    1.00437,
+    -4e-05,
+    -0.36603
+   ],
+   [
+    2e-05,
+    1.001,
+    0.4597
+   ]
+  ]
+ },
+ {
+  "name": "cutoff2",
+  "frame": "bb88ba421f2711a80924fa037dabaed5cabfe9d03b18cc5251ef5013029586ea.jpg",
+  "what": "right hand gripping CUTOFF (Hans's approved A)",
+  "ecc": 0.9958,
+  "affine": [
+   [
+    1.00632,
+    0.00012,
+    -0.83249
+   ],
+   [
+    1e-05,
+    1.00711,
+    1.00375
+   ]
+  ]
+ },
+ {
+  "name": "res",
+  "frame": "04ab96532a8a21882a529d74831da182c364616abb6b9c62239f61b9d63c1ead.jpg",
+  "what": "right arm stretched to RESONANCE",
+  "ecc": 0.9958,
+  "affine": [
+   [
+    1.00352,
+    0.0003,
+    -0.63297
+   ],
+   [
+    -0.00019,
+    0.99975,
+    0.31051
+   ]
+  ]
+ },
+ {
+  "name": "env",
+  "frame": "28ec64beee590f952a2a090bbdf4ebb5c7019af65a711f0ffdbb78ddca2534e5.jpg",
+  "what": "right fingers on ENV MOD",
+  "ecc": 0.9922,
+  "affine": [
+   [
+    1.00533,
+    0.00071,
+    -0.5606
+   ],
+   [
+    9e-05,
+    1.00867,
+    0.55247
+   ]
+  ]
+ },
+ {
+  "name": "accent",
+  "frame": "158dafdb58a2c1b6565e1e7b1b7f37b65869eec4c48079c98212961ef9db4687.jpg",
+  "what": "right hand down on the lower row (ACCENT / DECAY)",
+  "ecc": 0.993,
+  "affine": [
+   [
+    1.00641,
+    0.00077,
+    0.07299
+   ],
+   [
+    -0.00012,
+    1.00741,
+    0.07677
+   ]
+  ]
+ },
+ {
+  "name": "both",
+  "frame": "c7f8ae2fa2e3b3f431749565b64acdb12027f1494165ed6a82c903137f6c08a2.jpg",
+  "what": "both hands on knobs (Hans's approved B)",
+  "ecc": 0.9952,
+  "affine": [
+   [
+    1.00314,
+    -0.00011,
+    0.08581
+   ],
+   [
+    8e-05,
+    1.00676,
+    0.53246
+   ]
+  ]
+ },
+ {
+  "name": "keys1",
+  "frame": "838d97a5009ff3473e949e41407406209bace6fd546e61a73199e326fdf82431.jpg",
+  "what": "fill: both hands on the step keys",
+  "ecc": 0.9955,
+  "affine": [
+   [
+    1.00203,
+    0.00045,
+    -0.51307
+   ],
+   [
+    0.00059,
+    1.01247,
+    -0.94686
+   ]
+  ]
+ },
+ {
+  "name": "keys2",
+  "frame": "e491e6f61238a862f4a22e838a874ff252ce056a0e68e2f17d95ed02a152fe43.jpg",
+  "what": "fill: right hand up over the keys",
+  "ecc": 0.9969,
+  "affine": [
+   [
+    0.99892,
+    -0.00017,
+    0.28269
+   ],
+   [
+    2e-05,
+    0.99683,
+    0.76054
+   ]
+  ]
+ },
+ {
+  "name": "keys3",
+  "frame": "8c24df051dd2244fa6aaebf00ce33fa34c54ddad4520a75359efc4d473ff6af2.jpg",
+  "what": "fill: right hand pressing further left (replaces the drifted C)",
+  "ecc": 0.9962,
+  "affine": [
+   [
+    0.9972,
+    0.00015,
+    -0.40385
+   ],
+   [
+    -9e-05,
+    1.00843,
+    -0.18668
+   ]
+  ]
+ },
+ {
+  "name": "fist_r",
+  "frame": "00c135e8dd53e06d6aeebadf8a1d0b36885a6b61190a4bc875688f05c8683e9a.jpg",
+  "what": "right fist pump, left hand on the keys (Hans's approved D)",
+  "ecc": 0.9822,
+  "affine": [
+   [
+    0.99765,
+    0.00201,
+    -0.10714
+   ],
+   [
+    0.00253,
+    1.01703,
+    -2.9929
+   ]
+  ]
+ },
+ {
+  "name": "fist_l",
+  "frame": "d20e10d701cbeb50d0dc867c25115be515d4e154b20e059d3f3e2dc13714e38f.jpg",
+  "what": "left fist pump",
+  "ecc": 0.9783,
+  "affine": [
+   [
+    1.00369,
+    0.00193,
+    -0.95142
+   ],
+   [
+    -0.0002,
+    1.00853,
+    0.50965
+   ]
+  ]
+ },
+ {
+  "name": "idle",
+  "frame": "245b837df7da2a29cb7f79b4e1d35324feee05e4ed148549af9a96c1bfd8bd0d.jpg",
+  "what": "idle: hands back, resting",
+  "ecc": 0.9947,
+  "affine": [
+   [
+    1.00355,
+    -8e-05,
+    0.06555
+   ],
+   [
+    -3e-05,
+    1.00464,
+    0.78413
+   ]
+  ]
+ }
+]

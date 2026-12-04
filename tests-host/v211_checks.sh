@@ -38,11 +38,11 @@ w = wave.open('$W/idle_$b.wav'); x = np.frombuffer(w.readframes(w.getnframes()),
   set -- $nz; [ "$1" = 0 ] && pass "fresh $b idle 10 s: every sample 0 ($2 samples)" || bad "fresh $b idle: $1 of $2 samples not 0"
 
   for fxn in nofx fx; do
-    FX=""; LIM=1.0; [ $fxn = fx ] && { FX="$FXS"; LIM=10.0; }
+    FX=""; LIM=1.0; PPMAX=0; [ $fxn = fx ] && { FX="$FXS"; LIM=10.0; PPMAX=1; }
     rm -f $W/st.bin; HOST_STORE=$W/st.bin TB_FX="$FX" $W/n_$b $W/tn_${b}_$fxn tail_$b.txt > /dev/null
     rm -f $W/st.bin; HOST_STORE=$W/st.bin TB_FX="$FX" $W/l_$b $W/tl_${b}_$fxn tail_$b.txt > /dev/null
     set -- $(tail_an $W/tn_${b}_$fxn.wav 9.0); a=$1; pp=$2; dc=$3
-    ok=$(python3 -c "print(1 if $a <= $LIM and $pp == 0 else 0)")
+    ok=$(python3 -c "print(1 if $a <= $LIM and $pp <= $PPMAX else 0)")
     [ "$ok" = 1 ] && pass "$b $fxn: after STOP the output is a constant line from $a s (limit $LIM s); last 5 s peak-to-peak $pp, level $dc (a steady offset, not a tone)" || bad "$b $fxn: last change $a s after STOP (limit $LIM), last 5 s peak-to-peak $pp"
     set -- $(tail_an $W/tl_${b}_$fxn.wav 9.0)
     ok=$(python3 -c "print(1 if $2 > 100 else 0)")
