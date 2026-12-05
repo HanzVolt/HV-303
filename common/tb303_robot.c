@@ -343,7 +343,9 @@ static void rb_texts(void)                      /* our text, in the picture's pl
         t = rbp.t[2]; s_cpy(t, "BPM: "); u2s(t + s_len(t), (int)(b10 / 10u)); s_cat(t, "."); u2s(t + s_len(t), (int)(b10 % 10u));
     }
     if (ui_msg) { for (i = 0; i < 19u && ui_msg[i]; i++) rbp.t[3][i] = ui_msg[i]; rbp.t[3][i] = 0; return; }   /* (messages: the footer) */
-    t = rbp.t[3]; s_cpy(t, "GEN: "); s_cat(t, tbr.glock ? TBR_GNAME[tbr.glock - 1u] : "AUTO");   /* v2.2.6: GENRE lock (yellow when locked) */
+    t = rbp.t[3];
+    if (tbr.glock) { s_cpy(t, "GEN: "); s_cat(t, TBR_GNAME[tbr.glock - 1u]); }   /* v2.2.6: yellow when locked; AUTO keeps PTN: so it does not overlap P15 */
+    else s_cpy(t, "PTN:");
     t = rbp.t[4]; s_cpy(t, "P"); u2s(t + 1, (int)tbs.cur_pat + 1);
     t = rbp.t[5]; s_cpy(t, "TRK: "); if (tbr.track < 10u) s_cat(t, "0"); u2s(t + s_len(t), (int)tbr.track);
     t = rbp.t[6]; s_cpy(t, "FILT: "); u2s(t + s_len(t), (int)kn[TBK_CUTOFF]);
