@@ -11,8 +11,8 @@ mkdir -p logs images
 mkdir -p "$TMPDIR" "$V22C_DIR"
 export TMPDIR V22C_DIR
 R=release; D=$(TZ=America/New_York date +%Y%m%d); DT=$(TZ=America/New_York date "+%-d %b %Y")
-export TB303_VER=2.2.6-3030
-V=v2.2.6   # (v2.2.6: the SETUP plate shows the whole version, v2.2.6-3030, when it fits (tb_title ladder); file names carry v2.2.6 and the date)
+export TB303_VER=2.2.7-3030
+V=v2.2.7   # (v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
 FM1_ID=FM-1_3030; SMK_ID="SMK-37 Elite_3030"
 case "$(cd $R 2>/dev/null && pwd -P)" in /workspace/hv303-v2/*) echo "refusing to write into the v2.0 tree"; exit 1;; esac   # (v2.1 / v2.1.1: this worktree's own release/ only)
 rm -rf $R/fm1 $R/smk37 $R/logs; mkdir -p $R/fm1 $R/smk37 $R/logs renders/dsp

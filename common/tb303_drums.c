@@ -562,6 +562,17 @@ __attribute__((noinline)) static void tbd_voice_run(tbd_voice_t *v, int32_t *bus
     }
     v->frac = frac; v->cnt = cnt; v->s0 = s0; v->s1 = s1; v->gq = gq;
 }
+/* v2.2.7 RADIO DRUM MIX (RADIO only: everything here is gated on tb_comp_force, so normal play is bit-identical to v2.2.6). The drum bus gets TBR_DG (+6 dB)
+ * after DRIVE and then the same cubic soft clip as DRIVE, scaled so that its peak is the ceiling c (K = 1.5 c); the 303 is trimmed TBR_T303 (-2 dB) after the
+ * comp (the comp and its ride see the untrimmed 303); the pad is trimmed TBR_TPAD (-3 dB); the ceiling's head is TBC_RADIO_HEAD 4500 for every style (c = 22300). */
+#define TBR_DG 8192                              /* Q12: x2 = +6.02 dB on the drum bus */
+#define TBR_T303 3254                            /* Q12: -2.0 dB on the 303 (after the comp) */
+#define TBR_TPAD 2900                            /* Q12: -3.0 dB on the pad */
+#ifndef TBC_CEIL
+#define TBC_CEIL 26800                           /* the 303 side's ceiling with COMP on (-1.74 dBFS sample peak: about -1.2 dBTP measured) */
+#endif
+static uint8_t tb_comp_force;                    /* RADIO: the comp (and the ride) are on whatever the setting says; hand-back clears it */
+static int16_t tbc_extra;                        /* subtracted from TBC_CEIL; RADIO sets TBC_RADIO_HEAD for the show, 0 otherwise */
 /* the whole drum bus for one half: the voices, hit by hit at their offsets, then DRIVE. Runs on core 1 (or core 0
  * when core 1 is off / late). Scored on its own line (ds-tools/ref_score_tb303.py drums_mix). */
 __attribute__((noinline)) static void drums_mix(int32_t *bus, uint32_t n)
@@ -583,6 +594,16 @@ __attribute__((noinline)) static void drums_mix(int32_t *bus, uint32_t n)
             if (x < -49152) x = -49152;
             x2 = ((x >> 1) * (x >> 1)) >> 13;    /* x^2 / 2^15 */
             bus[l] = x - ((((x2 * (x >> 4)) >> 11) * 4855) >> 15);   /* x - x^3 / (3 K^2), K = 1.5: 32-bit */
+        }
+    }
+    if (tb_comp_force) {                         /* v2.2.7 RADIO: +6 dB, then the DRIVE curve scaled to the ceiling (peak c, K = 1.5 c) */
+        int32_t K = (TBC_CEIL - (int32_t)tbc_extra) * 3 / 2, kq = (int32_t)(1073741824u / (uint32_t)K);
+        for (l = 0; l < n; l++) {
+            int32_t x = (bus[l] * TBR_DG) >> 12, a, a3;
+            if (x > K) x = K;
+            if (x < -K) x = -K;
+            a = (x * kq) >> 15; a3 = (((a * a) >> 15) * a) >> 15;      /* Q15 of K: a - a^3 / 3 */
+            bus[l] = ((a - a3 / 3) * K) >> 15;
         }
     }
 }
@@ -643,7 +664,6 @@ static void tbd_end(uint32_t n)
 #endif
 #define TBC_GATE 1200                            /* mean |303| below this (-28.7 dBFS): the ride holds */
 static struct { int32_t pe, g, m, gl; uint32_t k; } tbc_s = {0, 32767, 0, 4096, 32767};
-static uint8_t tb_comp_force;                    /* RADIO: the comp (and the ride) are on whatever the setting says; hand-back clears it */
 static inline __attribute__((always_inline)) int32_t tbc_l2(uint32_t v)   /* log2(v) in Q8 (v >= 1), error < 0.01 octave */
 {
     uint32_t n = 31u - (uint32_t)__builtin_clz(v), m = (v << (31u - n) >> 23) & 255u;
@@ -662,12 +682,8 @@ __attribute__((noinline)) static int32_t tbc_curve(int32_t pe)   /* Q15 gain for
     if (!rf) return 32767 >> ri;
     return (int32_t)(tb_exp2f((uint32_t)(256 - rf) << 8) >> (ri + 2));
 }
-#ifndef TBC_CEIL
-#define TBC_CEIL 26800                           /* the 303 side's ceiling with COMP on (-1.74 dBFS sample peak: about -1.2 dBTP measured) */
-#endif
-#define TBC_GOA_HEAD 1500                        /* v2.2.5: ~0.5 dB more ceiling headroom, GOA only */
-#define TBC_RADIO_HEAD 3000                      /* v2.2.6: ~1 dB more ceiling, every RADIO style (the drum boost) */
-static int16_t tbc_extra;                        /* subtracted from TBC_CEIL; RADIO sets TBC_RADIO_HEAD for the show, 0 otherwise */
+#define TBC_GOA_HEAD 0                           /* v2.2.7: GOA's extra half dB (v2.2.5, 1500) is part of the common head now */
+#define TBC_RADIO_HEAD 4500                      /* v2.2.7: ceiling 22300 (-3.7 dBFS) for every RADIO style (v2.2.6: 3000, GOA 4500) */
 #define TBC_KNEE 2048
 /* COMP on: what is left of the ceiling after the drums goes to the 303 (and pad / FX): a soft knee, then a hold. The drums are never touched (d is added after). */
 static inline __attribute__((always_inline)) int32_t tbc_cap(int32_t x, int32_t d)
@@ -690,6 +706,7 @@ __attribute__((noinline)) static void tb_comp(int32_t *out, uint32_t n, int ride
         gt = (int32_t)tbc_s.k;
         if (gt < tbc_s.g) tbc_s.g -= (tbc_s.g - gt) >> 7; else tbc_s.g += ((gt - tbc_s.g) >> 12) + (tbc_s.g < gt);
         out[2u * i] = (int32_t)(((int64_t)x * tbc_s.g) >> 15);
+        if (ride) out[2u * i] = (out[2u * i] * TBR_T303) >> 12;   /* v2.2.7 RADIO: the 303 -2 dB after the comp (the follower and the ride above saw the untrimmed 303) */
         tbc_s.m += ((a << 8) - tbc_s.m) >> 15;
         if ((i & 255u) == 255u) {                /* 5.8 ms: the ride */
             int32_t m = tbc_s.m >> 8, tg = 4096;
@@ -748,6 +765,7 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
             int32_t p = 0;
             if (pads) {                                  /* v1.7: pad bus; v2.2: under the kick as deep as the 303, and PAD DUCK */
                 p = tbp_bus[i];
+                if (tb_comp_force) p = (p * TBR_TPAD) >> 12;   /* v2.2.7 RADIO: the pad -3 dB */
                 if (tbx.duck) p = (p * (32767 - tbx.duck)) >> 15;
                 if (pdr) {
                     int32_t a = (o < 0 ? -o : o) << 8, f;
