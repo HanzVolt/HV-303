@@ -119,7 +119,7 @@ static struct {
     uint8_t glock, gchg, ride, dlow0, dlow1, dhat0, dhat1; /* v2.2.6: GENRE lock (0 AUTO, 1..5), phrase-change queued, GOA ride bars (16/24), layer-dropout windows (bar in the section, [0,1)) */
     uint32_t drng;                               /* v2.2.6 GOA: arcs, 16/24-bar rides, locked-GOA PHRYG DOM, layer dropouts (the other streams stay as in v2.2.5) */
     uint32_t frng;                               /* v2.2.6: auto pad feel, own stream */
-    uint8_t live, tmsg;                          /* v2.2.6: this track is lively; hold the feel banner over a same-tick MODEL message */
+    uint8_t live, tmsg, prid;                    /* v2.2.6: this track is lively; hold the feel banner over a same-tick MODEL message; TONE/MOTION ride length (8 or 16 bars) */
     uint8_t mix, nxg, nxarc, planned, mc0, me0;  /* v2.2.6 skip/gchg mix: bars left, planned genre/arc, cutoff and energy at the mix start */
 } tbr V22_BSS;
 #include "tb303_zone.h"                          /* v2.2: SAFE / EXTREME-GOOD / HARSH / LOUD per model x RESO x CUTOFF (2 bits a cell) */
@@ -440,6 +440,27 @@ static int tbr_lively(uint32_t pid, int w)       /* v2.2.6: looser EVERY (bar or
     }
     return w;
 }
+/* v2.2.6: on a lively track, TONE and MOTION ride up over the last 8 or 16 bars of a BUILD or BREAK into the drop, and hold the peak for the drop's first 8 bars. */
+static int tbr_padride(uint32_t pid, int w)
+{
+    uint32_t q = pid - PG_PAD1 * 4u, pos, left, win, num, den, st;
+    int add, hi;
+    if (!tbr.live || (q != 12u && q != 14u)) return w;
+    win = tbr.prid ? tbr.prid : 8u;
+    pos = (uint32_t)(tbr.bar - tbr.sbar);
+    left = tbr.slen > pos ? (uint32_t)tbr.slen - pos : 0u;
+    st = tbd.cnt ? (tbd.cnt - 1u) & 15u : 0u;
+    if (tbr.sec == TBR_DROP && pos < 8u) num = den = 1u;          /* hold the peak into the drop */
+    else if ((tbr.sec == TBR_BUILD || tbr.sec == TBR_BREAK) && left <= win && win) {
+        den = win * 16u;
+        num = (win - left) * 16u + st;
+        if (num > den) num = den;
+    } else return w;
+    add = (int)((q == 12u ? 24u : 36u) * num / (den ? den : 1u));   /* TONE +0..24, MOTION +0..36 */
+    hi = q == 14u ? 100 : 127;
+    w += add;
+    return w > hi ? hi : w;
+}
 static int tbr_feel(uint32_t pid, int w)         /* the lane's want with the pad's feel (pid: the pad lanes only, GHOST pages 1..4) */
 {
     const tbr_feel_t *f = &TBR_FEEL[tbr.pf - 1u];
@@ -487,6 +508,7 @@ __attribute__((noinline, minsize)) static void tbr_lanes(uint32_t st, int bar_li
         want = ln->lo + (int)(((uint32_t)(ln->hi - ln->lo) * f + 63u) / 127u);
         if (tbr.pf && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_feel(ln->pid, want);   /* v2.2.3 K8 */
         if (tbr.on && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_use_live() ? tbr_lively(ln->pid, want) : tbr_calm(ln->pid, want);
+        if (tbr.on && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_padride(ln->pid, want);   /* lively TONE/MOTION into a drop (also on an ACID build, where the rest of lively is break-only) */
         cur = param_get(tbr_pp(l)->id);
         if (l == TBR_L_RES) { want = tbr_reso(want, st); if (cur > tbr_ceil(st)) mx = 4u; }   /* (over the ceiling: down 4 a 16th; 70 -> 58 in 3) */   /* shrill guard (a hand on the knob skipped this lane above) */
         d = want - cur;
@@ -818,6 +840,7 @@ __attribute__((noinline, minsize)) static void tbr_section(void)          /* a s
     s = c >> 2;
     tbr.sec = (uint8_t)s; tbr.sbar = tbr.bar; tbr.slen = (uint16_t)(4u << (c & 3u)); tbr.ai++;
     if ((s == TBR_INTRO || s == TBR_OUTRO) && tbr.slen < 16u) tbr.slen = 16;   /* v2.2.6: intros and outros are at least 16 bars */
+    if (tbr.live && (s == TBR_BUILD || s == TBR_BREAK)) tbr.prid = (uint8_t)(8u + 8u * tbr_fn(2));   /* 8 or 16 bar TONE/MOTION ride into the drop, own stream */
     tbr_roll(SRC_SEC);
 #if TBR_HOUSE
     if (tb_evo_ready) tb_evo_shadow.len = 16;            /* (the build's shortened loop ends on the downbeat) */
