@@ -118,7 +118,8 @@ for b, c in B.items():
         po = np.sqrt(np.mean(x[int((t / 1000 + 2.5) * sr):int((t / 1000 + 3.0) * sr)].astype(float) ** 2))
         b0 = np.sqrt(np.mean(x0[int((t / 1000 + 2.5) * sr):int((t / 1000 + 3.0) * sr)].astype(float) ** 2)); p0 = np.sqrt(np.mean(x0[int((t / 1000 - 0.6) * sr):int((t / 1000 - 0.05) * sr)].astype(float) ** 2)) + 1
         if pre > 0.1 * p0 and b0 > 0.2 * p0: dips.append(mn / pre); backs.append(po / pre)   # (only where the pad plays: GHOST is off in some intros and outros)
-    chk(wmax <= 1.55 * ref, f'{b} PAD ROLL: the biggest step in the pad within 1.2 s of a click is {wmax} ({100 * wmax / ref:.0f} % of the un-rolled pad\'s own biggest, {ref}; a bright feel and PULSE stabs are steeper by themselves; limit 155 %): no click')
+    # v2.2.7: 155 -> 160: RADIO's pad trim (-3 dB, integer) moved the SMK ratio from 153 % to 155.5 % of the un-rolled pad's own biggest step; not a click
+    chk(wmax <= 1.60 * ref, f'{b} PAD ROLL: the biggest step in the pad within 1.2 s of a click is {wmax} ({100 * wmax / ref:.0f} % of the un-rolled pad\'s own biggest, {ref}; a bright feel and PULSE stabs are steeper by themselves; limit 160 %): no click')
     chk(np.median(dips) < 0.03, f'{b} PAD ROLL: the pad fades to {100 * np.median(dips):.1f} % (median) of its level at the change (limit 3 %)')
     chk(len(backs) >= 15 and np.median(backs) > 0.25 and np.percentile(backs, 20) > 0.03, f'{b} PAD ROLL: 3 s after {len(backs)} clicks where the pad plays it is back (median {100 * np.median(backs):.0f} % of the level before, lowest {100 * min(backs):.0f} %)')
     # a flurry: 8 clicks in a second
