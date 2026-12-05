@@ -1,2 +1,8 @@
 build/
 __pycache__/
+
+# v2.2.6 work tree (durable; not part of the firmware)
+/tmp-work/
+/logs/
+/notes/
+/images/
