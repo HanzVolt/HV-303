@@ -9,7 +9,7 @@ R=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d /tmp/rbfilm.XXXX)
 "$R/common/sync.sh" > /dev/null
 cp -r "$R/$BD/firmware" "$R/$BD/tests" "$T/"
 python3 "$R/tools/robot_host_spi.py" "$T/tests/host.c"
-cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2-3030\" $([ $BD = smk37 ] && echo -DBOARD_SMK37=1) -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $T/smk $T/firmware/src/volt.c -lm
+cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.5-3030\" $([ $BD = smk37 ] && echo -DBOARD_SMK37=1) -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o $T/smk $T/firmware/src/volt.c -lm
 if [ $BD = fm1 ]; then K="12 7 0 1"; else K="16 10 4 5"; fi; set -- $K
 printf "300 btn $1\n2000 btndown $2\n2600 btnup $2\n3000 btn $3\n3200 btn $4\n$END end\n" > $T/show.txt
 HOST_STORE= RB_C1_ROWS=${RB_C1_ROWS:-6} RADIO_LOG=$T/radio.log RV_PIPE=$T/film.mkv $T/smk $T/f $T/show.txt 30 2>&1 | tee $T/all.log | grep -E "^(SPI|robot):" | tee $T/stats.txt

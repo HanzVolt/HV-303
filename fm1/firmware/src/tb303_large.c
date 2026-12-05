@@ -262,7 +262,7 @@ typedef struct {
 } lg_cell_t;
 typedef struct { char title[30]; uint8_t bassline; } lg_hdr_t;                         /* band 0 */
 typedef struct { uint8_t dflook, w[4]; lg_cell_t c[4]; } lg_cells_t;                    /* bands 0..3 */
-typedef struct { char model[12], msg[30], popn[16], pop[16]; uint16_t bpm; uint8_t ext, df, gate; int8_t trn;   /* v2.2: trn = the KEY plate (UX4) */
+typedef struct { char model[12], msg[30], popn[16], pop[16], hint[26]; uint16_t bpm; uint8_t ext, df, gate; int8_t trn;   /* v2.2: trn = the KEY plate (UX4) */
                  uint8_t live, radio, vfr; tbr_vis_t v; } lg_band_t;   /* bands 3..4; v2.2 LIVE chips (bit 7 LIVE, 0 303, 1 DRUMS, 2 GHOST, 3 THROW, 4 FROZEN),
                                                                          RADIO (v: the tbrv snapshot, seq 0; vfr: the core-1 frame shown, TBR_VIS_C1) */
 typedef struct { uint8_t x0x, play, cur, steps[16]; uint16_t keyled; } lg_low_t;      /* bands 4..5 */
@@ -512,11 +512,15 @@ __attribute__((minsize)) static void lg_paint_band(const lg_band_t *b)
         lg_plate(112, 126, 238, 170);
         lg_bm(x, 133, &LGW_DEVIL, LG_DFRED);
         lg_disc(P16(x) + LG_GATE_DX16, LG_GATE_CY16, LG_GATE_R16, b->gate ? LG_GATE_ON : LG_MEG_OFF);   /* Gate LED in the "e" */
-        if (!b->trn) lg_bm(232 - LGW_DFBL.adv, 157, &LGW_DFBL, LG_INK);   /* (transposed: the KEY plate takes this line) */
+        if (!b->trn) {                                              /* (transposed: the KEY plate takes this line) */
+            if (b->hint[0]) lg_textc(P16(175), 157, &LGF_BC14, b->hint, LG_INK);   /* v2.2.5: the hint line, centred in the plate */
+            else lg_bm(232 - LGW_DFBL.adv, 157, &LGW_DFBL, LG_INK);
+        }
     } else {
         lg_bm(236 - LGW_HV303.adv, 132, &LGW_HV303, LG_INK);
         sk_fill(124, 154, 112, 1, LG_INK);
-        lg_bm(236 - LGW_CC.adv, 158, &LGW_CC, LG_INK);
+        if (b->hint[0]) lg_text(236 - lg_tw(&LGF_BC14, b->hint), 157, &LGF_BC14, b->hint, LG_INK);   /* v2.2.5: the hint line where "Computer Controlled" was */
+        else lg_bm(236 - LGW_CC.adv, 158, &LGW_CC, LG_INK);
     }
     if (b->trn) {                                                   /* v2.2 (UX4): the key is not the pattern's own: always shown */
         char t[12];
@@ -636,14 +640,8 @@ __attribute__((noinline, minsize)) static void lg_build(void)
     const tb_param_t *pp;
     memset(&lg_h, 0, sizeof lg_h); memset(&lg_c, 0, sizeof lg_c); memset(&lg_b, 0, sizeof lg_b); memset(&lg_l, 0, sizeof lg_l);
     if (tbs.running && tbs.play_step < 16u) sk_step_code(p, tbs.play_step, &playcode, &pe);
-    /* header: the page plate ("STEP EDIT 4/16 P1": the cursor), "Bass Line" in ORIGINAL where it fits */
-    tb_title(b, sk_ext());
-    if (ui_page == PG_STEP) {
-        char t[48];
-        s_cpy(t, "STEP EDIT "); u2s(t + s_len(t), (int)ui_cursor + 1); s_cat(t, "/"); u2s(t + s_len(t), (int)tb_len(p)); s_cat(t, b + 9);
-        if (3 + lg_tw(&LGF_LB14, t) + 10 > 237) s_cpy(t, t + 5);  /* (the widest, "STEP EDIT 16/16 REC P16 EXT": "EDIT 16/16 ...") */
-        s_cpy(b, t);
-    }
+    /* header: the page plate ("EDIT NOTES 4/16 P1": the cursor), "Bass Line" in ORIGINAL where it fits */
+    tb_title(b, sk_ext());                      /* (v2.2.5: STEP EDIT's "EDIT NOTES 4/16" is made there too) */
     sk_cpy(lg_h.title, b, sizeof lg_h.title);
     lg_h.bassline = (uint8_t)!df;
     /* the four controls */
@@ -710,6 +708,7 @@ __attribute__((noinline, minsize)) static void lg_build(void)
         lg_b.vfr = tbr_vis_frame;                    /* (core 1 counts its frames from 1: a new one repaints the band) */
 #endif
     }
+    tb_hint(lg_b.hint);                          /* v2.2.5: what SEL / REC do on this page */
     if (ui_msg) sk_cpy(lg_b.msg, ui_msg, sizeof lg_b.msg);
     else if (ui_pop_id && !tbrv.on && (pp = param_find((uint8_t)(ui_pop_id - 1u))) != 0 && pp->id != TBX_TEMPO) {
         int on = 0;
@@ -723,7 +722,7 @@ __attribute__((noinline, minsize)) static void lg_build(void)
         sk_drum_steps(lg_l.steps, ui_page == PG_DSTEP);
         if (tbs.running) lg_l.play = (uint8_t)tbd.pos;
         if (ui_page == PG_DSTEP) lg_l.cur = ui_dstep;
-    } else if ((ui_page >= PG_STEP && ui_page <= PG_GEN3) || ui_page == PG_SEQ || ui_sec == SEC_LIVE) {   /* v2.2 (UX1): the 303 pattern */
+    } else if ((ui_page >= PG_GEN1 && ui_page <= PG_STEP) || ui_page == PG_SEQ || ui_sec == SEC_LIVE) {   /* v2.2 (UX1): the 303 pattern */
         uint8_t cd, pq;
         lg_l.x0x = 2;
         for (i = 0; i < 16; i++) { sk_step_code(p, (uint32_t)i, &cd, &pq); lg_l.steps[i] = cd; }
@@ -799,7 +798,7 @@ __attribute__((minsize)) static void lg_fit_check(void)
                     if (v >= 0) param_set(pp, v);
                     sk_build(); lg_build(); n++;
                     if (!lg_cell_fits(&lg_c.c[i], lg_c.w[i], lg_c.dflook, why)) {
-                        bad++; if (bad <= 40u) printf("fit: FAIL page %u \"%s\" model %u cell %u (w %u): %s \"%s\" / \"%s\"\n", pg, PG_TITLE[pg], m, i, lg_c.w[i], why, lg_c.c[i].lab, lg_c.c[i].val);
+                        bad++; if (bad <= 40u) printf("fit: FAIL page %u \"%s\" model %u cell %u (w %u): %s \"%s\" / \"%s\"\n", pg, PG_NAME[pg], m, i, lg_c.w[i], why, lg_c.c[i].lab, lg_c.c[i].val);
                     }
                     if (lo < 0) break;
                 }
@@ -828,11 +827,43 @@ __attribute__((minsize)) static void lg_fit_check(void)
             if (!lg_cell_fits(&c, 60, 0, why)) { bad++; printf("fit: FAIL SYSTEM read-out \"%s\" (%s)\n", RO[i], why); }
         }
     }
-    for (pg = 0; pg < PG_N; pg++) {                  /* page plates (worst case: REC P16 EXT) leave the plate on screen */
+    {   /* v2.2.5: every page plate in every state (stopped / playing / REC, pattern, lane, unsaved, EXT, on / off / frozen / break) is drawn whole on the plate */
         char b[48];
-        ui_page = (uint8_t)pg; ui_rec = 1; tb_bank.cur = 15; tbs.cur_pat = 15;
-        tb_title(b, 1); n++;
-        if (lg_tw(&LGF_LB14, b) < 0 || 3 + lg_tw(&LGF_LB14, b) + 10 > 238) { bad++; printf("fit: FAIL title \"%s\"\n", b); }
+        uint32_t m2, pat, l, e, v, u, wmax = 0;
+        char worst[48] = "";
+        tb_pat_t *pt = ui_pat();
+        pt->len = 16; ui_cursor = 15;
+        for (pg = 0; pg < PG_N; pg++) for (m2 = 0; m2 < 3; m2++) for (pat = 0; pat < 16; pat++) for (l = 0; l < 8; l++) for (e = 0; e < 2; e++) for (v = 0; v < 3; v++) for (u = 0; u < 2; u++) {
+            int32_t w;
+            ui_page = (uint8_t)pg; ui_rec = m2 == 2; tbs.running = m2 >= 1; tb_bank.cur = (uint8_t)pat; tbs.cur_pat = (uint8_t)pat; ui_dlane = (uint8_t)l; ui_unsaved = (uint8_t)u;
+            tbd_set.on = tbd_set.drift = (uint8_t)(v & 1); tbd.brk = (uint8_t)v; kn[TBK_MODEL] = (uint8_t)(v & 1); tbp_set.on = (uint8_t)(v & 1); tbg_have = 1; tbg_frz = (uint8_t)(v == 2u);
+            tbg_deg = (uint8_t)l; tbg_e.color = (uint8_t)(pat % 6u); tb_gen.scale = (uint8_t)((pat + l) % TBS_N); tb_gen.root = (uint8_t)(pat % 12u);
+            tbfx_set.mix = (uint8_t)(v & 1 ? 64 : 0); tbfx_set.s303 = (uint8_t)(v == 2u ? 40 : 0); tbfx_set.eq_on = (uint8_t)(v & 1);
+            ui_cursor = (uint8_t)(pat == 15 ? 15 : pat);  pt = ui_pat(); pt->len = 16;
+            tb_title(b, (int)e); n++;
+            w = lg_tw(&LGF_LB14, b);
+            if (w > (int32_t)wmax) { wmax = (uint32_t)w; s_cpy(worst, b); }
+            if (w < 0 || 3 + w + 10 > 238) { bad++; if (bad < 40u) printf("fit: FAIL title \"%s\"\n", b); }
+        }
+        printf("fit: widest page plate over every state: %u px, \"%s\" (the plate may reach 228)\n", wmax, worst);
+        ui_rec = 0; tbs.running = 0; tb_bank.cur = 0; tbs.cur_pat = 0; ui_unsaved = 0; ui_dlane = 0; tbd.brk = 0; tbg_frz = 0; tbp_set.on = 0; tbd_set.on = 1; tbd_set.drift = 0; kn[TBK_MODEL] = 0; ui_cursor = 0; ui_dlane = 0;
+        tbfx_set.mix = 0; tbfx_set.s303 = 0; tbfx_set.eq_on = 0;
+    }
+    {   /* v2.2.5: every hint line (both models, REC, EVOLVE, scene) is whole glyphs and fits the Devil Fish plate (116 px) */
+        char h[40];
+        uint32_t mo, rc, ev, ed, hmax = 0;
+        char hw[40] = "";
+        for (pg = 0; pg < PG_N; pg++) for (mo = 0; mo < 2; mo++) for (rc = 0; rc < 2; rc++) for (ev = 0; ev < 2; ev++) for (ed = 0; ed < 2; ed++) {
+            int32_t w;
+            ui_page = (uint8_t)pg; kn[TBK_MODEL] = (uint8_t)mo; ui_rec = (uint8_t)rc; tb_evo_on = (uint8_t)ev; tbp_set.edit = (uint8_t)ed; ui_sec = SEC_PAT;
+            tb_hint(h); n++;
+            if (!h[0]) continue;
+            w = lg_tw(&LGF_BC14, h);
+            if (w > (int32_t)hmax) { hmax = (uint32_t)w; s_cpy(hw, h); }
+            if (w < 0 || w > 116 || s_len(h) > 25u) { bad++; if (bad < 40u) printf("fit: FAIL hint \"%s\" (%d px)\n", h, (int)w); }
+        }
+        printf("fit: widest hint line: %u px, \"%s\" (the plate takes 116)\n", hmax, hw);
+        ui_rec = 0; tb_evo_on = 0; tbp_set.edit = 0; kn[TBK_MODEL] = 0; ui_sec = 0;
     }
     {   /* the STEP EDIT plate with the cursor: the widest (16/16, REC, P16, EXT) */
         tb_pat_t *p = ui_pat();

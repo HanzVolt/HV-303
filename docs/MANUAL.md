@@ -4,7 +4,7 @@
 
 <p class="cover-sub">Circuit-modelled acid bass line with an 808/909 drum lane and GHOST, a generative pad</p>
 
-<p class="cover-ver">User manual · firmware v2.2.4-3030</p>
+<p class="cover-ver">User manual · firmware v2.2.5-3030</p>
 
 <p class="cover-dev"><b>M-VAVE FM-1</b> (build FM-1_3030) &nbsp;·&nbsp; <b>M-VAVE SMK-37 Elite</b> (build SMK-37 Elite_3030)</p>
 
@@ -18,9 +18,9 @@
 2. [Quick start](#2-quick-start)
 3. [The sound](#3-the-sound)
 4. [The sequencer and step editing](#4-the-sequencer-and-step-editing)
-5. [ACID GEN: the pattern generator](#5-acid-gen-the-pattern-generator)
+5. [NEW MELODY: the pattern generator](#5-new-melody-the-pattern-generator)
 6. [The FX pages (DEVILFISH, DELAY, REVERB, 303 EQ)](#6-the-fx-pages-devilfish-delay-reverb-303-eq)
-7. [SETUP and SYSTEM](#7-setup-and-system)
+7. [SETUP and SYSTEM INFO](#7-setup-and-system)
 8. [The drum lane](#8-the-drum-lane)
 9. [GHOST — the generative pad (v2.1)](#9-ghost--the-generative-pad-v21)
 10. [Patterns, presets and saving](#10-patterns-presets-and-saving)
@@ -41,11 +41,11 @@ out the track, (v1.8) EVOLVE, a slow change to the melody, (v1.9) SCENES, a pad 
 
 **What changed in v2.2 (read this if you know v2.1.1):**
 
-- **New layout, one button per instrument.** HOME is the 303 sound (303 SOUND 1/5 and 2/5, then the three DEVILFISH pages 3/5–5/5), SEQ the 303 pattern (STEP EDIT, ACID GEN, EVOLVE), EDIT the drums, ARP GHOST, FX the effects (DELAY, REVERB, 303 EQ), ENV the sequencer, LFO setup. The table in section 1.3 lists where every old page went. All knobs, ranges and saves are unchanged; a v2.1.1 save loads as it was saved.
+- **New layout, one button per instrument.** HOME is the 303 sound (303 FILTER 1/5 and 2/5, then the three DEVILFISH pages 3/5–5/5), SEQ the 303 pattern (EDIT NOTES, NEW MELODY, EVOLVE), EDIT the drums, ARP GHOST, FX the effects (DELAY, REVERB, 303 EQ), ENV the sequencer, LFO setup. The table in section 1.3 lists where every old page went. All knobs, ranges and saves are unchanged; a v2.1.1 save loads as it was saved.
 - **LIVE:** hold **GLO** for half a second. The section buttons become mutes, a delay / reverb throw, break / build / drop and more. **RADIO:** from any screen, press OCT− then OCT+ (within 0.4 s): the device plays a whole show by itself (section 14).
-- **PAD DUCK** (DRUM FX K4): GHOST ducks under the 303; the kick duck now ducks GHOST as deep as the 303. **GHOST LEVEL** above 80 is louder.
+- **PAD DUCK** (DRUM PUNCH K4): GHOST ducks under the 303; the kick duck now ducks GHOST as deep as the 303. **GHOST LEVEL** above 80 is louder.
 - **Auto-gain:** turning OVERDRIVE up, or RESONANCE to 0 with the CUTOFF open, no longer jumps in level (section 3.9).
-- **Smaller changes:** SEL on DEVILFISH 3/5 and 4/5 switches the model; SEL on DELAY, REVERB and the 303 EQ switches that effect on or off; REC on ACID GEN / EVOLVE undoes the last change; the title shows **P1\*** when there are unsaved edits and the SAVE prompt stays on screen for the 3 seconds it waits; the screen shows a **KEY +3** plate while the transpose is not 0; STEP EDIT prints the K labels; SYSTEM shows core 1's peak.
+- **Smaller changes:** SEL on DF GRIT 3/5 and 4/5 switches the model; SEL on DELAY, REVERB and the 303 EQ switches that effect on or off; REC on NEW MELODY / EVOLVE undoes the last change; the title shows **P1\*** when there are unsaved edits and the SAVE prompt stays on screen for the 3 seconds it waits; the screen shows a **KEY +3** plate while the transpose is not 0; EDIT NOTES prints the K labels; SYSTEM INFO shows core 1's peak.
 - **Removed:** the CLASSIC screen skin and the DISPLAY page. LARGE is the only look; a save made with CLASSIC loads with LARGE.
 - (v2.1.1 fixed a faint tone after accented notes; that fix is still in.)
 
@@ -78,12 +78,12 @@ Use this table to find them.
 | What it does | FM-1 | SMK-37 Elite (printed name) |
 |---|---|---|
 | 303 SOUND and DEVILFISH pages | **HOME** | **PATCH** (KNOB BANK does the same) |
-| 303 PATTERN: STEP EDIT, ACID GEN, EVOLVE | **SEQ** | **SEQ** |
+| 303 PATTERN: EDIT NOTES, NEW MELODY, EVOLVE | **SEQ** | **SEQ** |
 | Drum pages | **EDIT** | **PARA** |
 | GHOST pages | **ARP** | **ARP** |
 | Effects: DELAY, REVERB, 303 EQ | **FX** | **FX** |
-| SEQUENCER page (tempo, length) | **ENV** | **CHORD** |
-| SETUP / SYSTEM pages | **LFO** | **NOTE REPEAT** |
+| TEMPO+PATTERN page (tempo, length) | **ENV** | **CHORD** |
+| SETUP / SYSTEM INFO pages | **LFO** | **NOTE REPEAT** |
 | ORIGINAL / DEVILFISH (short press), LIVE (hold) | **GLO** | **GLOBE** |
 | Select / action button | **SEL** | **SCALE** |
 | Start / stop | **PLAY** | **SEQ PLAY** |
@@ -111,11 +111,11 @@ Elite they are **K5–K8**, because K1–K4 on the SMK have other jobs.
 
 > **In this manual**, a knob is written like this: **K3 / K7** = K3 on the FM-1, K7 on the SMK-37 Elite.
 >
-> **Good to know (SMK-37):** the STEP EDIT screen prints "K1 PITCH", "K2 TIME" and "K3 ACC K4 SLIDE". On the SMK, turn
+> **Good to know (SMK-37):** the EDIT NOTES screen prints "K1 PITCH", "K2 TIME" and "K3 ACC K4 SLIDE". On the SMK, turn
 > **K5, K6, K7 and K8** for these.
 
 **Fast turning.** The value knobs speed up when you spin them fast. Slow turns move 1 step per click. A quick spin
-goes from 0 to 127 in less than one turn. Small ranges (switches, STEPS, PATTERN), STEP EDIT, PRESETS, ALGORITHM,
+goes from 0 to 127 in less than one turn. Small ranges (switches, STEPS, PATTERN), EDIT NOTES, PRESETS, ALGORITHM,
 SELECT, MASTER and the SMK faders always move one step at a time.
 
 ### 1.3 How pages work
@@ -127,25 +127,44 @@ SELECT, MASTER and the SMK faders always move one step at a time.
 
 | Section button (FM-1 / SMK) | Pages |
 |---|---|
-| HOME / PATCH | 303 SOUND 1/5, 303 SOUND 2/5, **DEVILFISH 3/5, 4/5, 5/5** |
-| SEQ / SEQ | **STEP EDIT**, ACID GEN 2/4, ACID GEN 3/4, **EVOLVE 4/4** |
-| EDIT / PARA | DRUMS, DRUM DRIFT, GROOVE, GENERATE, DRUM FX, PERFORM, DRUM STEP, DRUM LANE |
-| ARP / ARP | **GHOST** PLAY, TIME, FATE, VOICE (FM-1: 1/4–4/4; SMK-37 Elite also SPACE 5/6 and SCENE 6/6) |
-| FX / FX | DELAY 1/5, REVERB 2/5, 303 EQ 3/5, 4/5, 5/5 |
-| ENV / CHORD | SEQUENCER |
-| LFO / NOTE REPEAT | SETUP, SYSTEM |
-| GLO held / GLOBE held | LIVE A, LIVE B (section 14) |
+| HOME / PATCH | 303 FILTER 1/5, 303 TONE 2/5, **DF GRIT 3/5, DF DECAYS 4/5, BASS+MODEL 5/5** |
+| SEQ / SEQ | **NEW MELODY 1/4** (the first press), MELODY FEEL 2/4, **EVOLVE 3/4**, **EDIT NOTES** (the 4th page; step 1/16) |
+| EDIT / PARA | BEAT 1/8, BEAT CHANGES 2/8, SWING+FILL 3/8, NEW BEAT 4/8, DRUM PUNCH 5/8, MUTE LANES 6/8, DRUM STEPS 7/8, DRUM SOUND 8/8 |
+| ARP / ARP | **GHOST pad:** PAD PLAY 1/4, PAD RHYTHM 2/4, PAD MELODY 3/4, PAD TONE 4/4 (SMK-37 Elite: 1/6–6/6, with PAD SPACE 5/6 and PAD SCENES 6/6) |
+| FX / FX | DELAY 1/5, REVERB 2/5, EQ LOW 3/5, EQ MID 4/5, EQ HIGH 5/5 |
+| ENV / CHORD | TEMPO+PATTERN |
+| LFO / NOTE REPEAT | SETUP, SYSTEM INFO |
+| GLO held / GLOBE held | LIVE 303, LIVE FX (section 14) |
 
 **Where the v2.1.1 pages went:**
 
 | In v2.1.1 | In v2.2 |
 |---|---|
-| FX: DEVILFISH 1/3, 2/3, 3/3 | HOME: DEVILFISH 3/5, 4/5, 5/5 |
-| ARP: ACID GEN 1/2, 2/2, 3/3 (EVOLVE) | SEQ: ACID GEN 2/4, 3/4, EVOLVE 4/4 |
-| SEQ: STEP EDIT | SEQ: STEP EDIT (the first page) |
-| EDIT: the drum pages, then GHOST | EDIT: the drum pages; ARP: GHOST |
-| FX: DELAY, REVERB, 303 EQ 1/3–3/3 | FX: DELAY 1/5, REVERB 2/5, 303 EQ 3/5–5/5 |
-| LFO: SETUP, SYSTEM, DISPLAY | LFO: SETUP, SYSTEM (DISPLAY is gone) |
+| FX: DEVILFISH 1/3, 2/3, 3/3 | HOME: DF GRIT 3/5, DF DECAYS 4/5, BASS+MODEL 5/5 |
+| ARP: ACID GEN 1/2, 2/2, 3/3 (EVOLVE) | SEQ: NEW MELODY 1/4, MELODY FEEL 2/4, EVOLVE 3/4 |
+| SEQ: STEP EDIT | SEQ: EDIT NOTES (now the 4th page; SEQ first opens NEW MELODY) |
+| EDIT: the drum pages, then GHOST | EDIT: the drum pages; ARP: the PAD pages |
+| FX: DELAY, REVERB, 303 EQ 1/3–3/3 | FX: DELAY 1/5, REVERB 2/5, EQ LOW 3/5, EQ MID 4/5, EQ HIGH 5/5 |
+| LFO: SETUP, SYSTEM, DISPLAY | LFO: SETUP, SYSTEM INFO (DISPLAY is gone) |
+
+**New page names in v2.2.5.** Every page title now says what the page is for, and the second text line on the panel (where it used to say
+"Computer Controlled") is a short **hint** that never repeats the knob names. The pages themselves did not move, except SEQ (see 4.4).
+
+| Before (v2.2.4) | Now | | Before (v2.2.4) | Now |
+|---|---|---|---|---|
+| 303 SOUND 1/5, 2/5 | 303 FILTER 1/5, 303 TONE 2/5 | | DRUM DRIFT | BEAT CHANGES 2/8 |
+| DEVILFISH 3/5, 4/5, 5/5 | DF GRIT 3/5, DF DECAYS 4/5, BASS+MODEL 5/5 | | GROOVE | SWING+FILL 3/8 |
+| STEP EDIT | EDIT NOTES (n/16 = the step) | | GENERATE | NEW BEAT 4/8 |
+| ACID GEN 2/4, 3/4 | NEW MELODY 1/4, MELODY FEEL 2/4 | | DRUM FX | DRUM PUNCH 5/8 |
+| EVOLVE 4/4 | EVOLVE 3/4 | | PERFORM | MUTE LANES 6/8 |
+| DRUMS | BEAT 1/8 | | DRUM STEP, DRUM LANE | DRUM STEPS 7/8, DRUM SOUND 8/8 |
+| GHOST PLAY, TIME, FATE, VOICE | PAD PLAY, PAD RHYTHM, PAD MELODY, PAD TONE | | GHOST SPACE, SCENE (SMK) | PAD SPACE 5/6, PAD SCENES 6/6 |
+| 303 EQ 3/5, 4/5, 5/5 | EQ LOW, EQ MID, EQ HIGH | | SEQUENCER, SYSTEM | TEMPO+PATTERN, SYSTEM INFO |
+| LIVE A, LIVE B | LIVE 303, LIVE FX | | | |
+
+The title also shows the state: the page counter (n/N), then ON / OFF, the lane (KICK, SNARE...), the chord (PAD), REC, PLAY, the pattern (P1..P16) and `*` for unsaved changes. A name is never cut in the middle of a word.
+The **hint** is one line. **SEL** is written SEL on the FM-1 and SCALE on the SMK-37 Elite. Two examples: NEW MELODY says "SEL NEW REC UNDO" (SEL makes a new melody, REC undoes it); EDIT NOTES says "SEQ PAGE REC RECORD", and with step-record on it says "KEYS SEL REST SEQ TIE".
+In the DEVILFISH model the hint sits in the Devil Fish plate; if the KEY plate is showing (a transposed pattern) the hint is hidden.
 
 ### 1.4 The screen (LARGE skin)
 
@@ -153,7 +172,7 @@ The screen is a TB-303-style silver panel with big, easy-to-read text. Since v2.
 skin and the DISPLAY page were removed. A save made with CLASSIC loads with this look.
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/large-home.png" alt="HOME, 303 SOUND 1/5"><figcaption>303 SOUND 1/5 (ORIGINAL): the page's four values as big silver knobs.</figcaption></figure>
+<figure><img src="manual-img/large-home.png" alt="HOME, 303 FILTER 1/5"><figcaption>303 FILTER 1/5 (ORIGINAL): the page's four values as big silver knobs.</figcaption></figure>
 <figure><img src="manual-img/large-devilfish.png" alt="LARGE skin, DEVILFISH"><figcaption>LARGE skin in DEVILFISH mode: the "Devil Fish" lettering with its Gate LED in the "e".</figcaption></figure>
 </div>
 
@@ -166,14 +185,14 @@ skin and the DISPLAY page were removed. A save made with CLASSIC loads with this
   - **Silver knob:** values with a range (CUTOFF, LEVEL …). The pointer shows where the value sits in its range.
   - **Selector with dots:** settings with two to four choices (WAVEFORM, ON/OFF, CLOCK …). The big dot is the
     choice that is set.
-  - **Button with a red LED:** on/off switches. ACCENT and SLIDE on STEP EDIT, and SEL BASS on DEVILFISH 5/5.
+  - **Button with a red LED:** on/off switches. ACCENT and SLIDE on EDIT NOTES, and SEL BASS on BASS+MODEL 5/5.
   - The BASS knob has a small red LED: lit when BASS is ON.
 - **Lettering band:** the model (ORIGINAL / DEVILFISH), the TEMPO, and "HV-303 Computer Controlled". When the
   device follows MIDI clock, a red **EXT** shows in place of TEMPO, next to the host's tempo.
 - **Keyboard row:** the 303 keys with their LEDs. While playing, the note being played
   lights; when stopped, the white-key LED shows the pattern number. On the eight drum pages the row shows the
   selected lane's **16 steps** instead: a bright LED is a hit or an accent, a dim red one a ghost note, orange the play
-  position, and on DRUM STEP a frame marks the step you are editing.
+  position, and on DRUM STEPS a frame marks the step you are editing.
 - **Messages and value pop-ups:** a message (SAVED, QUEUED …) appears in a black box over the lettering band for
   about 1.5 seconds. If you turn a control that is not on the page (an SMK-37 fader, for example), its name and value
   show there for about a second.
@@ -182,14 +201,14 @@ skin and the DISPLAY page were removed. A save made with CLASSIC loads with this
 BassLine"). Its **Gate LED** in the "e" lights while a note (or a tie) step plays. On the three DEVILFISH pages (3/5–5/5) the controls sit
 on a Devil Fish sub-panel: small black pots with a 0–8 scale, chrome toggle switches (lever up, centre or down;
 the dots beside them show the positions), and the labels are written as on the Devil Fish panel ("Norm Decay").
-On DEVILFISH 4/5 the two **MEG LEDs** next to Norm Decay and Acc Decay show which decay the playing step uses:
+On DF DECAYS 4/5 the two **MEG LEDs** next to Norm Decay and Acc Decay show which decay the playing step uses:
 the Norm Decay LED for a normal note, the Acc Decay LED for an accented one.
 
-<figure><img src="manual-img/large-devilfish-1.png" alt="DEVILFISH 3/5"><figcaption>DEVILFISH 3/5 while playing: black pots on the Devil Fish sub-panel.</figcaption></figure>
+<figure><img src="manual-img/large-devilfish-1.png" alt="DF GRIT 3/5"><figcaption>DF GRIT 3/5 while playing: black pots on the Devil Fish sub-panel.</figcaption></figure>
 
 ### 1.5 The page title and the step strip
 
-<figure class="small"><img src="manual-img/step-edit.png" alt="Step edit page"><figcaption>An editor page (here STEP EDIT): the title, four values and the 16-step strip.</figcaption></figure>
+<figure class="small"><img src="manual-img/step-edit.png" alt="Step edit page"><figcaption>An editor page (here EDIT NOTES): the title, four values and the 16-step strip.</figcaption></figure>
 
 - **Title:** the page, PLAY or REC, the pattern P1–P16 (with a **\*** after it while there are unsaved edits), and EXT when
   following MIDI clock. A long title drops PLAY first, then "DRUM ", then the page counter.
@@ -220,9 +239,9 @@ the Norm Decay LED for a normal note, the Acc Decay LED for an accented one.
 
 ### 2.3 Change the waveform
 
-1. Press **HOME** (SMK: PATCH) **once more** to open **303 SOUND 2/5**.
+1. Press **HOME** (SMK: PATCH) **once more** to open **303 TONE 2/5**.
 2. Turn **K3 / K7** (WAVEFORM): **SAW** or **SQUARE**.
-3. Press **HOME** again to go on to the DEVILFISH pages; after 5/5 it wraps back to 303 SOUND 1/5 (CUTOFF, RESONANCE, ENV MOD, DECAY).
+3. Press **HOME** again to go on to the DEVILFISH pages; after 5/5 it wraps back to 303 FILTER 1/5 (CUTOFF, RESONANCE, ENV MOD, DECAY).
 
 ### 2.4 Start the sequencer
 
@@ -244,13 +263,13 @@ The drums are **on** by default with pattern **ACID 1**. They play whenever the 
 ### 2.6 Add GHOST under the bass (v2.1)
 
 GHOST is a generative pad. It is **off** until you turn it on. It listens to the notes your 303 plays and picks its own
-chords in the key of ACID GEN, so the track sounds fuller and keeps moving.
+chords in the key of NEW MELODY, so the track sounds fuller and keeps moving.
 
-1. Press **ARP**. **GHOST PLAY 1/4** opens (SMK: 1/6).
+1. Press **ARP**. **PAD PLAY 1/4** opens (SMK: 1/6).
 2. Press **SEL** (SMK: SCALE) to switch GHOST **ON**. The title shows **OFF**, or the chord it is playing.
 3. Press **PLAY**. You should hear GHOST under the bass and drums. It fades out after STOP.
-4. On **GHOST TIME 2/4**, press **SEL** to **FREEZE** the chord you like (again to let it move).
-5. On **GHOST FATE 3/4**, press **SEL** for a **new seed** (GHOST plays this pattern a different way); on **GHOST VOICE 4/4**, **SEL** **mutates** it a little.
+4. On **PAD RHYTHM 2/4**, press **SEL** to **FREEZE** the chord you like (again to let it move).
+5. On **PAD MELODY 3/4**, press **SEL** for a **new seed** (GHOST plays this pattern a different way); on **PAD TONE 4/4**, **SEL** **mutates** it a little.
 
 Full details: [section 9](#9-ghost--the-generative-pad-v21).
 
@@ -272,7 +291,7 @@ Full details: [section 11](#11-midi-and-cubase-clock).
 
 Press **HOME** (SMK: PATCH or KNOB BANK). Press again for page 2/5; pages 3/5–5/5 are DEVILFISH (section 6).
 
-**303 SOUND 1/5**
+**303 FILTER 1/5**
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -281,7 +300,7 @@ Press **HOME** (SMK: PATCH or KNOB BANK). Press again for page 2/5; pages 3/5–
 | K3 | K7 | **ENV MOD** | 0–127 | 70 | How far each note opens the filter. |
 | K4 | K8 | **DECAY** | 0–127 | 50 | How long the filter sweep lasts (ORIGINAL). In DEVILFISH it sets the note's volume decay. |
 
-**303 SOUND 2/5**
+**303 TONE 2/5**
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -317,10 +336,10 @@ The filter is a 4-pole (24 dB/oct) diode ladder, modelled on the 303 circuit.
 
 High RESONANCE takes away low end. **BASS** gives it back.
 
-- Where: **HOME → DEVILFISH 5/5**, knob **K3 / K7**.
+- Where: **HOME → BASS+MODEL 5/5**, knob **K3 / K7**.
 - Range 0–127. Default **0** (= exactly the v1.3 sound).
 - Works in **both** ORIGINAL and DEVILFISH.
-- **ON / OFF (v1.5):** on DEVILFISH 5/5, press **SEL** (SMK: **SCALE**) to switch BASS on or off. The BASS cell shows
+- **ON / OFF (v1.5):** on BASS+MODEL 5/5, press **SEL** (SMK: **SCALE**) to switch BASS on or off. The BASS cell shows
   the amount when ON (e.g. **127**) and **OFF 127** when OFF. The screen says "BASS ON" or "BASS OFF (AMOUNT KEPT)".
   - OFF sounds exactly like BASS 0, but the knob keeps its amount: switch ON again and the bass is back.
   - You can turn the knob while OFF. The amount changes (you see it in the cell), the sound stays as BASS 0.
@@ -340,7 +359,7 @@ These are the two "secret ingredients" of a 303 line. Each note in a pattern can
 - **Slide**: the note holds on into the next note and **glides** to its pitch, with no new attack.
   A slide into a REST does nothing.
 
-You set them per step in STEP EDIT (section 4.4). When playing live:
+You set them per step in EDIT NOTES (section 4.4). When playing live:
 
 | Live accent | FM-1 | SMK-37 Elite |
 |---|---|---|
@@ -358,12 +377,12 @@ is lit in DEVILFISH**, and the panel changes to the Devil Fish look.
 |---|---|---|
 | Sound | The stock TB-303 | The Devil Fish modified 303 |
 | DECAY knob | Filter sweep decay | The note's volume decay. The top half of the knob adds sustain, up to endless sustain at full |
-| Filter decays | Fixed accent decay | NORM DECAY and ACC DECAY knobs (DEVILFISH 4/5) |
+| Filter decays | Fixed accent decay | NORM DECAY and ACC DECAY knobs (DF DECAYS 4/5) |
 | Extra controls | — | Overdrive, filter tracking, soft attack, slide time, sweep speed, muffler, Hi-Res |
 | Cutoff and ENV MOD range | Stock | Wider (ENV MOD can go to zero) |
 | Low end | Stock | Deeper bass |
 
-You can also switch the model with **SEL** on DEVILFISH 3/5 or 4/5, or with **MODEL** on DEVILFISH 5/5 (K2 / K6).
+You can also switch the model with **SEL** on DF GRIT 3/5 or 4/5, or with **MODEL** on BASS+MODEL 5/5 (K2 / K6).
 
 ### 3.7 Playing live with the keys
 
@@ -423,7 +442,7 @@ purpose, so that pushing the drive still feels like pushing a pedal.
 - Each NOTE has a pitch (over three octaves), and can have **accent** and **slide**.
 - The factory patterns are 16 generated acid lines. They are the same on every unit until you save your own.
 
-### 4.2 SEQUENCER page (ENV)
+### 4.2 TEMPO+PATTERN page (ENV)
 
 Press **ENV** (SMK: CHORD).
 
@@ -439,14 +458,16 @@ Press **ENV** (SMK: CHORD).
 | Action | How |
 |---|---|
 | Start / stop | **PLAY** (SMK: SEQ PLAY). The LED blinks with the steps. |
-| Choose a pattern | Turn **PRESETS** (SMK: K4), or PATTERN on the SEQUENCER page. |
+| Choose a pattern | Turn **PRESETS** (SMK: K4), or PATTERN on the TEMPO+PATTERN page. |
 | Change pattern while playing | The new pattern is **queued** and starts at the end of the current one ("QUEUED: AT PATTERN END", PATTERN shows "NEXT"). Turn back to the playing pattern to cancel ("QUEUE CLEARED"). |
 | Transpose with a knob | Turn **ALGORITHM** (SMK: K3): −12 to +12 semitones. |
 | Transpose with the keys | While playing, press a key: the pattern is transposed from middle C. |
 
-### 4.4 STEP EDIT (SEQ)
+### 4.4 EDIT NOTES (SEQ)
 
-Press **SEQ** (STEP EDIT is the first page of its section). The page shows the cursor step, its type, pitch, accent and slide.
+Press **SEQ** until you reach **EDIT NOTES**: it is the **4th page** of the SEQ section (the first press of SEQ opens NEW MELODY, section 5). From EDIT NOTES another press of SEQ wraps round to NEW MELODY. The page shows the cursor step, its type, pitch, accent and slide. The title counts the steps: EDIT NOTES 3/16 is step 3. On this page SELECT moves the step cursor (it does not turn pages).
+
+> **Why SEQ no longer opens here (v2.2.5).** The most common thing to do on SEQ is to make a new melody, so the first press now opens **NEW MELODY**, where SEL makes one at once. Single-note editing is still one press away: SEQ, SEQ, SEQ, SEQ.
 
 | Control | FM-1 | SMK-37 Elite | What it does |
 |---|---|---|---|
@@ -461,41 +482,43 @@ The screen labels read "K1 PITCH", "K2 TIME", "K3 ACC K4 SLIDE" on both devices.
 
 Pitch names show "DOWN" or "UP" for the low and high octave. The top C of an octave is marked with a "+".
 
-<figure class="small"><img src="manual-img/step-edit.png" alt="STEP EDIT"><figcaption>STEP EDIT in DEVILFISH mode: cursor 1/16, a NOTE G with accent.</figcaption></figure>
+<figure class="small"><img src="manual-img/step-edit.png" alt="EDIT NOTES"><figcaption>EDIT NOTES in DEVILFISH mode: cursor 1/16, a NOTE G with accent.</figcaption></figure>
 
 ### 4.5 Step record (REC)
 
 Step record is the fastest way to type in a line.
 
 1. Be on a **non-drum** page (REC does other things on the drum pages).
-2. Press **REC** (SMK: SEQ REC). STEP EDIT opens with the cursor on step 1. The screen says "REC: KEY/SEL=REST/SEQ=TIE".
+2. Press **REC** (SMK: SEQ REC). EDIT NOTES opens with the cursor on step 1. The screen says "REC: KEY/SEL=REST/SEQ=TIE", and the hint line on the panel says "KEYS SEL REST SEQ TIE" (SMK: SCALE).
 3. Play a **key**: it writes that note to the cursor step and moves on.
    Accent: LIVE ACCENT on (FM-1), or play hard (SMK, velocity ≥ 100).
 4. Press **SEL** (SMK: SCALE) to write a **REST**. Press **SEQ** to write a **TIE**.
 5. Press **REC** again to stop ("STEP REC OFF").
 
-> Slides are not recorded by REC. Add them afterwards in STEP EDIT with K4 / K8.
+**SEQ while step-record is on.** Writing a TIE is a SEQ job only while you are on EDIT NOTES with REC lit (that is where step-record happens). If REC is lit and you are on any other page, SEQ does not write a tie: it **ends step-record** ("STEP REC OFF") and moves on to the next SEQ page, so a stray SEQ press can never put a tie into your line unseen. To record a tie, be on EDIT NOTES (the hint says "SEQ TIE").
+
+> Slides are not recorded by REC. Add them afterwards in EDIT NOTES with K4 / K8.
 
 ### 4.6 SMK-37 Elite pads
 
 The 16 pads are the 16 steps: **top row = steps 1–8, bottom row = steps 9–16**.
 
-- Tap a pad: the cursor moves there and STEP EDIT opens.
+- Tap a pad: the cursor moves there and EDIT NOTES opens.
 - Tap the pad of the cursor step: it toggles NOTE / REST.
 - Pad colours: **green** = note, **red** = accent, **blue** = slide, **dim** = tie, **white** = play position.
 
 ---
 
-## 5. ACID GEN: the pattern generator
+## 5. NEW MELODY: the pattern generator
 
-Press **SEQ** twice (the first page is STEP EDIT). Three more pages: **ACID GEN 2/4**, **3/4** and **EVOLVE 4/4**. Press **SEL** (SMK: SCALE) on **2/4** or **3/4** to **generate a new pattern** at once.
-Page **4/4** is **EVOLVE** (section 5.1): a small change to the melody, or the same full generate if EVOLVE is off.
+Press **SEQ**: the first page is **NEW MELODY 1/4**. Press SEQ again (or turn SELECT) for **MELODY FEEL 2/4**, then **EVOLVE 3/4**, then **EDIT NOTES** (section 4.4, one more press; after it SEQ wraps back to NEW MELODY). Press **SEL** (SMK: SCALE) on **NEW MELODY** or **MELODY FEEL** to **generate a new pattern** at once.
+Page **3/4** is **EVOLVE** (section 5.1): a small change to the melody, or the same full generate if EVOLVE is off.
 
 > **SEL overwrites** the pattern you are editing (the playing pattern while playing, otherwise the selected one). A
 > full generate says "NEW ACID PATTERN". If you liked the old one and have saved it, power off and on to get it back.
 > On these three pages, REC (SMK: SEQ REC) takes back the last change (v2.2: on all three; before, only on EVOLVE).
 
-**ACID GEN 2/4**
+**NEW MELODY 1/4** (hint: "SEL NEW REC UNDO")
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -504,7 +527,7 @@ Page **4/4** is **EVOLVE** (section 5.1): a small change to the melody, or the s
 | K3 | K7 | **DENSITY** | 0–100 % | 55 % | How many steps are notes. |
 | K4 | K8 | **OCTAVES** | 0–100 % | 20 % | How often notes jump an octave up (and sometimes down). |
 
-**ACID GEN 3/4**
+**MELODY FEEL 2/4** (same hint)
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -527,16 +550,16 @@ How the generator thinks, in short:
 EVOLVE is for a line that wanders a little, instead of jumping to a brand-new random pattern. The usual full random
 generate is still there: it is not replaced.
 
-Press **SEQ** until you see **EVOLVE 4/4**.
+Press **SEQ** until you see **EVOLVE 3/4**.
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/large-evolve-off.png" alt="EVOLVE 4/4, EVOLVE off"><figcaption>EVOLVE 4/4, EVOLVE OFF (the default).</figcaption></figure>
-<figure><img src="manual-img/large-evolve-on.png" alt="EVOLVE 4/4, EVOLVE on"><figcaption>EVOLVE ON: NOTES (how many notes move) and AUTO (hands-free, still off here).</figcaption></figure>
+<figure><img src="manual-img/large-evolve-off.png" alt="EVOLVE 3/4, EVOLVE off"><figcaption>EVOLVE 3/4, EVOLVE OFF (the default).</figcaption></figure>
+<figure><img src="manual-img/large-evolve-on.png" alt="EVOLVE 3/4, EVOLVE on"><figcaption>EVOLVE ON: NOTES (how many notes move) and AUTO (hands-free, still off here).</figcaption></figure>
 </div>
 
-<figure class="small"><img src="manual-img/large-evolve-auto8.png" alt="EVOLVE 4/4, AUTO 8 BARS"><figcaption>AUTO set to 8 BARS: the melody takes a small step on its own every 8 times the pattern plays.</figcaption></figure>
+<figure class="small"><img src="manual-img/large-evolve-auto8.png" alt="EVOLVE 3/4, AUTO 8 BARS"><figcaption>AUTO set to 8 BARS: the melody takes a small step on its own every 8 times the pattern plays.</figcaption></figure>
 
-**EVOLVE 4/4**
+**EVOLVE 3/4**
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -559,7 +582,7 @@ How to use it:
 
 GHOST follows the new notes: its next chords are chosen from the evolved pattern (section 9).
 
-**Full random is unchanged.** On pages **2/4** and **3/4**, SEL still writes a brand-new pattern at once, even if EVOLVE
+**Full random is unchanged.** On **NEW MELODY 1/4** and **MELODY FEEL 2/4**, SEL still writes a brand-new pattern at once, even if EVOLVE
 is on. That change does not wait for the pattern end.
 
 **AUTO** is the hands-free version of the same small change. A "bar" here is one play-through of your 303 pattern (so a
@@ -575,14 +598,14 @@ Undo is only kept in memory. It is cleared when you change pattern slot, load a 
 
 ## 6. The FX pages (DEVILFISH, DELAY, REVERB, 303 EQ)
 
-The **DEVILFISH pages 3/5, 4/5 and 5/5** are on **HOME** (press HOME past 303 SOUND 2/5). The **FX** button opens the effects: **DELAY 1/5**, **REVERB 2/5** and **303 EQ 3/5, 4/5, 5/5** (section 6.1); press FX again, or turn SELECT, for the next page. DEVILFISH 3/5 and 4/5 only act in **DEVILFISH** mode:
+The **DEVILFISH pages 3/5, 4/5 and 5/5** are on **HOME** (press HOME past 303 TONE 2/5). The **FX** button opens the effects: **DELAY 1/5**, **REVERB 2/5** and **EQ LOW 3/5, 4/5, 5/5** (section 6.1); press FX again, or turn SELECT, for the next page. DF GRIT 3/5 and 4/5 only act in **DEVILFISH** mode:
 in ORIGINAL their title ends in "OFF". Press **GLO** (SMK: GLOBE) briefly, or **SEL** on those pages, to hear them.
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/bass-onoff.png" alt="DEVILFISH 5/5 page, BASS ON and OFF"><figcaption>DEVILFISH 5/5: ACC SW/HI RES, MODEL and BASS. Left BASS ON, right after SEL: OFF (the amount is kept).</figcaption></figure>
+<figure><img src="manual-img/bass-onoff.png" alt="BASS+MODEL 5/5 page, BASS ON and OFF"><figcaption>BASS+MODEL 5/5: ACC SW/HI RES, MODEL and BASS. Left BASS ON, right after SEL: OFF (the amount is kept).</figcaption></figure>
 </div>
 
-**DEVILFISH 3/5**
+**DF GRIT 3/5**
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -591,7 +614,7 @@ in ORIGINAL their title ends in "OFF". Press **GLO** (SMK: GLOBE) briefly, or **
 | K3 | K7 | **SOFT ATTACK** | 0–127 | 0 | Softer start on non-accented notes. Accented notes stay sharp. |
 | K4 | K8 | **SLIDE TIME** | 0–127 | 0 | Slide speed: 0 = stock speed, higher = slower glide. |
 
-**DEVILFISH 4/5**
+**DF DECAYS 4/5**
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -600,7 +623,7 @@ in ORIGINAL their title ends in "OFF". Press **GLO** (SMK: GLOBE) briefly, or **
 | K3 | K7 | **SWEEP SPEED** | FAST / NORMAL / SLOW | NORMAL | How fast the accent sweep builds and falls. |
 | K4 | K8 | **MUFFLER** | OFF / SOFT / HARD | OFF | Clips the highs and keeps the bass. HARD gives a square-wave buzz. |
 
-**DEVILFISH 5/5**
+**BASS+MODEL 5/5**
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -610,7 +633,7 @@ in ORIGINAL their title ends in "OFF". Press **GLO** (SMK: GLOBE) briefly, or **
 | K4 | K8 | — | | | |
 | SEL | SCALE | **BASS ON / OFF** | ON / OFF | ON | OFF = the BASS 0 sound, the amount kept (section 3.4). |
 
-> In DEVILFISH, the **DECAY** knob on 303 SOUND 1/5 sets the volume decay of each note. Turn it past half way for
+> In DEVILFISH, the **DECAY** knob on 303 FILTER 1/5 sets the volume decay of each note. Turn it past half way for
 > sustain, and fully up for endless sustain.
 
 ### 6.1 DELAY, REVERB and the 303 EQ (v2.0)
@@ -649,15 +672,15 @@ stops by itself once it has been silent for a moment.
 **303 EQ** (ten bands on the 303 only, before the delay and reverb)
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/large-eq1.png" alt="303 EQ 3/5"><figcaption>303 EQ 3/5: 31, 62, 125, 250 Hz.</figcaption></figure>
-<figure><img src="manual-img/large-eq3.png" alt="303 EQ 5/5"><figcaption>303 EQ 5/5: 8 and 16 kHz, EQ ON / OFF.</figcaption></figure>
+<figure><img src="manual-img/large-eq1.png" alt="EQ LOW 3/5"><figcaption>EQ LOW 3/5: 31, 62, 125, 250 Hz.</figcaption></figure>
+<figure><img src="manual-img/large-eq3.png" alt="EQ HIGH 5/5"><figcaption>EQ HIGH 5/5: 8 and 16 kHz, EQ ON / OFF.</figcaption></figure>
 </div>
 
 | Page | K1 (SMK: K5) | K2 (K6) | K3 (K7) | K4 (K8) |
 |---|---|---|---|---|
-| 303 EQ 3/5 | 31 HZ | 62 HZ | 125 HZ | 250 HZ |
-| 303 EQ 4/5 | 500 HZ | 1 KHZ | 2 KHZ | 4 KHZ |
-| 303 EQ 5/5 | 8 KHZ | 16 KHZ | **EQ** ON / OFF | **COMP** OFF / ON (section 6.2) |
+| EQ LOW 3/5 | 31 HZ | 62 HZ | 125 HZ | 250 HZ |
+| EQ MID 4/5 | 500 HZ | 1 KHZ | 2 KHZ | 4 KHZ |
+| EQ HIGH 5/5 | 8 KHZ | 16 KHZ | **EQ** ON / OFF | **COMP** OFF / ON (section 6.2) |
 
 Each band is −12 to +12 dB in 1 dB steps, default 0 DB. The middle eight are one-octave bells at the standard (ISO)
 centres; 31 Hz is a low shelf and 16 kHz a high shelf. **EQ OFF** bypasses all ten and keeps your settings, to compare.
@@ -679,9 +702,9 @@ DELAY, REVERB, the EQ and COMP are saved with SAVE (section 10). The EQ follows 
 
 ---
 
-## 7. SETUP and SYSTEM
+## 7. SETUP and SYSTEM INFO
 
-Press **LFO** (SMK: NOTE REPEAT). Press again for SYSTEM. (The DISPLAY page of v1.6–v2.1.1 is gone: the screen has one look.)
+Press **LFO** (SMK: NOTE REPEAT). Press again for SYSTEM INFO. (The DISPLAY page of v1.6–v2.1.1 is gone: the screen has one look.)
 
 ### 7.1 SETUP (title "SETUP v2.2-3030")
 
@@ -692,9 +715,9 @@ Press **LFO** (SMK: NOTE REPEAT). Press again for SYSTEM. (The DISPLAY page of v
 | K3 | K7 | **CLOCK** | INT / EXT / AUTO | AUTO | Follow MIDI clock or not (section 11). |
 | K4 | K8 | **MIDI CH** | OMNI / 1–16 | OMNI | The MIDI channel for incoming notes. |
 
-### 7.2 SYSTEM (read only)
+### 7.2 SYSTEM INFO (read only)
 
-SYSTEM shows how the device is running. You cannot change anything here.
+SYSTEM INFO shows how the device is running. You cannot change anything here.
 
 | Value | What you may see | Meaning |
 |---|---|---|
@@ -725,7 +748,7 @@ recordings** (26 sounds, 44.1 kHz). Both devices have the same sounds.
 
 Press **EDIT** (SMK: **PARA**) for the drum pages. Press it again (or turn SELECT, or SMK < >) for the next page.
 
-<figure><img src="manual-img/drum-pages.png" alt="The eight drum pages"><figcaption>The eight drum pages, in order: DRUMS, DRUM DRIFT, GROOVE, GENERATE, DRUM FX, PERFORM, DRUM STEP, DRUM LANE.</figcaption></figure>
+<figure><img src="manual-img/drum-pages.png" alt="The eight drum pages"><figcaption>The eight drum pages, in order: DRUMS, BEAT CHANGES, SWING+FILL, NEW BEAT, DRUM PUNCH, MUTE LANES, DRUM STEPS, DRUM SOUND.</figcaption></figure>
 
 ### 8.1 The eight pages at a glance
 
@@ -734,13 +757,13 @@ Knobs: FM-1 **K1 K2 K3 K4** = SMK-37 **K5 K6 K7 K8**. SEL = SMK **SCALE**. REC =
 | Page | K1 / K5 | K2 / K6 | K3 / K7 | K4 / K8 | SEL | REC |
 |---|---|---|---|---|---|---|
 | **DRUMS** | PATTERN | LEVEL | TUNE | DECAY | drums ON/OFF | FILL while held |
-| **DRUM DRIFT** | CHANGE | EVERY | MUTATE | POOL | DRIFT ON/OFF | RESTORE |
-| **GROOVE** | SWING | HAT BUSY | FILL | — | NEW BEAT | BREAK → BUILD; hold = DROP |
-| **GENERATE** | STYLE | DENSITY | SURPRISE | LOCK | NEW BEAT | live REC on/off |
-| **DRUM FX** | DRIVE | DUCK | GATE | — | — | live REC on/off |
-| **PERFORM** | LANE | STATE | KEYS | — | PERFORM KEYS on/off | FILL while held |
-| **DRUM STEP** | LANE | STEP | CHANCE | ONPLAY | step: off → hit → accent → ghost | live REC on/off |
-| **DRUM LANE** | LEVEL | TUNE | DECAY | SOUND | next lane (and hear it) | live REC on/off |
+| **BEAT CHANGES** | CHANGE | EVERY | MUTATE | POOL | DRIFT ON/OFF | RESTORE |
+| **SWING+FILL** | SWING | HAT BUSY | FILL | — | NEW BEAT | BREAK → BUILD; hold = DROP |
+| **NEW BEAT** | STYLE | DENSITY | SURPRISE | LOCK | NEW BEAT | live REC on/off |
+| **DRUM PUNCH** | DRIVE | DUCK | GATE | — | — | live REC on/off |
+| **MUTE LANES** | LANE | STATE | KEYS | — | PERFORM KEYS on/off | FILL while held |
+| **DRUM STEPS** | LANE | STEP | CHANCE | ONPLAY | step: off → hit → accent → ghost | live REC on/off |
+| **DRUM SOUND** | LEVEL | TUNE | DECAY | SOUND | next lane (and hear it) | live REC on/off |
 
 ### 8.2 Page by page
 
@@ -756,7 +779,7 @@ Knobs: FM-1 **K1 K2 K3 K4** = SMK-37 **K5 K6 K7 K8**. SEL = SMK **SCALE**. REC =
 - **SEL**: drums on / off ("DRUMS ON", "DRUMS OFF").
 - **REC (hold)**: a drum fill (snare roll) while you hold it.
 
-#### DRUM DRIFT (title "DRUM DRIFT ON/OFF")
+#### BEAT CHANGES (title "BEAT CHANGES ON/OFF")
 
 Drift makes the beat change by itself over time. Press **SEL** to switch drift on.
 
@@ -771,7 +794,7 @@ Drift makes the beat change by itself over time. Press **SEL** to switch drift o
 - **REC**: **RESTORE**, back to your programmed beat ("DRUMS: RESTORE").
 - With CHANGE and FILL on, a fill plays in the bar before each change, and the new beat starts with a ride accent.
 
-#### GROOVE (title "GROOVE", plus "BREAK" or "BUILD" while active)
+#### SWING+FILL (title "SWING+FILL", plus "BREAK" or "BUILD" while active)
 
 | Knob | Value | Range | Default | What it does |
 |---|---|---|---|---|
@@ -779,14 +802,14 @@ Drift makes the beat change by itself over time. Press **SEL** to switch drift o
 | K2 / K6 | **HAT BUSY** | OFF / HALF / AS IS / 8THS / 16THS | AS IS | Thins out or fills in the closed hat. OFF removes it, HALF keeps the 8ths, 8THS / 16THS fill in more. |
 | K3 / K7 | **FILL** | OFF / ROLL / TOMS / AUTO | AUTO | Which fill drift plays before a change. AUTO picks the genre's own fill. |
 
-- **SEL**: **NEW BEAT**, a new generated USER beat (see GENERATE).
+- **SEL**: **NEW BEAT**, a new generated USER beat (see NEW BEAT).
 - **REC** (while playing):
   1. Press once: **BREAK**, the drums drop out from the next bar ("BREAK FROM THE NEXT BAR").
   2. Press again: **BUILD**, 4 bars with no kick, hats coming in and a snare roll speeding up, then the beat **drops**
      back in with a ride accent ("BUILD, THEN THE DROP").
   3. Hold REC for 0.6 s: **DROP** at the next bar ("DROP AT THE NEXT BAR").
 
-#### GENERATE
+#### NEW BEAT
 
 | Knob | Value | Range | Default | What it does |
 |---|---|---|---|---|
@@ -799,7 +822,7 @@ Drift makes the beat change by itself over time. Press **SEL** to switch drift o
   ("NEW DRUM BEAT (USER)"). It replaces the USER beat that was there.
 - **REC**: live drum record on / off (section 8.5).
 
-#### DRUM FX
+#### DRUM PUNCH
 
 | Knob | Value | Range | Default | What it does |
 |---|---|---|---|---|
@@ -810,7 +833,7 @@ Drift makes the beat change by itself over time. Press **SEL** to switch drift o
 
 - **REC**: live drum record on / off.
 
-#### PERFORM (title "PERFORM" + the lane)
+#### MUTE LANES (title "MUTE LANES" + the lane)
 
 | Knob | Value | Range | Default | What it does |
 |---|---|---|---|---|
@@ -822,7 +845,7 @@ Drift makes the beat change by itself over time. Press **SEL** to switch drift o
 - **REC (hold)**: fill while held.
 - With PERFORM KEYS on: keys **1–8 mute** lanes 1–8, keys **9–16 solo** them. Press again to play the lane normally.
 
-#### DRUM STEP (title "DRUM STEP" + the lane)
+#### DRUM STEPS (title "DRUM STEPS" + the lane)
 
 Program a beat step by step.
 
@@ -837,7 +860,7 @@ Program a beat step by step.
 - **Keys 1–16** (and on the SMK the **16 pads**) switch the lane's 16 steps on and off.
 - **REC**: live drum record on / off.
 
-#### DRUM LANE (title "DRUM LANE" + the lane)
+#### DRUM SOUND (title "DRUM SOUND" + the lane)
 
 | Knob | Value | Range | Default | What it does |
 |---|---|---|---|---|
@@ -847,7 +870,7 @@ Program a beat step by step.
 | K4 / K8 | **SOUND** | AUTO, or 1–26 | AUTO | The sample for this lane. AUTO plays the genre's sound ("AUTO BD909A"). Turn back to 0 for AUTO. |
 
 - **SEL**: next lane, and you hear it.
-- **Keys 1–16** (SMK: pads) edit the lane's steps, as on DRUM STEP.
+- **Keys 1–16** (SMK: pads) edit the lane's steps, as on DRUM STEPS.
 - **REC**: live drum record on / off.
 
 ### 8.3 Sounds and genres
@@ -915,27 +938,27 @@ The keys are counted **from the lowest key** on both keyboards. The FM-1's 27 ke
 
 | Keys | What they do |
 |---|---|
-| **1–16** | On DRUM STEP and DRUM LANE: the selected lane's 16 steps (toggle on/off; accent with LIVE ACCENT, or SMK velocity ≥ 100). On PERFORM with PERFORM KEYS on: 1–8 mute lanes 1–8, 9–16 solo them. |
+| **1–16** | On DRUM STEPS and DRUM SOUND: the selected lane's 16 steps (toggle on/off; accent with LIVE ACCENT, or SMK velocity ≥ 100). On MUTE LANES with PERFORM KEYS on: 1–8 mute lanes 1–8, 9–16 solo them. |
 | **17–24** | Lanes 1–8: select and hear. With live REC on and playing: record the hit to the nearest step. |
 | **25** | FILL while held |
 | **26** | RESTORE (back to the programmed beat) |
 | **27** | NEW BEAT (a generated USER beat; LOCK refuses) |
 
-The keys work as drum keys on **DRUM STEP**, **DRUM LANE**, on **PERFORM** with PERFORM KEYS on, and on any drum page
+The keys work as drum keys on **DRUM STEPS**, **DRUM SOUND**, on **MUTE LANES** with PERFORM KEYS on, and on any drum page
 while **live REC** is on. Everywhere else they play the 303 as normal.
 
 **SMK-37 Elite pads on the drum pages**
 
 | Page | Pads |
 |---|---|
-| DRUM STEP, DRUM LANE | The 16 pads are the lane's 16 steps (hard hit = accent). |
+| DRUM STEPS, DRUM SOUND | The 16 pads are the lane's 16 steps (hard hit = accent). |
 | Other drum pages | Pads 1–8 play lanes 1–8 (and record them with live REC on). |
 
 Pad colours show the lane's colour: **dim = ghost, lit = hit, bright = accent, white = the drum play position**.
 
 **Live drum recording**
 
-1. Go to GENERATE, DRUM FX, DRUM STEP or DRUM LANE and press **REC**. The screen says "DRUM REC: LANE KEYS 17-24".
+1. Go to NEW BEAT, DRUM PUNCH, DRUM STEPS or DRUM SOUND and press **REC**. The screen says "DRUM REC: LANE KEYS 17-24".
 2. Press **PLAY**.
 3. Play keys **17–24** (SMK: also pads 1–8). Each hit lands on the nearest step.
 4. Press **REC** again to stop ("DRUM REC OFF").
@@ -943,7 +966,7 @@ Pad colours show the lane's colour: **dim = ghost, lit = hit, bright = accent, w
 ### 8.6 USER beats, editing and saving
 
 - Every 303 pattern has its own **USER** beat. PATTERN = USER n plays the beat of 303 pattern n.
-- **Editing a factory beat** (on DRUM STEP, DRUM LANE or with live REC) first **copies it into USER** for the current
+- **Editing a factory beat** (on DRUM STEPS, DRUM SOUND or with live REC) first **copies it into USER** for the current
   303 pattern. The factory beat itself never changes.
 - **CHANCE** per step works on USER beats.
 - **SAVE** (twice) stores the 16 USER beats, their chances and all drum settings.
@@ -953,15 +976,15 @@ Pad colours show the lane's colour: **dim = ghost, lit = hit, bright = accent, w
 
 | Feature | Where | What it does |
 |---|---|---|
-| NEW BEAT | SEL on GROOVE or GENERATE, key 27 | Generates a new USER beat in the chosen STYLE and DENSITY. |
-| DRIFT | DRUM DRIFT (SEL) | Changes the beat every N bars or with each 303 pattern change. |
-| MUTATE | DRUM DRIFT K3 / K7 | Small edits at each drift change. |
-| SURPRISE | GENERATE K3 / K7 | A chance of a surprise variation at each drift change. |
-| FILL | GROOVE K3 / K7 | A fill in the bar before each drift change (CHANGE must not be OFF). |
-| ONPLAY | DRUM STEP K4 / K8 | A fresh beat every time you press PLAY. |
-| BREAK / BUILD / DROP | REC on GROOVE | Live arrangement moves. |
-| CHANCE | DRUM STEP K3 / K7 | Steps that play only sometimes. |
-| LOCK | GENERATE K4 / K8 | Stops all of the above from changing the beat. |
+| NEW BEAT | SEL on SWING+FILL or NEW BEAT, key 27 | Generates a new USER beat in the chosen STYLE and DENSITY. |
+| DRIFT | BEAT CHANGES (SEL) | Changes the beat every N bars or with each 303 pattern change. |
+| MUTATE | BEAT CHANGES K3 / K7 | Small edits at each drift change. |
+| SURPRISE | NEW BEAT K3 / K7 | A chance of a surprise variation at each drift change. |
+| FILL | SWING+FILL K3 / K7 | A fill in the bar before each drift change (CHANGE must not be OFF). |
+| ONPLAY | DRUM STEPS K4 / K8 | A fresh beat every time you press PLAY. |
+| BREAK / BUILD / DROP | REC on SWING+FILL | Live arrangement moves. |
+| CHANCE | DRUM STEPS K3 / K7 | Steps that play only sometimes. |
+| LOCK | NEW BEAT K4 / K8 | Stops all of the above from changing the beat. |
 
 **Drum defaults** (after a fresh start): drums ON, PATTERN ACID 1, LEVEL 90, TUNE 0, DECAY AS SET, DRIFT OFF, CHANGE OFF,
 EVERY 8 BARS, MUTATE OFF, POOL 1-12, SWING 50 %, HAT BUSY AS IS, FILL AUTO, STYLE AUTO, DENSITY MID, SURPRISE 0,
@@ -981,7 +1004,7 @@ and out on loops of different lengths, so the pad keeps changing without you tou
 **It starts OFF.** With GHOST OFF the 303, the drums, the delay, the reverb, the EQ and the sequencer give exactly the same
 sound as v2.0, bit for bit (checked on the host model), apart from the v2.1.1 fix: after an accented note the 303 now falls silent after STOP.
 
-The GHOST pages are on the **ARP** button (since v2.2; before they sat after DRUM LANE on EDIT). Press **ARP**, and press it again or turn **SELECT** for the next page. The two builds differ here:
+The GHOST pages are on the **ARP** button (since v2.2; before they sat after DRUM SOUND on EDIT). Press **ARP**, and press it again or turn **SELECT** for the next page. The two builds differ here:
 
 | | M-VAVE FM-1 | M-VAVE SMK-37 Elite |
 |---|---|---|
@@ -994,24 +1017,23 @@ The SMK-37 Elite has the same four page knobs as on every other page, so its ext
 more knobs on the same page.
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/ghost1-off.png" alt="GHOST PLAY 1/4 off"><figcaption>GHOST PLAY 1/4 in the LARGE skin, GHOST OFF (the default). SEL turns it on.</figcaption></figure>
-<figure><img src="manual-img/ghost1-on.png" alt="GHOST PLAY 1/4 on, playing"><figcaption>GHOST ON and playing: the title shows the chord GHOST is playing (here G sus 7).</figcaption></figure>
+<figure><img src="manual-img/ghost1-off.png" alt="PAD PLAY 1/4 off"><figcaption>PAD PLAY 1/4 in the LARGE skin, GHOST OFF (the default). SEL turns it on.</figcaption></figure>
+<figure><img src="manual-img/ghost1-on.png" alt="PAD PLAY 1/4 on, playing"><figcaption>GHOST ON and playing: the title shows the chord GHOST is playing (here G sus 7).</figcaption></figure>
 </div>
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/ghost2.png" alt="GHOST TIME 2/4"><figcaption>GHOST TIME 2/4: EVERY, VOICES, SPREAD, LOOPS. SEL = FREEZE.</figcaption></figure>
+<figure><img src="manual-img/ghost2.png" alt="PAD RHYTHM 2/4"><figcaption>PAD RHYTHM 2/4: EVERY, VOICES, SPREAD, LOOPS. SEL = FREEZE.</figcaption></figure>
 <figure><img src="manual-img/ghost2-frozen.png" alt="GHOST 2/4 FROZEN"><figcaption>FREEZE on: the title says FROZEN and the chord stays.</figcaption></figure>
 </div>
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/ghost3.png" alt="GHOST FATE 3/4"><figcaption>GHOST FATE 3/4: LINE, LOCK, LENGTH, PULSE. SEL = a new seed.</figcaption></figure>
-<figure><img src="manual-img/ghost4.png" alt="GHOST VOICE 4/4"><figcaption>GHOST VOICE 4/4: TONE, SHAPE, MOTION, TIDE. SEL = mutate.</figcaption></figure>
+<figure><img src="manual-img/ghost3.png" alt="PAD MELODY 3/4"><figcaption>PAD MELODY 3/4: LINE, LOCK, LENGTH, PULSE. SEL = a new seed.</figcaption></figure>
+<figure><img src="manual-img/ghost4.png" alt="PAD TONE 4/4"><figcaption>PAD TONE 4/4: TONE, SHAPE, MOTION, TIDE. SEL = mutate.</figcaption></figure>
 </div>
 
-When the title is too long for the screen together with the pattern number, the word GHOST is left out
-(for example "TIME 2/4 SEL=FRZ P1"). On the SMK-37 Elite the page numbers read 1/6 to 6/6.
+When the title is too long for the screen, it is shortened in a fixed order (PLAY, then the page counter, then the page name to a short form such as PAD RHYTHM → RHYTHM, FROZEN → FRZ); a word is never cut in the middle. On the SMK-37 Elite the page numbers read 1/6 to 6/6.
 
-### 9.1 GHOST PLAY 1/4 — what it plays
+### 9.1 PAD PLAY 1/4 — what it plays
 
 Press **SEL** (SMK: SCALE) to switch GHOST **ON** or **OFF** (the screen says GHOST ON / GHOST OFF). While GHOST is on, the
 title shows the chord it is playing: for example **GHOST 1/4 A-7** (A minor seventh), **C** (C major), **DSUS** or **FMA9**.
@@ -1023,10 +1045,10 @@ title shows the chord it is playing: for example **GHOST 1/4 A-7** (A minor seve
 | FOLLOW | K3 | K7 | 0–100 % | 70 % | How much it listens to the 303. 100 %: the chord the 303's notes fit best (accents and downbeats count more). 0 %: MOOD and the seed decide alone. |
 | COLOR | K4 | K8 | TRIAD / **7TH** / 9TH / SUS / QUARTAL / CLOUD | 7TH | The kind of chord: stacked scale steps (3 to 7 different notes). CLOUD is a wide, open stack. |
 
-The chords are built from **your scale**: key and scale come from **ACID GEN** (SCALE and ROOT, plus TRANSPOSE), so GHOST
+The chords are built from **your scale**: key and scale come from **NEW MELODY** (SCALE and ROOT, plus TRANSPOSE), so GHOST
 is always in the same key as the 303.
 
-### 9.2 GHOST TIME 2/4 — when and how wide
+### 9.2 PAD RHYTHM 2/4 — when and how wide
 
 | Knob | FM-1 | SMK-37 | Values | Default | What it does |
 |---|---|---|---|---|---|
@@ -1035,10 +1057,10 @@ is always in the same key as the 303.
 | SPREAD | K3 | K7 | 0–127 | 40 | Close (0) to wide (127) voicing. The top voice never goes above E6; with many voices and a wide spread GHOST closes the voicing up to stay under it. |
 | LOOPS | K4 | K8 | TIGHT / EVEN / ODD / **PRIME** | PRIME | Each voice swells and fades on its own loop. The loop lengths (in steps) are close together (TIGHT), even, odd, or prime numbers (PRIME), so the voices rarely line up again, like Brian Eno's tape loops. |
 
-**SEL = FREEZE.** The chord, the voices and the line stop changing (title **GHOST 2/4 FROZEN**). Press SEL again to let it
+**SEL = FREEZE.** The chord, the voices and the line stop changing (the title shows FROZEN: PAD RHYTHM 2/4 FROZEN). Press SEL again to let it
 move (GHOST MOVES). Frozen, GHOST also keeps sounding after STOP, as a drone, until you press SEL again or turn it off.
 
-### 9.3 GHOST FATE 3/4 — the line and the pulse
+### 9.3 PAD MELODY 3/4 — the line and the pulse
 
 FATE is a 16-step looping random pattern (a "shift register", after Tom Whitwell's Turing Machine). Each step a bit comes
 round again, and LOCK decides how often it flips.
@@ -1053,7 +1075,7 @@ round again, and LOCK decides how often it flips.
 **SEL = NEW SEED.** Each of the 16 patterns has its own seed; SEL gives the pattern you are editing a new one (NEW GHOST
 SEED). The seed sets FATE's pattern and GHOST's random wishes, so a pattern always plays its own way. The seeds are saved.
 
-### 9.4 GHOST VOICE 4/4 — the sound
+### 9.4 PAD TONE 4/4 — the sound
 
 | Knob | FM-1 | SMK-37 | Values | Default | What it does |
 |---|---|---|---|---|---|
@@ -1064,14 +1086,14 @@ SEED). The seed sets FATE's pattern and GHOST's random wishes, so a pattern alwa
 
 **SEL = MUTATE.** One bit of the pattern's seed changes (GHOST MUTATED): the same character, a little different.
 
-### 9.5 SMK-37 Elite: GHOST SPACE 5/6 and GHOST SCENE 6/6
+### 9.5 SMK-37 Elite: PAD SPACE 5/6 and PAD SCENES 6/6
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/ghost-smk-5.png" alt="GHOST SPACE 5/6"><figcaption>SMK-37 Elite, GHOST SPACE 5/6: ENSEMBLE, GRAIN, MIDI OUT. SEL = FREEZE.</figcaption></figure>
-<figure><img src="manual-img/ghost-smk-6.png" alt="GHOST SCENE 6/6"><figcaption>SMK-37 Elite, GHOST SCENE 6/6: EDIT (A / B) and MORPH. SEL copies the scene.</figcaption></figure>
+<figure><img src="manual-img/ghost-smk-5.png" alt="PAD SPACE 5/6"><figcaption>SMK-37 Elite, PAD SPACE 5/6: ENSEMBLE, GRAIN, MIDI OUT. SEL = FREEZE.</figcaption></figure>
+<figure><img src="manual-img/ghost-smk-6.png" alt="PAD SCENES 6/6"><figcaption>SMK-37 Elite, PAD SCENES 6/6: EDIT (A / B) and MORPH. SEL copies the scene.</figcaption></figure>
 </div>
 
-**GHOST SPACE 5/6**
+**PAD SPACE 5/6**
 
 | Knob | SMK-37 | Values | Default | What it does |
 |---|---|---|---|---|
@@ -1079,9 +1101,9 @@ SEED). The seed sets FATE's pattern and GHOST's random wishes, so a pattern alwa
 | GRAIN | K6 | 0–127 | 0 | How FREEZE sounds. 0: the frozen chord keeps playing. Higher: FREEZE plays overlapping grains of the last 0.37 s of GHOST instead. |
 | MIDI OUT | K7 | **OFF** / 1–16 | OFF | Sends GHOST's chord (and LINE notes) as MIDI notes on this channel over USB, so a DAW or another synth can play along. Notes are only sent while GHOST sounds; every note gets its note-off when GHOST stops, is turned off or the channel changes. |
 
-**SEL = FREEZE** (the same as on GHOST TIME 2/6).
+**SEL = FREEZE** (the same as on PAD RHYTHM 2/6).
 
-**GHOST SCENE 6/6 — two scenes and a MORPH**
+**PAD SCENES 6/6 — two scenes and a MORPH**
 
 GHOST has two complete sets of the PLAY, TIME, FATE and VOICE settings, **scene A** and **scene B**.
 
@@ -1100,12 +1122,12 @@ play a key: GHOST picks a chord for that note and lets it **bloom** for about a 
 
 ### 9.7 PAD LINK — let GHOST change with the pattern
 
-**PAD LINK** is on **EVOLVE 4/4** (K4, SMK: K8), OFF by default. When it is ON, a new acid pattern gives that pattern a
+**PAD LINK** is on **EVOLVE 3/4** (K4, SMK: K8), OFF by default. When it is ON, a new acid pattern gives that pattern a
 new GHOST seed, and about one evolve in four mutates it, so GHOST changes along with the melody.
 
 ### 9.8 Mixing, CPU, saving and defaults
 
-- GHOST goes into the mix after the 303. The drum kick ducks it as deeply as it ducks the 303 (v2.2; it was 1.5 times as deep), and **PAD DUCK** (DRUM FX K4) ducks it under the 303 itself.
+- GHOST goes into the mix after the 303. The drum kick ducks it as deeply as it ducks the 303 (v2.2; it was 1.5 times as deep), and **PAD DUCK** (DRUM PUNCH K4) ducks it under the 303 itself.
 - **Louder at the top (v2.2):** LEVEL 0–80 is as before; from 80 to 127 it is lifted smoothly up to +9 dB, and the pad bus is soft-limited above 80. LEVEL 127 puts GHOST about 1 dB louder than the 303 at its factory setting (measured on the host model).
 - **REVERB → PAD SEND** now sends GHOST to the reverb (section 6.1). The delay stays on the 303 only.
 - GHOST is drawn on the second core after the drums and added on the first core, as the pad was; it is not part of the
@@ -1153,7 +1175,7 @@ The sound pauses for a moment while saving.
 
 - all 16 patterns (notes, ties, rests, accents, slides, lengths, triplet)
 - all sound knobs (303 PANEL, DEVILFISH, BASS, MODEL) and the BASS ON / OFF switch
-- tempo, transpose and the ACID GEN settings
+- tempo, transpose and the NEW MELODY settings
 - SETUP: KEY OCTAVE, LIVE ACCENT, CLOCK, MIDI CH
 - the drum lane: all drum settings, the 16 USER beats and their chances (not ONPLAY or PERFORM KEYS)
 - GHOST (v2.1): on/off, every knob on its pages, the **16 seeds** (one per pattern) and, on the SMK-37 Elite, scene B, SPACE and SCENE
@@ -1173,7 +1195,7 @@ it in the new format.
 ### 10.3 Coming from v1.4
 
 A save from v1.4 loads with everything as saved, but with **BASS switched OFF**: your BASS amount is kept, and you hear
-the BASS 0 sound until you press SEL (SMK: SCALE) on DEVILFISH 5/5. The screen shows "v1.4 SAVE: BASS OFF" once. Press
+the BASS 0 sound until you press SEL (SMK: SCALE) on BASS+MODEL 5/5. The screen shows "v1.4 SAVE: BASS OFF" once. Press
 SAVE twice to store it in the new format.
 
 ### 10.4 Coming from v1.5
@@ -1188,7 +1210,7 @@ PAD HARMONY 1/3 if you want it, then press SAVE twice to store it in the new for
 ### 10.6 Coming from v1.7
 
 A save from v1.7 loads with everything as saved, including the pad (its settings are mapped to the v1.9 names, section 10.7). **EVOLVE starts OFF** and AUTO is OFF, so SEL on
-ACID GEN still does a full random generate, as in v1.7. Turn EVOLVE on on EVOLVE 4/4 (SEQ) when you want it, then press SAVE
+NEW MELODY still does a full random generate, as in v1.7. Turn EVOLVE on on EVOLVE 3/4 (SEQ) when you want it, then press SAVE
 twice to store it in the new format. Saves from earlier versions also start with EVOLVE off.
 
 ### 10.7 Coming from v1.8 (save format 6)
@@ -1268,7 +1290,7 @@ quieter than before. Nothing is written until you SAVE twice.
 | Mode | What it does |
 |---|---|
 | **AUTO** (default) | Follows MIDI clock when one is running. If the clock stops for 0.5 s while playing, the device carries on at the last tempo on its own clock. Without clock, PLAY works as normal. |
-| **EXT** | Waits for MIDI clock. PLAY waits for the host. SYSTEM shows "EXT: WAITING" when no clock comes. |
+| **EXT** | Waits for MIDI clock. PLAY waits for the host. SYSTEM INFO shows "EXT: WAITING" when no clock comes. |
 | **INT** | Ignores MIDI clock and uses TEMPO. MIDI Start / Continue / Stop still start and stop the sequencer. |
 
 While following a clock:
@@ -1277,7 +1299,7 @@ While following a clock:
 - **Start** = play from step 1. **Continue** = play from the song position. **Stop** = stop.
 - Both the 303 and the drums follow.
 
-<figure class="small"><img src="manual-img/ext-panel.png" alt="EXT on the panel"><figcaption>Following MIDI clock: a red EXT replaces the TEMPO knob.</figcaption></figure>
+<figure class="small"><img src="manual-img/large-ext.png" alt="EXT on the panel"><figcaption>Following MIDI clock: a red EXT replaces the TEMPO knob.</figcaption></figure>
 
 ### 11.3 Cubase set-up
 
@@ -1311,18 +1333,18 @@ The mirror shows the screen only. It cannot control the device. The music always
 ## 13. Troubleshooting and FAQ
 
 **I hear nothing.**
-Turn up MASTER (SMK: K1) and VOLUME (303 SOUND 2/5). For drums: check DRUMS is ON, LEVEL is up, and no lane is muted
-or soloed on PERFORM.
+Turn up MASTER (SMK: K1) and VOLUME (303 TONE 2/5). For drums: check DRUMS is ON, LEVEL is up, and no lane is muted
+or soloed on MUTE LANES.
 
 **I press PLAY and nothing starts.**
-CLOCK is probably on **EXT** and no MIDI clock is coming in (SYSTEM shows "EXT: WAITING"). Start your DAW or set CLOCK
+CLOCK is probably on **EXT** and no MIDI clock is coming in (SYSTEM INFO shows "EXT: WAITING"). Start your DAW or set CLOCK
 to AUTO or INT.
 
 **The keys transpose instead of playing notes.**
 The sequencer is running. Stop it to play the 303 live.
 
 **The keys play drums instead of the 303.**
-You are on DRUM STEP or DRUM LANE, PERFORM KEYS is on, or live drum REC is on. Leave the drum pages, or switch these off.
+You are on DRUM STEPS or DRUM SOUND, PERFORM KEYS is on, or live drum REC is on. Leave the drum pages, or switch these off.
 
 **REC does something strange on the drum pages.**
 On the drum pages REC has drum jobs (fill, restore, break, live drum record). For 303 step record, go to a non-drum
@@ -1340,12 +1362,12 @@ It only acts in DEVILFISH mode.
 **My changes were gone after power off.**
 Press SAVE **twice within 3 seconds**. The screen must say "SAVED".
 
-**I pressed SEL on ACID GEN and lost my pattern.**
-SEL on ACID GEN 2/4 or 3/4 overwrites the current pattern with a new random one. If you saved it before, switch off and on to
-get the saved version back, or press **REC** (SMK: SEQ REC) on that page straight away to take the change back (v2.2). On **EVOLVE 4/4**, with EVOLVE on, SEL only moves a few notes; REC takes the last change back there too.
+**I pressed SEL on NEW MELODY and lost my pattern.**
+SEL on NEW MELODY 1/4 or MELODY FEEL 2/4 overwrites the current pattern with a new random one. If you saved it before, switch off and on to
+get the saved version back, or press **REC** (SMK: SEQ REC) on that page straight away to take the change back (v2.2). On **EVOLVE 3/4**, with EVOLVE on, SEL only moves a few notes; REC takes the last change back there too.
 
 **NEW BEAT says "GENERATE LOCKED".**
-LOCK is ON on the GENERATE page. Turn it off.
+LOCK is ON on the NEW BEAT page. Turn it off.
 
 **The drums never change, even with DRIFT on.**
 Set CHANGE to NEXT, RANDOM or GEN, and check that LOCK is OFF.
@@ -1357,7 +1379,7 @@ Turn **Always Send Start Message** off in Project Synchronization Setup.
 The device is following MIDI clock. Change the tempo in your DAW, or set CLOCK to INT.
 
 **The BASS knob does nothing.**
-BASS is switched OFF: the cell reads "OFF" and the amount. Press SEL (SMK: SCALE) on DEVILFISH 5/5 (HOME, page 5). A save from v1.4
+BASS is switched OFF: the cell reads "OFF" and the amount. Press SEL (SMK: SCALE) on BASS+MODEL 5/5 (HOME, page 5). A save from v1.4
 loads with BASS OFF.
 
 **The sound distorts with high RESONANCE and BASS.**
@@ -1366,7 +1388,7 @@ BASS adds a lot of low end. Lower VOLUME or MASTER, or use less BASS.
 **The 303 and drums together sound squashed.**
 Lower the drum LEVEL a little (for example to 80), or lower the 303 VOLUME.
 
-**SYSTEM shows "1 CORE LATE".**
+**SYSTEM INFO shows "1 CORE LATE".**
 The drums moved to the main core. Everything keeps playing. Switch off and on to use both cores again.
 
 **SMK-37: a fader does nothing.**
@@ -1380,14 +1402,14 @@ On the SMK the value knobs are K5–K8. K1 is MASTER.
 It was removed in v2.2. The screen has one look (LARGE) and the DISPLAY page is gone.
 
 **I can't find a page I used in v2.1.1.**
-The buttons were regrouped in v2.2: see the table "Where the v2.1.1 pages went" in section 1.3. DEVILFISH is on HOME (3/5–5/5), ACID GEN and EVOLVE on SEQ, GHOST on ARP, and FX holds DELAY, REVERB and the 303 EQ.
+The buttons were regrouped in v2.2: see the table "Where the v2.1.1 pages went" in section 1.3. DEVILFISH is on HOME (3/5–5/5), NEW MELODY and EVOLVE on SEQ, GHOST on ARP, and FX holds DELAY, REVERB and the 303 EQ.
 
 **The device starts with no sound, only the updater.**
 OCT− was held at power-on. Switch off and on without holding it.
 
 
 **I don't hear GHOST (the pad).**
-GHOST starts **OFF**. Press ARP to open GHOST PLAY 1/4 (SMK: 1/6), then press SEL (SMK: SCALE) to
+GHOST starts **OFF**. Press ARP to open PAD PLAY 1/4 (SMK: 1/6), then press SEL (SMK: SCALE) to
 turn it on, and press PLAY. Turn LEVEL up if it is still quiet, and TONE up if it is too dark. GHOST fades out after STOP unless it is
 frozen; while stopped, play a key and it blooms a chord for about a second.
 
@@ -1399,11 +1421,11 @@ Saves from v1.6 and earlier load with the pad OFF, so your 303 and drums sound a
 Your v1.3 save was loaded into v1.9. Press SAVE twice to keep it in the new format.
 
 **EVOLVE did nothing when I pressed SEL.**
-EVOLVE starts **OFF**. Go to **EVOLVE 4/4** (SEQ), turn EVOLVE to ON, then press SEL. On ACID GEN 2/4 and 3/4, SEL is always
+EVOLVE starts **OFF**. Go to **EVOLVE 3/4** (SEQ), turn EVOLVE to ON, then press SEL. On NEW MELODY 1/4 and MELODY FEEL 2/4, SEL is always
 the full random generate, even if EVOLVE is on.
 
 **The evolve waited until the pattern finished.**
-That is normal while playing. Stop the sequencer and SEL on EVOLVE 4/4 changes the melody at once.
+That is normal while playing. Stop the sequencer and SEL on EVOLVE 3/4 changes the melody at once.
 
 **My old save has EVOLVE off after the update.**
 Saves from v1.7 and earlier always load with EVOLVE off, so your patterns play as they did. Turn it on when you want
@@ -1419,11 +1441,11 @@ it, then SAVE twice.
 
 LIVE turns the section buttons into performance buttons. **Hold GLO (SMK: GLOBE) for half a second** to enter ("LIVE: HOLD
 GLO TO LEAVE"); hold it again to leave. A short press of GLO still switches ORIGINAL / DEVILFISH outside LIVE. Hitting a pad on the SMK-37
-Elite (which opens STEP EDIT) also ends LIVE.
+Elite (which opens EDIT NOTES) also ends LIVE.
 
 <div class="figrow" markdown="1">
-<figure><img src="manual-img/live-a.png" alt="LIVE A"><figcaption>LIVE A: CUTOFF, RESONANCE, ENV MOD, DECAY.</figcaption></figure>
-<figure><img src="manual-img/live-b.png" alt="LIVE B"><figcaption>LIVE B: ACCENT, DELAY MIX, REVERB SEND, SWEEP.</figcaption></figure>
+<figure><img src="manual-img/live-a.png" alt="LIVE 303"><figcaption>LIVE 303: CUTOFF, RESONANCE, ENV MOD, DECAY.</figcaption></figure>
+<figure><img src="manual-img/live-b.png" alt="LIVE FX"><figcaption>LIVE FX: ACCENT, DELAY MIX, REVERB SEND, SWEEP.</figcaption></figure>
 </div>
 
 | Control (FM-1 / SMK) | What it does in LIVE |
@@ -1432,7 +1454,7 @@ Elite (which opens STEP EDIT) also ends LIVE.
 | **EDIT / PARA** | Mute or unmute the drums. |
 | **ARP** | Mute or unmute GHOST. |
 | **FX** (hold) | **Throw:** the delay (MIX 85 or more, FEEDBACK 82 or more) and the reverb (303 SEND 100) open up. Let go and they ease back to what they were over about 0.4 s. Turning one of those knobs meanwhile takes it over. SAVE during a throw stores the values from before. |
-| **SEQ** | **BREAK**; press again for **BUILD**; **hold 0.6 s for the DROP** (as the REC button on the GROOVE page). |
+| **SEQ** | **BREAK**; press again for **BUILD**; **hold 0.6 s for the DROP** (as the REC button on the SWING+FILL page). |
 | **LFO / NOTE REPEAT** | Switch the four knobs between layer **A** (CUTOFF, RESONANCE, ENV MOD, DECAY) and layer **B** (ACCENT, DELAY MIX, REVERB SEND, **SWEEP**). SWEEP is an offset on the CUTOFF that is not saved. |
 | **SEL / SCALE** | GHOST FREEZE on / off. |
 | **REC** (hold) | A drum FILL while it is down. |
@@ -1443,16 +1465,18 @@ When you leave LIVE the mutes end, a throw ends, and FREEZE and SWEEP are switch
 
 ### 14.2 RADIO
 
-RADIO is a show director: it plays a whole track on its own and moves the knobs the way a performer would. Start it **on any screen** (v2.2.1: any section and page, STEP EDIT and the drum pages included)
+RADIO is a show director: it plays a whole track on its own and moves the knobs the way a performer would. Start it **on any screen** (v2.2.1: any section and page, EDIT NOTES and the drum pages included)
 with **OCT− then OCT+** (within 0.4 s); the title reads "RADIO 3 DROP 5/16" (track, section, bar in the section). Press the same two keys to stop: **you land on the screen you started from** (if you are still on RADIO's screen; a REC in progress ends when RADIO starts, an armed SAVE is dropped).
 A single OCT press, or the two keys more than 0.4 s apart, is the key octave as before.
 
 <figure class="small"><img src="manual-img/radio.png" alt="RADIO"><figcaption>RADIO running: the title shows the track and section; K1 INTENSITY, K2 KEY, K3 SCALE, K4 pad roll (SMK K5 to K8).</figcaption></figure>
 
 - **The robot DJ** (v2.2.4): the RADIO screen shows a robot DJ taken from Hanz Volt's picture. It moves through 12 poses as one whole figure, with a short crossfade from one pose to the next. Its hands go to the knob RADIO is turning, it plays the keys during fills, it pumps a fist when a drop hits, and it rests when the 303 drops out.
-- **What it plays.** A track of 52 to 112 bars in sections: INTRO, BUILD, DROP, BREAK, OUTRO, in ACID, HOUSE, TECHNO or TRANCE style at
-  118 to 140 BPM. It makes the 303 line with ACID GEN and EVOLVE, picks drum patterns and sounds, uses the drum BREAK / BUILD / DROP and
+- **What it plays.** A track of 52 to 112 bars in sections: INTRO, BUILD, DROP, BREAK, OUTRO, in ACID, HOUSE, TECHNO, TRANCE or **GOA** style at
+  118 to 146 BPM (GOA is new in v2.2.5, see below). It makes the 303 line with NEW MELODY and EVOLVE, picks drum patterns and sounds, uses the drum BREAK / BUILD / DROP and
   FILL, and moves GHOST, DELAY, REVERB, the 303 EQ and PAD DUCK. Tracks follow one another until you stop it.
+- **GOA (v2.2.5).** The fifth style. RADIO draws it with the other four (a new style on half of the track changes, each of the five equally likely); there is no control for it and no new page. A GOA track is **143 to 146 BPM**, in **PHRYGIAN or ACID** on **C, E or F**, with a rolling 303 line (density 70 to 85 %, accents 12 to 25 % of the notes, as in Goa and acid-trance records), the TRANCE drum pack (four on the floor, claps on 2 and 4, an open hat on every off-beat), and the filter ride in the drops lasts **16 bars** (the other styles: 8). A KEY or SCALE lock (K2 / K3) still wins: a locked GOA track plays in the locked key and scale. The screen shows "GOA" when the track starts, as it shows the other style names.
+  **Tempo into and out of GOA.** For the four older styles a new track may change the tempo by at most 6 BPM, and the tempo glides 1 BPM a bar. GOA is 20 to 28 BPM above HOUSE, so for a track that starts or ends a GOA run RADIO takes the whole step, and glides at **2 BPM a bar** while it is more than 8 BPM away and 1 BPM a bar after that. HOUSE (about 120) to GOA (about 145) takes 15 to 17 bars, inside the intro and build; there is no jump. (On external MIDI clock RADIO never moves the tempo, as before.)
 - **K1 (SMK K5) = INTENSITY**, 0–127, default 64: how often things happen, how far the knobs move and how fast.
 - **K2 (SMK K6) = KEY** (v2.2.3): AUTO, then C, C#, D … B, one step a click. AUTO is RADIO's own choice, a new key for every track. A key you lock takes the line that is playing into that key
   at once (the bar in play finishes, the new line starts on the next bar; every note keeps its place, octave, accent and slide, and the root stays the root), and every new track is made in it.
@@ -1532,41 +1556,41 @@ A single OCT press, or the two keys more than 0.4 s apart, is the key octave as 
 
 | Page | Values |
 |---|---|
-| 303 SOUND 1/5 | CUTOFF · RESO · ENV MOD · DECAY |
-| 303 SOUND 2/5 | ACCENT · TUNING · WAVE · VOLUME |
-| DEVILFISH 3/5 | OVERDRIVE · FILT TRACK · SOFT ATK · SLIDE TIME (SEL = model) |
-| DEVILFISH 4/5 | NORM DEC · ACC DEC · SWEEP · MUFFLER (SEL = model) |
-| DEVILFISH 5/5 | ACC SW/HI RES · MODEL · **BASS** · — (SEL = BASS on/off) |
-| STEP EDIT | PITCH · NOTE/TIE/REST · ACC · SLIDE |
-| ACID GEN 2/4 | SCALE · ROOT · DENSITY · OCTAVES |
-| ACID GEN 3/4 | ACCENTS · SLIDES · TIES · LENGTH |
-| EVOLVE 4/4 | EVOLVE · NOTES · AUTO · PAD LINK |
-| DRUMS | PATTERN · LEVEL · TUNE · DECAY |
-| DRUM DRIFT | CHANGE · EVERY · MUTATE · POOL |
-| GROOVE | SWING · HAT BUSY · FILL · — |
-| GENERATE | STYLE · DENSITY · SURPRISE · LOCK |
-| DRUM FX | DRIVE · DUCK · GATE · **PAD DUCK** |
-| PERFORM | LANE · STATE · KEYS · — |
-| DRUM STEP | LANE · STEP · CHANCE · ONPLAY |
-| DRUM LANE | LEVEL · TUNE · DECAY · SOUND |
-| GHOST PLAY 1/4 | LEVEL · MOOD · FOLLOW · COLOR (SEL = on/off) |
-| GHOST TIME 2/4 | EVERY · VOICES · SPREAD · LOOPS (SEL = freeze) |
-| GHOST FATE 3/4 | LINE · LOCK · LENGTH · PULSE (SEL = new seed) |
-| GHOST VOICE 4/4 | TONE · SHAPE · MOTION · TIDE (SEL = mutate) |
-| GHOST SPACE 5/6 (SMK) | ENSEMBLE · GRAIN · MIDI OUT · — (SEL = freeze) |
-| GHOST SCENE 6/6 (SMK) | EDIT A/B · MORPH · — · — (SEL = copy scene) |
+| 303 FILTER 1/5 | CUTOFF · RESO · ENV MOD · DECAY |
+| 303 TONE 2/5 | ACCENT · TUNING · WAVE · VOLUME |
+| DF GRIT 3/5 | OVERDRIVE · FILT TRACK · SOFT ATK · SLIDE TIME (SEL = model) |
+| DF DECAYS 4/5 | NORM DEC · ACC DEC · SWEEP · MUFFLER (SEL = model) |
+| BASS+MODEL 5/5 | ACC SW/HI RES · MODEL · **BASS** · — (SEL = BASS on/off) |
+| EDIT NOTES n/16 (4th SEQ page) | PITCH · NOTE/TIE/REST · ACC · SLIDE |
+| NEW MELODY 1/4 | SCALE · ROOT · DENSITY · OCTAVES |
+| MELODY FEEL 2/4 | ACCENTS · SLIDES · TIES · LENGTH |
+| EVOLVE 3/4 | EVOLVE · NOTES · AUTO · PAD LINK |
+| BEAT 1/8 | PATTERN · LEVEL · TUNE · DECAY |
+| BEAT CHANGES 2/8 | CHANGE · EVERY · MUTATE · POOL |
+| SWING+FILL 3/8 | SWING · HAT BUSY · FILL · — |
+| NEW BEAT 4/8 | STYLE · DENSITY · SURPRISE · LOCK |
+| DRUM PUNCH 5/8 | DRIVE · DUCK · GATE · **PAD DUCK** |
+| MUTE LANES 6/8 | LANE · STATE · KEYS · — |
+| DRUM STEPS 7/8 | LANE · STEP · CHANCE · ONPLAY |
+| DRUM SOUND 8/8 | LEVEL · TUNE · DECAY · SOUND |
+| PAD PLAY 1/4 | LEVEL · MOOD · FOLLOW · COLOR (SEL = on/off) |
+| PAD RHYTHM 2/4 | EVERY · VOICES · SPREAD · LOOPS (SEL = freeze) |
+| PAD MELODY 3/4 | LINE · LOCK · LENGTH · PULSE (SEL = new seed) |
+| PAD TONE 4/4 | TONE · SHAPE · MOTION · TIDE (SEL = mutate) |
+| PAD SPACE 5/6 (SMK) | ENSEMBLE · GRAIN · MIDI OUT · — (SEL = freeze) |
+| PAD SCENES 6/6 (SMK) | EDIT A/B · MORPH · — · — (SEL = copy scene) |
 | DELAY 1/5 | TIME · FEEDBACK · MIX · TONE (SEL = on/off) |
 | REVERB 2/5 | SIZE · DECAY · 303 SEND · PAD SEND (SEL = on/off) |
-| 303 EQ 3/5–5/5 | 31 · 62 · 125 · 250 / 500 · 1K · 2K · 4K / 8K · 16K · EQ · — (SEL = on/off) |
-| SEQUENCER | TEMPO · STEPS · TRIPLET · PATTERN |
+| EQ LOW 3/5, EQ MID 4/5, EQ HIGH 5/5 | 31 · 62 · 125 · 250 / 500 · 1K · 2K · 4K / 8K · 16K · EQ · — (SEL = on/off) |
+| TEMPO+PATTERN | TEMPO · STEPS · TRIPLET · PATTERN |
 | SETUP | KEY OCT · LIVE ACC · CLOCK · MIDI CH |
-| SYSTEM | CPU 0 · CPU 1 · CORES · CLOCK IN |
-| LIVE A / B | CUTOFF · RESO · ENV MOD · DECAY / ACCENT · DELAY MIX · REVERB SEND · SWEEP |
+| SYSTEM INFO | CPU 0 · CPU 1 · CORES · CLOCK IN |
+| LIVE 303 / LIVE FX | CUTOFF · RESO · ENV MOD · DECAY / ACCENT · DELAY MIX · REVERB SEND · SWEEP |
 
-**SEL:** STEP = note/rest · ACID GEN 2/4, 3/4 = new pattern · EVOLVE 4/4 = evolve (or new pattern if EVOLVE is off) · DEVILFISH 3/5, 4/5 = model · DEVILFISH 5/5 = BASS on/off · DRUMS = on/off · DRIFT = on/off · GROOVE, GENERATE = new beat ·
-PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · GHOST PLAY = on/off · GHOST TIME, SPACE = freeze · GHOST FATE = new seed · GHOST VOICE = mutate · GHOST SCENE = copy scene · DELAY, REVERB, EQ = on/off
+**SEL:** EDIT NOTES = note/rest · NEW MELODY 1/4, MELODY FEEL 2/4 = new pattern · EVOLVE 3/4 = evolve (or new pattern if EVOLVE is off) · DF GRIT 3/5, DF DECAYS 4/5 = model · BASS+MODEL 5/5 = BASS on/off · BEAT = on/off · BEAT CHANGES = on/off · SWING+FILL, NEW BEAT = new beat ·
+MUTE LANES = keys · DRUM STEPS = cycle step · DRUM SOUND = next lane · PAD PLAY = on/off · PAD RHYTHM, SPACE = freeze · PAD MELODY = new seed · PAD TONE = mutate · PAD SCENES = copy scene · DELAY, REVERB, EQ = on/off
 
-**REC:** ACID GEN, EVOLVE = undo · DRUMS, PERFORM = fill (hold) · DRIFT = restore · GROOVE = break → build, hold = drop · other drum pages = live REC · elsewhere = step record
+**REC:** NEW MELODY, MELODY FEEL, EVOLVE = undo · BEAT, MUTE LANES = fill (hold) · BEAT CHANGES = restore · SWING+FILL = break → build, hold = drop · other drum pages = live REC · elsewhere = step record
 
 **Drum keys:** 1–16 steps / mute+solo · 17–24 lanes · 25 fill · 26 restore · 27 new beat
 
@@ -1576,13 +1600,13 @@ PERFORM = keys · DRUM STEP = cycle step · DRUM LANE = next lane · GHOST PLAY 
 
 | To … | Do this |
 |---|---|
-| Step-record a line | REC → keys (SEL = rest, SEQ = tie) → REC |
-| New acid line | SEQ ×2 (ACID GEN 2/4) → SEL (REC = undo) |
-| New drum beat | EDIT → GENERATE → SEL |
-| Drums on / off | EDIT → DRUMS → SEL |
-| GHOST on / off | ARP → SEL |
-| Freeze GHOST | ARP → GHOST TIME → SEL |
-| New GHOST seed | ARP → GHOST FATE → SEL |
+| Step-record a line | REC → keys (SEL = rest, SEQ = tie, on EDIT NOTES) → REC |
+| New acid line | SEQ (it opens NEW MELODY 1/4) → SEL (REC = undo) |
+| New drum beat | EDIT → NEW BEAT → SEL |
+| Drums on / off | EDIT → BEAT 1/8 → SEL |
+| GHOST pad on / off | ARP → SEL |
+| Freeze GHOST | ARP → PAD RHYTHM → SEL |
+| New GHOST seed | ARP → PAD MELODY → SEL |
 | Switch model | GLO (short) |
 | Perform | hold GLO |
 | Let it play a show | OCT− then OCT+ (any screen) |

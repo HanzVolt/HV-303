@@ -88,8 +88,9 @@ enum { FMT_NUM, FMT_WAVE, FMT_OFFON, FMT_MUF, FMT_SWEEP, FMT_ACCSW, FMT_SCALE, F
        FMT_GATE, FMT_LANE, FMT_LST, FMT_STEP, FMT_CHANCE, FMT_LDEC, FMT_SMP, FMT_CLOCK, FMT_RO, FMT_BASS,
        FMT_GLIST, FMT_OFFNUM, FMT_NOTES, FMT_AUTO, FMT_PEVERY, FMT_DDIV, FMT_DB, FMT_SWEEPO };
 typedef struct { const char *name; uint8_t id, lo, hi, fmt; } tb_param_t;
-/* v2.2: the pages in section order (the section buttons, Hans's layout): 303 SOUND, 303 PATTERN, DRUMS, PAD, FX, SEQUENCER, SETUP, LIVE */
-enum { PG_PANEL_A, PG_PANEL_B, PG_DF1, PG_DF2, PG_DF3, PG_STEP, PG_GEN1, PG_GEN2, PG_GEN3,
+/* v2.2: the pages in section order (the section buttons, Hans's layout): 303 SOUND, 303 PATTERN, DRUMS, PAD, FX, SEQUENCER, SETUP, LIVE
+ * v2.2.5 (Hans, "the pages need to be described better"): 303 PATTERN opens on NEW MELODY (GEN1, GEN2, EVOLVE, then EDIT NOTES = the step editor last) */
+enum { PG_PANEL_A, PG_PANEL_B, PG_DF1, PG_DF2, PG_DF3, PG_GEN1, PG_GEN2, PG_GEN3, PG_STEP,
        PG_DRUMS, PG_DDRIFT, PG_GROOVE, PG_DGEN, PG_DFX, PG_PERF, PG_DSTEP, PG_DLANE, PG_PAD1, PG_PAD2, PG_PAD3, PG_PAD4,
 #if TBG_FULL
        PG_PAD5, PG_PAD6,                         /* v2.1: SMK-37 Elite: GHOST SPACE and SCENE */
@@ -98,17 +99,30 @@ enum { PG_PANEL_A, PG_PANEL_B, PG_DF1, PG_DF2, PG_DF3, PG_STEP, PG_GEN1, PG_GEN2
        PG_N };
 #define PG_PADL (PG_DELAY - 1)                  /* the last GHOST page */
 #define TBX_G(f) (TBX_GLEVEL + (f) - 1)
-static const char *const PG_TITLE[PG_N] = {"303 SOUND 1/5", "303 SOUND 2/5", "DEVILFISH 3/5", "DEVILFISH 4/5", "DEVILFISH 5/5",
-                                           "STEP EDIT", "ACID GEN 2/4 SEL=NEW", "ACID GEN 3/4 SEL=NEW", "EVOLVE 4/4",
-                                           "DRUMS", "DRUM DRIFT", "GROOVE", "GENERATE", "DRUM FX", "PERFORM", "DRUM STEP", "DRUM LANE",
+/* v2.2.5 page names (CLARITY.md): goal words, no counters (tb_title adds "n/m" from the section tables), no SEL= text (the hint line says it).
+ * PG_SHORT: the name when the plate is crowded (the page counter goes first, then the long name). The hint line (PG_HINT) is drawn under the cells. */
+static const char *const PG_NAME[PG_N] = {"303 FILTER", "303 TONE", "DF GRIT", "DF DECAYS", "BASS+MODEL",
+                                          "NEW MELODY", "MELODY FEEL", "EVOLVE", "EDIT NOTES",
+                                          "BEAT", "BEAT CHANGES", "SWING+FILL", "NEW BEAT", "DRUM PUNCH", "MUTE LANES", "DRUM STEPS", "DRUM SOUND",
+                                          "PAD PLAY", "PAD RHYTHM", "PAD MELODY", "PAD TONE",
 #if TBG_FULL
-                                           "GHOST PLAY 1/6", "GHOST TIME 2/6 SEL=FRZ", "GHOST FATE 3/6 SEL=NEW", "GHOST VOICE 4/6 SEL=MUT",
-                                           "GHOST SPACE 5/6 SEL=FRZ", "GHOST SCENE 6/6 SEL=A>B",
-#else
-                                           "GHOST PLAY 1/4", "GHOST TIME 2/4 SEL=FRZ", "GHOST FATE 3/4 SEL=NEW", "GHOST VOICE 4/4 SEL=MUT",
+                                          "PAD SPACE", "PAD SCENES",
 #endif
-                                           "DELAY 1/5", "REVERB 2/5", "303 EQ 3/5", "303 EQ 4/5", "303 EQ 5/5",
-                                           "SEQUENCER", "SETUP v" APP_VER, "SYSTEM", "LIVE A", "LIVE B"};
+                                          "DELAY", "REVERB", "EQ LOW", "EQ MID", "EQ HIGH",
+                                          "TEMPO+PATTERN", "SETUP", "SYSTEM INFO", "LIVE 303", "LIVE FX"};
+static const char *const PG_SHORT[PG_N] = {[PG_GEN2] = "FEEL", [PG_STEP] = "STEP", [PG_DDRIFT] = "CHANGES", [PG_PERF] = "MUTE", [PG_DSTEP] = "STEP", [PG_DLANE] = "DRUM",
+                                           [PG_SEQ] = "TEMPO", [PG_SETUP2] = "SYSTEM"};
+/* the hint line: what SEL / REC do here (or what the page is for). '~' = the SEL button's printed name (SMK-37: SCALE). Only A-Z 0-9 % - / and spaces:
+ * the condensed font has no "=" or "+". NULL: no hint (LIVE has its chips). */
+static const char *const PG_HINT[PG_N] = {"CUTOFF AND SQUELCH", "PUNCH PITCH LEVEL", 0, 0, "~ BASS ON OFF",
+                                          "~ NEW  REC UNDO", "~ NEW  REC UNDO", 0, 0,
+                                          "~ ON OFF REC FILL", "~ DRIFT REC BACK", "~ NEW REC BREAK", "~ NEW BEAT", "KICK PUMPS THE BASS", "~ KEYS MUTE", "~ HIT ACC GHOST", "~ NEXT DRUM",
+                                          "~ PAD ON OFF", "~ FREEZE", "~ NEW LINE", "~ MUTATE",
+#if TBG_FULL
+                                          "~ FREEZE", 0,
+#endif
+                                          "~ DELAY ON OFF", "~ REVERB ON OFF", "~ EQ ON OFF", "~ EQ ON OFF", "~ EQ ON OFF",
+                                          "PATTERN 1 TO 16", "KEYS CLOCK MIDI", "READ ONLY", 0, 0};
 static const tb_param_t PG_PARAM[PG_N][4] = {
     /* v2.2 (Hans, the section layout): 303 SOUND (HOME / SMK PATCH): the panel, DEVILFISH, BASS */
     {{"CUTOFF", TBK_CUTOFF, 0, 127, FMT_NUM}, {"RESONANCE", TBK_RESO, 0, 127, FMT_NUM}, {"ENV MOD", TBK_ENVMOD, 0, 127, FMT_NUM}, {"DECAY", TBK_DECAY, 0, 127, FMT_NUM}},
@@ -116,11 +130,11 @@ static const tb_param_t PG_PARAM[PG_N][4] = {
     {{"OVERDRIVE", TBK_DF_DRIVE, 0, 127, FMT_NUM}, {"FILT TRACK", TBK_DF_TRACK, 0, 127, FMT_NUM}, {"SOFT ATTACK", TBK_DF_SOFTATK, 0, 127, FMT_NUM}, {"SLIDE TIME", TBK_DF_SLIDE, 0, 127, FMT_NUM}},
     {{"NORM DECAY", TBK_DF_NDECAY, 0, 127, FMT_NUM}, {"ACC DECAY", TBK_DF_ADECAY, 0, 127, FMT_NUM}, {"SWEEP SPEED", TBK_DF_SWEEP, 0, 2, FMT_SWEEP}, {"MUFFLER", TBK_DF_MUFFLER, 0, 2, FMT_MUF}},
     {{"ACC SW/HI RES", TBK_DF_ACCSW, 0, 2, FMT_ACCSW}, {"MODEL", TBK_MODEL, 0, 1, FMT_MODEL}, {"BASS", TBK_BASS, 0, 127, FMT_BASS}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
-    /* 303 PATTERN (SEQ): the step editor, ACID GEN, EVOLVE (+ PAD LINK) */
-    {{0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    /* 303 PATTERN (SEQ): NEW MELODY (ACID GEN), MELODY FEEL, EVOLVE (+ PAD LINK), then EDIT NOTES (the step editor) */
     {{"SCALE", TBX_GSCALE, 0, TBS_N - 1, FMT_SCALE}, {"ROOT", TBX_GROOT, 0, 11, FMT_ROOT}, {"DENSITY", TBX_GDENS, 0, 100, FMT_PCT}, {"OCTAVES", TBX_GOCT, 0, 100, FMT_PCT}},
     {{"ACCENTS", TBX_GACC, 0, 100, FMT_PCT}, {"SLIDES", TBX_GSLD, 0, 100, FMT_PCT}, {"TIES", TBX_GTIE, 0, 100, FMT_PCT}, {"LENGTH", TBX_GLEN, 1, 16, FMT_NUM}},
     {{"EVOLVE", TBX_EVO, 0, 1, FMT_OFFON}, {"NOTES", TBX_ENOTES, 1, 4, FMT_NOTES}, {"AUTO", TBX_EAUTO, 0, 3, FMT_AUTO}, {"PAD LINK", TBX_EPAD, 0, 1, FMT_OFFON}},
+    {{0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
     /* DRUMS (EDIT / SMK PARA), v1.4 (P-Vox's controls; tb303_drums.c) */
     {{"PATTERN", TBX_DPAT, 0, TBD_NPAT - 1, FMT_DPAT}, {"LEVEL", TBX_DLEVEL, 0, 127, FMT_NUM}, {"TUNE", TBX_DTUNE, 0, 24, FMT_SEMI}, {"DECAY", TBX_DDECAY, 0, 127, FMT_DDEC}},
     {{"CHANGE", TBX_DCHANGE, 0, 3, FMT_CHANGE}, {"EVERY", TBX_DEVERY, 0, 5, FMT_EVERY}, {"MUTATE", TBX_DMUTATE, 0, 2, FMT_MUTATE}, {"POOL", TBX_DPOOL, 0, 11, FMT_POOL}},
@@ -155,10 +169,10 @@ static const tb_param_t PG_PARAM[PG_N][4] = {
 };
 /* sections: the button opens the first page, pressed again (or SELECT turned) the next */
 /* v2.2 (Hans): one button per instrument: HOME = 303 SOUND, SEQ = 303 PATTERN, EDIT = DRUMS, ARP = PAD, FX = FX; ENV = SEQUENCER, LFO = SETUP */
-static const uint8_t SEC_FIRST[] = {PG_PANEL_A, PG_STEP, PG_DRUMS, PG_PAD1, PG_DELAY, PG_SEQ, PG_SETUP, PG_LIVE_A};
+static const uint8_t SEC_FIRST[] = {PG_PANEL_A, PG_GEN1, PG_DRUMS, PG_PAD1, PG_DELAY, PG_SEQ, PG_SETUP, PG_LIVE_A};
 static const uint8_t SEC_N[] = {5, 4, 8, TBG_NPG, 5, 1, 2, 2};
 enum { SEC_PANEL, SEC_PAT, SEC_DRUM, SEC_PAD, SEC_FX, SEC_SEQ, SEC_SETUP, SEC_LIVE };
-_Static_assert(PG_STEP == PG_PANEL_A + 5 && PG_DRUMS == PG_STEP + 4 && PG_PAD1 == PG_DRUMS + 8 && PG_DELAY == PG_PAD1 + TBG_NPG && PG_SEQ == PG_DELAY + 5 && PG_LIVE_A == PG_SETUP + 2, "sections are runs of pages");
+_Static_assert(PG_GEN1 == PG_PANEL_A + 5 && PG_STEP == PG_GEN1 + 3 && PG_DRUMS == PG_GEN1 + 4 && PG_PAD1 == PG_DRUMS + 8 && PG_DELAY == PG_PAD1 + TBG_NPG && PG_SEQ == PG_DELAY + 5 && PG_LIVE_A == PG_SETUP + 2, "sections are runs of pages");
 
 #ifdef DINGHY_HOST
 static void tb_padcfg(const char *tag);
@@ -797,71 +811,157 @@ __attribute__((noinline, minsize)) static void tbp_chord_name(char *b)
     if ((0x26u >> c) & 1u) { if ((tbg_pc(tbg_deg, 6) + 12u - r) % 12u == 11u) s_cat(b, "MA"); s_cat(b, c == 1u ? "7" : c == 2u ? "9" : "13"); }
 }
 #define TB_TITLE_MAX 23u
+/* v2.2.5: the page plate = NAME [n/m] [state] SUFFIX, at most TB_TITLE_MAX characters; the suffix is " REC P3" / " PLAY P3" / " P3", then "*" (unsaved) and " EXT".
+ * When it is too long, parts go in this order, each whole (nothing is ever cut in the middle of a word):
+ *   1. " PLAY P3" -> " P3"   2. the page counter "2/5" (STEP EDIT keeps its step "4/16")   3. the long name -> PG_SHORT   4. " FROZEN" -> " FRZ"
+ *   5. the state word (OFF, ON, BREAK, the chord, the SETUP version); the drum lane (MUTE / STEP / DRUM + lane) stays.
+ * The longest suffix is " REC P16* EXT" (13), so every name left after step 3 is at most 10 characters (host check: tb_title_check, every page and state). */
+static int pg_ctr(uint32_t pg, uint32_t *n, uint32_t *m)   /* the page's place in its section (the five sections that show a counter) */
+{
+    uint32_t sec;
+    for (sec = 0; sec <= SEC_FX; sec++)
+        if (pg - SEC_FIRST[sec] < SEC_N[sec]) { *n = pg - SEC_FIRST[sec] + 1u; *m = SEC_N[sec]; return 1; }
+    return 0;
+}
 __attribute__((minsize)) static void tb_title(char *b, int ext)          /* b: 48 bytes; out: <= TB_TITLE_MAX characters */
 {
-    char base[32], suf[20];
-    uint32_t nb, ns;
+    char ct[12], st[16], suf[20];
+    const char *nm = PG_NAME[ui_page];
+    uint32_t n, m, lane = ui_page == PG_PERF || ui_page == PG_DSTEP || ui_page == PG_DLANE;
     if (tbr_title(b)) return;                   /* v2.2 "RADIO 3 DROP 5/16" */
-    s_cpy(base, PG_TITLE[ui_page]);
-    if (ui_page >= PG_DF1 && ui_page <= PG_DF2 && !kn[TBK_MODEL]) s_cat(base, " OFF");   /* (ORIGINAL: they act in DEVILFISH only; BASS on 3/3 acts in both) */
-    if (ui_page == PG_DRUMS) s_cat(base, tbd_set.on ? " ON" : " OFF");
-    if (ui_page == PG_DDRIFT) s_cat(base, tbd_set.drift ? " ON" : " OFF");
-    if (ui_page == PG_PAD1) {                                      /* v2.1: "GHOST PLAY 1/4 OFF", or the live chord: "GHOST 1/4 C-7" */
-        if (!tbp_set.on) s_cat(base, " OFF");
-        else if (tbg_have) { s_cpy(base + 6, base + 11); s_cat(base, " "); tbp_chord_name(base + s_len(base)); }
-    }
-    if ((ui_page == PG_PAD2 || (TBG_FULL && ui_page == PG_PAD4 + 1)) && tbg_frz) { s_cpy(base + 6, base + s_len(base) - 11u); s_cpy(base + 9, " FROZEN"); }   /* "GHOST 2/4 FROZEN" */
-#if TBG_FULL
-    if (ui_page == PG_PAD6 && tbp_set.edit) s_cpy(base, "GHOST SCENE 6/6 SEL=B>A");
-#endif
+    ct[0] = st[0] = 0;
+    if (ui_page == PG_STEP) { ct[0] = ' '; u2s(ct + 1, (int)ui_cursor + 1); s_cat(ct, "/"); u2s(ct + s_len(ct), (int)tb_len(ui_pat())); }   /* the step: "EDIT NOTES 4/16" */
+    else if (pg_ctr(ui_page, &n, &m)) { ct[0] = ' '; u2s(ct + 1, (int)n); s_cat(ct, "/"); u2s(ct + s_len(ct), (int)m); }
+    if (ui_page >= PG_DF1 && ui_page <= PG_DF2 && !kn[TBK_MODEL]) s_cpy(st, " OFF");   /* (ORIGINAL: they act in DEVILFISH only; BASS on the third page acts in both) */
+    if (ui_page == PG_DRUMS) s_cpy(st, tbd_set.on ? " ON" : " OFF");
+    if (ui_page == PG_DDRIFT) s_cpy(st, tbd_set.drift ? " ON" : " OFF");
+    if (ui_page == PG_PAD1) { if (!tbp_set.on) s_cpy(st, " OFF"); else if (tbg_have) { s_cpy(st, " "); tbp_chord_name(st + 1); } }   /* GHOST's live chord: "PAD PLAY 1/4 C-7" */
+    if ((ui_page == PG_PAD2 || (TBG_FULL && ui_page == PG_PAD4 + 1)) && tbg_frz) s_cpy(st, " FROZEN");
     if (ui_page >= PG_DELAY && ui_page <= PG_EQ3 && !(ui_page == PG_DELAY ? tbfx_set.mix : ui_page == PG_REVERB ? tbfx_set.s303 | tbfx_set.spad : tbeq_live()))
-        s_cat(base, " OFF");                                       /* v2.0: MIX 0 / both sends 0 / EQ flat or OFF */
-    if (ui_page == PG_GEN3) s_cpy(base, tb_evo_on ? "EVOLVE 4/4 SEL=EVOLVE" : "EVOLVE 4/4 SEL=NEW");   /* (shortened below to fit 23 chars) */
-    if (ui_page == PG_GROOVE && tbd.brk) s_cat(base, tbd.brk == 1u ? " BREAK" : " BUILD");
-    if (ui_page == PG_PERF || ui_page == PG_DSTEP || ui_page == PG_DLANE) { s_cat(base, " "); s_cat(base, TBD_LANE_NAME[ui_dlane & 7u]); }
+        s_cpy(st, " OFF");                                         /* v2.0: MIX 0 / both sends 0 / EQ flat or OFF */
+    if (ui_page == PG_GROOVE && tbd.brk) s_cpy(st, tbd.brk == 1u ? " BREAK" : " BUILD");
+    if (lane) { s_cpy(st, " "); s_cat(st, TBD_LANE_NAME[ui_dlane & 7u]); }
+    if (ui_page == PG_SETUP) { s_cpy(st, " v"); s_cat(st, APP_VER); }
     s_cpy(suf, ui_rec ? " REC P" : tbs.running ? " PLAY P" : " P");
     u2s(suf + s_len(suf), ui_edit_pat() + 1);
     if (ui_unsaved) s_cat(suf, "*");
     if (ext) s_cat(suf, " EXT");
-    nb = s_len(base); ns = s_len(suf);
-    if (nb + ns > TB_TITLE_MAX && !ui_rec && tbs.running) { s_cpy(suf, suf + 5); ns = s_len(suf); }   /* " PLAY P3" -> " P3" */
-    if (nb + ns > TB_TITLE_MAX && nb > 5u && base[0] == 'D' && base[1] == 'R' && base[2] == 'U' && base[3] == 'M' && base[4] == ' ') { s_cpy(base, base + 5); nb -= 5u; }
-    if (nb + ns > TB_TITLE_MAX && ui_page == PG_PERF) { s_cpy(base + 4, base + 7); nb -= 3u; }     /* "PERFORM O-HAT" -> "PERF O-HAT" */
-    if (nb + ns > TB_TITLE_MAX && ui_page >= PG_PAD1 && ui_page <= PG_PADL) { s_cpy(base, base + 6); nb -= 6u; }   /* v2.1: "GHOST TIME 2/4 SEL=FRZ" -> "TIME 2/4 SEL=FRZ" */
-    if (nb + ns > TB_TITLE_MAX && ui_page == PG_GEN3) { s_cpy(base, "EVOLVE 4/4"); nb = s_len(base); }
-    if (nb + ns > TB_TITLE_MAX) {               /* v2.2: drop the page counter first: "DEVILFISH 3/5 OFF" -> "DEVILFISH OFF" */
-        char *q = base + 2;
-        while (*q && !(q[0] == '/' && q[-2] == ' ' && q[1])) q++;
-        if (*q) { s_cpy(q - 2, q + 2); nb = s_len(base); }
+#define TB_FIT() (s_len(nm) + s_len(ct) + s_len(st) + s_len(suf) <= TB_TITLE_MAX)
+    if (!TB_FIT() && !ui_rec && tbs.running) s_cpy(suf, suf + 5);   /* " PLAY P3" -> " P3" */
+    if (!TB_FIT() && ui_page != PG_STEP) ct[0] = 0;
+    if (!TB_FIT() && PG_SHORT[ui_page]) nm = PG_SHORT[ui_page];
+    if (!TB_FIT() && ui_page == PG_PAD2 && st[1] == 'F') s_cpy(st, " FRZ");
+    if (!TB_FIT() && !lane) st[0] = 0;
+#undef TB_FIT
+    s_cpy(b, nm); s_cat(b, ct); s_cat(b, st); s_cat(b, suf);
+}
+/* v2.2.5: the hint line under the cells (LARGE skin, the lettering band): what SEL / REC do on this page; b: 32 bytes, "" = none */
+__attribute__((minsize)) static void tb_hint(char *b)
+{
+    const char *h = PG_HINT[ui_page];
+    b[0] = 0;
+    if (ui_sec == SEC_LIVE || tbrv.on) return;  /* (LIVE and RADIO draw the band themselves) */
+    if (ui_page == PG_DF1 || ui_page == PG_DF2) h = kn[TBK_MODEL] ? "~ ORIGINAL" : "~ DEVILFISH ON";
+    else if (ui_page == PG_GEN3) h = tb_evo_on ? (BOARD_SMK37 ? "~ EVOLVE" : "~ EVOLVE  REC UNDO") : "~ NEW  REC UNDO";   /* (SMK-37: SCALE is wider) */
+    else if (ui_page == PG_STEP) h = ui_rec ? (BOARD_SMK37 ? "~ REST SEQ TIE" : "KEYS ~ REST SEQ TIE") : "SEQ PAGE REC RECORD";
+#if TBG_FULL
+    else if (ui_page == PG_PAD6) h = tbp_set.edit ? "~ COPY B TO A" : "~ COPY A TO B";
+#endif
+    if (!h) return;
+    for (; *h; h++) {
+        if (*h == '~') s_cat(b, BOARD_SMK37 ? "SCALE" : "SEL");   /* (the SMK-37's SEL button is printed SCALE) */
+        else { uint32_t n = s_len(b); b[n] = *h; b[n + 1u] = 0; }
     }
-    if (nb + ns > TB_TITLE_MAX && base[0] == 'D' && base[2] == 'V') { s_cpy(base + 1, base + 8); base[1] = 'F'; nb = s_len(base); }   /* "DEVILFISH OFF" -> "DF OFF" */
-    if (nb + ns > TB_TITLE_MAX) { nb = TB_TITLE_MAX - ns; base[nb] = 0; }
-    s_cpy(b, base); s_cat(b, suf);
 }
 #ifdef DINGHY_HOST
-static void tb_title_check(void)                /* every page x REC/PLAY/stop x pattern 1..16 x lane x EXT x on/off states */
+/* v2.2.5 host check (TB_TITLE_CHECK=1): every page x stopped / playing / REC x pattern 1..16 x drum lane x EXT x unsaved x on/off/frozen/break/chord states
+ * (STEP EDIT: also three cursors and pattern lengths) -> the plate is at most TB_TITLE_MAX characters, begins with the page's whole long or short name,
+ * ends with the intact " Pn" suffix (and the "*", " EXT", " REC" it must carry), keeps the lane and the step, and every word of it is a real word (nothing garbled). */
+static char tt_chord[16];
+static int tt_word(const char *w, uint32_t n, uint32_t pg)
+{
+    static const char *const FIX[] = {"ON", "OFF", "BREAK", "BUILD", "FROZEN", "FRZ", "REC", "PLAY", "EXT"};
+    uint32_t i, k;
+    char c[16];
+    memcpy(c, w, n); c[n] = 0;
+    for (i = 0; i < sizeof FIX / sizeof FIX[0]; i++) if (!strcmp(c, FIX[i])) return 1;
+    for (i = 0; i < 8; i++) if (!strcmp(c, TBD_LANE_NAME[i])) return 1;
+    if (c[0] == 'P' && c[1] >= '0' && c[1] <= '9') return 1;
+    if (c[0] >= '0' && c[0] <= '9' && strchr(c, '/')) return 1;
+    if (c[0] == 'v' && !strcmp(c + 1, APP_VER)) return 1;
+    if (pg == PG_PAD1 && tt_chord[0] && !strcmp(c, tt_chord)) return 1;       /* the live chord, whole */
+    for (i = 0; i < PG_N; i++) {
+        const char *src[2] = {PG_NAME[i], PG_SHORT[i]};
+        for (k = 0; k < 2; k++) {
+            const char *q = src[k];
+            while (q && *q) {
+                uint32_t l = 0;
+                while (q[l] && q[l] != ' ') l++;
+                if (l == n && !memcmp(q, w, n)) return 1;
+                q += l + (q[l] == ' ');
+            }
+        }
+    }
+    return 0;
+}
+static void tb_title_check(void)
 {
     char b[48], worst[48] = "";
     uint8_t sp = ui_page, sr = ui_rec, sl = ui_dlane, so = tbd_set.on, sd = tbd_set.drift, sb = tbd.brk, sm = kn[TBK_MODEL], run = tbs.running;
-    uint8_t sc = tb_bank.cur, scp = tbs.cur_pat, spo = tbp_set.on, se = tb_evo_on, sgh = tbg_have, sgf = tbg_frz, sgd = tbg_deg;
+    uint8_t sc = tb_bank.cur, scp = tbs.cur_pat, spo = tbp_set.on, se = tb_evo_on, sgh = tbg_have, sgf = tbg_frz, sgd = tbg_deg, su = ui_unsaved, scu = ui_cursor;
+    uint8_t smix = tbfx_set.mix, s303 = tbfx_set.s303, spad = tbfx_set.spad, seq = tbfx_set.eq_on;
     tbp_set_t sge = tbg_e;
     tb_gen_t sgg = tb_gen;
-    uint32_t n = 0, cut = 0, mx = 0, pg, m, pat, l, e, v;
-    for (pg = 0; pg < PG_N; pg++) for (m = 0; m < 3; m++) for (pat = 0; pat < 16; pat++) for (l = 0; l < 8; l++) for (e = 0; e < 2; e++) for (v = 0; v < 3; v++) {
-        ui_page = (uint8_t)pg; ui_rec = m == 2; tbs.running = m >= 1; tb_bank.cur = (uint8_t)pat; tbs.cur_pat = (uint8_t)pat; ui_dlane = (uint8_t)l;
+    tb_pat_t *pt = ui_pat(), spat = *pt;
+    uint32_t n = 0, cut = 0, mx = 0, pg, m, pat, l, e, v, u, cu, bad = 0, full = 0, shrunk = 0;
+    for (pg = 0; pg < PG_N; pg++) for (m = 0; m < 3; m++) for (pat = 0; pat < 16; pat++) for (l = 0; l < 8; l++) for (e = 0; e < 2; e++) for (v = 0; v < 3; v++) for (u = 0; u < 2; u++) for (cu = 0; cu < (pg == PG_STEP ? 4u : 1u); cu++) {
+        uint32_t nl, k, w0, sufn;
+        char exp[24];
+        ui_page = (uint8_t)pg; ui_rec = m == 2; tbs.running = m >= 1; tb_bank.cur = (uint8_t)pat; tbs.cur_pat = (uint8_t)pat; ui_dlane = (uint8_t)l; ui_unsaved = (uint8_t)u;
         tbd_set.on = tbd_set.drift = (uint8_t)(v & 1); tbd.brk = (uint8_t)v; kn[TBK_MODEL] = (uint8_t)(v & 1); tbp_set.on = (uint8_t)(v & 1);
         tb_evo_on = (uint8_t)(v & 1);
         tbg_have = 1; tbg_frz = (uint8_t)(v == 2u); tbg_e.color = (uint8_t)(pat % 6u); tbg_deg = (uint8_t)l; tb_gen.scale = (uint8_t)((pat + l) % TBS_N); tb_gen.root = (uint8_t)(pat % 12u);   /* v2.1: GHOST chord names, FROZEN */
+        tbfx_set.mix = (uint8_t)(v & 1 ? 64 : 0); tbfx_set.s303 = (uint8_t)(v == 2u ? 40 : 0); tbfx_set.spad = 0; tbfx_set.eq_on = (uint8_t)(v & 1);
+        pt = ui_pat(); pt->len = (uint8_t)(cu == 0 ? 16 : cu == 1 ? 12 : cu == 2 ? 5 : 1); ui_cursor = (uint8_t)(cu == 0 ? 15 : cu == 1 ? 9 : 0);   /* STEP: 16/16, 10/12, 1/1 */
         tb_title(b, (int)e); n++;
-        if (s_len(b) > mx) { mx = s_len(b); s_cpy(worst, b); }
-        if (s_len(b) > TB_TITLE_MAX) cut++;
-        if (pg == PG_DSTEP && m == 2 && pat == 15 && l == 4 && e == 1 && v == 0) printf("title: worst-case DRUM STEP: \"%s\"\n", b);
-        if (pg == PG_SETUP && m == 1 && pat == 15 && e == 1 && l == 0 && v == 0) printf("title: SETUP playing P16 EXT: \"%s\"\n", b);
-        if (pg == PG_PERF && m == 2 && pat == 15 && l == 4 && e == 1 && v == 0) printf("title: PERFORM REC P16 EXT: \"%s\"\n", b);
+        nl = s_len(b);
+        if (nl > mx) { mx = nl; s_cpy(worst, b); }
+        if (nl > TB_TITLE_MAX) { cut++; bad++; if (bad < 6) printf("title: FAIL too long \"%s\"\n", b); continue; }
+        /* the suffix: " Pn" (n = the pattern), "*", " EXT"; " REC " or " PLAY " must stay when they fit; REC never goes */
+        sprintf(exp, " P%u%s%s", (unsigned)pat + 1u, u ? "*" : "", e ? " EXT" : "");
+        sufn = s_len(exp);
+        if (nl < sufn || strcmp(b + nl - sufn, exp)) { bad++; if (bad < 6) printf("title: FAIL suffix \"%s\" (want ...%s)\n", b, exp); continue; }
+        if (m == 2 && !(nl >= sufn + 4u && !memcmp(b + nl - sufn - 4u, " REC", 4))) { bad++; if (bad < 6) printf("title: FAIL REC dropped \"%s\"\n", b); continue; }
+        /* the name: the whole long or the whole short name, then a space or the end */
+        {
+            const char *ln = PG_NAME[pg], *sn = PG_SHORT[pg] ? PG_SHORT[pg] : PG_NAME[pg];
+            uint32_t a = s_len(ln), c = s_len(sn);
+            int ok = (!strncmp(b, ln, a) && (b[a] == ' ' || !b[a])) || (!strncmp(b, sn, c) && (b[c] == ' ' || !b[c]));
+            if (!ok) { bad++; if (bad < 6) printf("title: FAIL name \"%s\" (page %u)\n", b, (unsigned)pg); continue; }
+        }
+        /* every word is a real word; the chord is the live one */
+        tt_chord[0] = 0;
+        if (pg == PG_PAD1 && tbp_set.on && tbg_have) tbp_chord_name(tt_chord);
+        for (k = 0; k < nl;) {
+            while (k < nl && b[k] == ' ') k++;
+            w0 = k;
+            while (k < nl && b[k] != ' ') k++;
+            if (k > w0 && !tt_word(b + w0, k - w0, pg)) { bad++; if (bad < 6) printf("title: FAIL garbled word in \"%s\"\n", b); break; }
+        }
+        /* what must stay: the lane on the lane pages; the step on STEP EDIT */
+        if ((pg == PG_PERF || pg == PG_DSTEP || pg == PG_DLANE) && !strstr(b, TBD_LANE_NAME[l])) { bad++; if (bad < 6) printf("title: FAIL lane lost \"%s\"\n", b); }
+        if (pg == PG_STEP) { char cs[12]; sprintf(cs, " %u/%u", (unsigned)ui_cursor + 1u, (unsigned)tb_len(ui_pat())); if (!strstr(b, cs)) { bad++; if (bad < 6) printf("title: FAIL step lost \"%s\" (want%s)\n", b, cs); } }
+        if (strchr(b, '/') && pg != PG_STEP) full++;     /* (the counter survived) */
+        else if (pg != PG_STEP && pg != PG_SEQ && pg != PG_SETUP && pg != PG_SETUP2 && pg < PG_LIVE_A) shrunk++;
+        if (pg == PG_PERF && m == 2 && pat == 15 && l == 4 && e == 1 && v == 0 && u == 1) printf("title: MUTE LANES REC P16* EXT: \"%s\"\n", b);
+        if (pg == PG_SETUP && m == 1 && pat == 15 && e == 1 && l == 0 && v == 0 && u == 0) printf("title: SETUP playing P16 EXT: \"%s\"\n", b);
+        if (pg == PG_STEP && m == 2 && pat == 15 && e == 1 && u == 1 && cu == 0 && l == 0 && v == 0) printf("title: EDIT NOTES REC P16* EXT 16/16: \"%s\"\n", b);
     }
-    printf("title: %u combinations, longest %u chars (\"%s\"), %u over %u: %s\n", n, mx, worst, cut, TB_TITLE_MAX, cut ? "FAIL" : "PASS");
+    printf("title: %u combinations, longest %u chars (\"%s\"), %u over %u, %u other faults, %u kept the page counter, %u dropped it: %s\n", n, mx, worst, cut, TB_TITLE_MAX, bad - cut, full, shrunk, bad ? "FAIL" : "PASS");
     ui_page = sp; ui_rec = sr; ui_dlane = sl; tbd_set.on = so; tbd_set.drift = sd; tbd.brk = sb; kn[TBK_MODEL] = sm; tbs.running = run; tb_bank.cur = sc; tbs.cur_pat = scp; tbp_set.on = spo; tb_evo_on = se;
-    tbg_have = sgh; tbg_frz = sgf; tbg_deg = sgd; tbg_e = sge; tb_gen = sgg;
+    tbg_have = sgh; tbg_frz = sgf; tbg_deg = sgd; tbg_e = sge; tb_gen = sgg; ui_unsaved = su; ui_cursor = scu;
+    tbfx_set.mix = smix; tbfx_set.s303 = s303; tbfx_set.spad = spad; tbfx_set.eq_on = seq;
+    *ui_pat() = spat;
 }
 #endif
 /* v2.2: what the LARGE skin takes from here (the CLASSIC skin's panel / plate views are gone with it): the timeouts of the
@@ -1523,7 +1623,10 @@ __attribute__((minsize)) static void controls(void)
 #endif
     /* v2.2 sections: HOME/PATCH 303 SOUND, SEQ 303 PATTERN, EDIT/PARA DRUMS, ARP GHOST, FX FX, ENV/CHORD SEQUENCER, LFO/NOTE REPEAT SETUP */
     if (b & (1u << BTN_ENV)) open_section(SEC_SEQ);
-    if (b & (1u << BTN_SEQ)) { if (ui_rec) rec_write(TB_TIE, 0, 0); else open_section(SEC_PAT); }
+    if (b & (1u << BTN_SEQ)) {                  /* v2.2.5: SEQ opens NEW MELODY first (EDIT NOTES is the fourth page); on EDIT NOTES with step-record on it writes a TIE */
+        if (ui_rec && ui_page == PG_STEP) rec_write(TB_TIE, 0, 0);
+        else { if (ui_rec) { ui_rec = 0; ui_message("STEP REC OFF"); } open_section(SEC_PAT); }   /* (REC lit elsewhere: SEQ ends it and pages on) */
+    }
     if (b & (1u << BTN_ARP)) open_section(SEC_PAD);
     if (b & (1u << BTN_FX)) open_section(SEC_FX);
     if (b & (1u << BTN_LFO)) open_section(SEC_SETUP);

@@ -665,11 +665,13 @@ __attribute__((noinline)) static int32_t tbc_curve(int32_t pe)   /* Q15 gain for
 #ifndef TBC_CEIL
 #define TBC_CEIL 26800                           /* the 303 side's ceiling with COMP on (-1.74 dBFS sample peak: about -1.2 dBTP measured) */
 #endif
+#define TBC_GOA_HEAD 1500                        /* v2.2.5: ~0.5 dB more ceiling headroom, GOA only (a 20-minute FM-1 GOA show hit -0.80 dBTP; other styles stay bit-identical) */
+static int16_t tbc_extra;                        /* subtracted from TBC_CEIL; RADIO sets TBC_GOA_HEAD on a GOA track, 0 otherwise */
 #define TBC_KNEE 2048
 /* COMP on: what is left of the ceiling after the drums goes to the 303 (and pad / FX): a soft knee, then a hold. The drums are never touched (d is added after). */
 static inline __attribute__((always_inline)) int32_t tbc_cap(int32_t x, int32_t d)
 {
-    int32_t u = TBC_CEIL - d, l = -TBC_CEIL - d, t;
+    int32_t c = TBC_CEIL - (int32_t)tbc_extra, u = c - d, l = -c - d, t;
     if (x > u - TBC_KNEE) { t = x - (u - TBC_KNEE); x = t >= 2 * TBC_KNEE ? u : x - ((t * t) >> 13); }
     else if (x < l + TBC_KNEE) { t = (l + TBC_KNEE) - x; x = t >= 2 * TBC_KNEE ? l : x + ((t * t) >> 13); }
     return x;

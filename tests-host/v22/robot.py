@@ -37,7 +37,7 @@ kb = int(re.search(r'TBD_SMP_BYTES (\d+)u', hs).group(1)) - int(re.search(r'TBD_
 # builds, per board
 for BD in ('smk37', 'fm1'):
     def hb(out, *fl):
-        cmd = ['cc', '-O2', '-w', '-DDINGHY_HOST', '-DAPP_VER="2.2-3030"', *(['-DBOARD_SMK37=1'] if BD == 'smk37' else []), *fl, f'-I{REPO}/{BD}/firmware/hal', f'-I{REPO}/{BD}/firmware/src',
+        cmd = ['cc', '-O2', '-w', '-DDINGHY_HOST', '-DAPP_VER="2.2.5-3030"', *(['-DBOARD_SMK37=1'] if BD == 'smk37' else []), *fl, f'-I{REPO}/{BD}/firmware/hal', f'-I{REPO}/{BD}/firmware/src',
                f'-I{REPO}/{BD}/firmware/gen', '-o', out, f'{REPO}/{BD}/firmware/src/volt.c', '-lm']
         subprocess.run(cmd, check=True)
     B = {'k': f'{O}/{BD}_kit', 'sh': f'{O}/{BD}_shared', 'nr': f'{O}/{BD}_norobot'}

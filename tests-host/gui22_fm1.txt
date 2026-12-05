@@ -22,6 +22,9 @@
 8500 shot
 8600 btn 11
 9000 shot
+9020 btn 11
+9030 btn 11
+9040 btn 11
 9100 enc 2 1
 9500 shot
 9550 enc 4 2

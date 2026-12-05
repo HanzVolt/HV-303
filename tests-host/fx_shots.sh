@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 OUT=${FX_SHOTS:-$(cd "$(dirname "$0")/.." && pwd)/renders/fx}; M=../docs/manual-img; W=/tmp/fxshots; mkdir -p $OUT $W; rm -f $W/*
 for b in fm1 smk37; do
   D=""; [ $b = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2-3030\" $D -I../$b/firmware/hal -I../$b/firmware/src -I../$b/firmware/gen -o $W/h_$b ../$b/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.5-3030\" $D -I../$b/firmware/hal -I../$b/firmware/src -I../$b/firmware/gen -o $W/h_$b ../$b/firmware/src/volt.c
   FX=2; PLAY=12; ENC=0; K1=2; K2=3; K3=4; K4=5
   [ $b = smk37 ] && { FX=14; PLAY=16; ENC=1; K1=4; K2=5; K3=6; K4=7; }
   printf "100 btn $FX\n1000 shot\n1100 enc $K3 30\n1200 enc $K2 6\n1800 shot\n" > $W/s_$b.txt

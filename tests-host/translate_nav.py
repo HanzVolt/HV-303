@@ -8,7 +8,7 @@ pad = ['PAD%d' % i for i in range(1, (7 if smk else 5))]
 drum = ['DRUMS', 'DDRIFT', 'GROOVE', 'DGEN', 'DFX', 'PERF', 'DSTEP', 'DLANE']
 OLD = [['PANEL_A', 'PANEL_B'], ['SEQ'], ['STEP'], ['GEN1', 'GEN2', 'GEN3'], ['DF1', 'DF2', 'DF3', 'DELAY', 'REVERB', 'EQ1', 'EQ2', 'EQ3'],
        ['SETUP', 'SETUP2', 'DISPLAY'], drum + pad]
-NEW = [['PANEL_A', 'PANEL_B', 'DF1', 'DF2', 'DF3'], ['STEP', 'GEN1', 'GEN2', 'GEN3'], drum, pad, ['DELAY', 'REVERB', 'EQ1', 'EQ2', 'EQ3'],
+NEW = [['PANEL_A', 'PANEL_B', 'DF1', 'DF2', 'DF3'], ['GEN1', 'GEN2', 'GEN3', 'STEP'], drum, pad, ['DELAY', 'REVERB', 'EQ1', 'EQ2', 'EQ3'],
        ['SEQ'], ['SETUP', 'SETUP2']]
 if smk: BT = dict(HOME=12, KB=0, ENV=9, SEQ=15, ARP=6, FX=14, LFO=7, EDIT=13, REC=17); SELE = 1
 else: BT = dict(HOME=8, ENV=4, SEQ=11, ARP=10, FX=2, LFO=5, EDIT=6, REC=13); SELE = 0
@@ -47,8 +47,8 @@ for line in open(src):
         out += go(t, OLD[os_][op]); continue
     if cmd[0] == 'btn' and int(cmd[1]) == BT['REC']:
         rec ^= 1
-        if rec: os_, op = 2, 0; ns, np_ = 1, 0
-    if cmd[0] == 'pad': os_, op = 2, 0; ns, np_ = 1, 0
+        if rec: os_, op = 2, 0; ns, np_ = 1, 3
+    if cmd[0] == 'pad': os_, op = 2, 0; ns, np_ = 1, 3
     out.append((t, ' '.join(cmd)))
 with open(dst, 'w') as f:
     for t, e in out: f.write((e if t is None else '%d %s' % (t, e)) + '\n')

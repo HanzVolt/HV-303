@@ -78,18 +78,26 @@ static const uint8_t TBR_ARC[][8] = {
     {0 << 2 | 1, 1 << 2 | 1, 2 << 2 | 2, 3 << 2 | 1, 1 << 2 | 1, 2 << 2 | 1, 4 << 2 | 0, 0xFF},   /* 52: the short one */
 };
 static const uint8_t TBR_E0[5] = {25, 60, 104, 34, 60}, TBR_E1[5] = {55, 124, 116, 46, 14};
-static const uint8_t TBR_BPM_LO[4] = {122, 118, 126, 132}, TBR_BPM_HI[4] = {130, 125, 135, 140};   /* ACID HOUSE TECHNO TRANCE */
+/* v2.2.5 RADIO's five styles: ACID HOUSE TECHNO TRANCE GOA (Hans: "add Goa to RADIO ... with your defaults", /workspace/hv303-goa/DESIGN.md section 4).
+   GOA: 143..146 BPM, PHRYGIAN or ACID, root C / E / F, 303 DENSITY 70..85, ACCENTS 12..25, the TRANCE drum pack (4/4 kick, claps, offbeat open hat),
+   filter rides of 16 bars in the drops. It is drawn with the other four (the same 50 % new style per track; GOA takes 1 in 5 of the new styles, from its own random stream so the older four styles play exactly the v2.2.4 shows), no control. A jump to or from GOA takes
+   the whole tempo step (the 6 BPM per track rule stays for the other four) at 2 BPM a bar while the gap is over 8, then 1 BPM a bar. */
+#define TBR_NG 5u
+#define TBR_GOA 4u
+static const uint8_t TBR_BPM_LO[TBR_NG] = {122, 118, 126, 132, 143}, TBR_BPM_HI[TBR_NG] = {130, 125, 135, 140, 146};   /* ACID HOUSE TECHNO TRANCE GOA */
+static const char *const TBR_GNAME[TBR_NG] = {"ACID", "HOUSE", "TECHNO", "TRANCE", "GOA"};
 static const char *const TBR_SEC_NAME[5] = {"INTRO", "BUILD", "DROP", "BREAK", "OUTRO"};
 /* the kit choices per track: lane, first, last SOUND (1..26; 0 AUTO stays half the time) */
 static const uint8_t TBR_KIT[4][3] = {{TBD_KICK, 1, 7}, {TBD_SNARE, 8, 11}, {TBD_CLAP, 12, 13}, {TBD_CH, 14, 16}};
 static struct {
-    uint8_t on, sec, arc, ai, genre, track, df, mute303, energy;
+    uint8_t on, sec, arc, ai, genre, track, df, mute303, energy, fast;   /* fast: this track's tempo glide is 2 BPM a bar while 9+ away (to or from GOA) */
     uint16_t bar, sbar, slen, bpm_to;            /* show bar, the section's first bar and length */
     uint32_t rng, last_cnt;
     uint8_t rv[TBR_NL], own[TBR_NL], lw[TBR_NL]; /* per lane: the track / section roll; bars a hand keeps it; the hand-back's last write */
     uint8_t os, op;                              /* v2.2.1: the section and page RADIO was started from (it returns there) */
     uint8_t fill, skip, inten, pa, hand, trim, rest;   /* hand: 16ths of easing left after a hand-back; rest: the user's 15 / 16 to put back */
     uint32_t hot, seen;                          /* the output meter: samples at the limiter's hold / samples looked at */
+    uint32_t grng;                               /* v2.2.5 GOA: its own random numbers (the style draw and a GOA track's scale / root / density / accents): the other styles' shows are the same as in v2.2.4 */
     uint32_t xrng;                               /* v2.2 excursions: their own random numbers (the show itself is the same with or without them) */
     uint8_t xs, xd, xh, xr, xc, xr0, xc0, xhm;    /* excursion: 0 none / 1 in / 2 out; 16ths to hold; HARSH 16ths so far; target RESO, CUTOFF; where it came from; HARSH limit */
     uint16_t xcool;                              /* 16ths before the next one may start */
@@ -190,13 +198,13 @@ static void tbt_section(uint32_t s)                     /* at the section's firs
 /* T1: where the ride is, 0..127 (closed .. open) */
 static uint32_t tbt_ride(uint32_t pos, uint32_t st)
 {
-    uint32_t n = tbr.slen * 16u, p = pos * 16u + st, q = p * 127u / (n ? n : 1u), ph = (pos & 7u) * 16u + st;
+    uint32_t n = tbr.slen * 16u, p = pos * 16u + st, q = p * 127u / (n ? n : 1u), R = tbr.genre == TBR_GOA ? 256u : 128u, ph = (pos & (R / 16u - 1u)) * 16u + st;   /* (the drop's ride: 8 bars, GOA 16) */
     switch (tbr.sec) {
     case TBR_INTRO: return 8u + q * q * 64u / 16129u;                          /* closed, opening by ease-in to ~55 % */
     case TBR_BUILD: return 24u + (q * q / 127u + q) * 103u / 254u;            /* the whole build: half linear, half ease-in, to fully open */
     case TBR_DROP:                                                           /* 8-bar rides; the phrase line snaps it shut, or it falls back over 2 bars */
         if (tbt.fall && ph < 32u) return 112u - ph * 88u / 32u;
-        q = tbt.fall ? (ph - 32u) * 127u / 96u : ph;
+        q = tbt.fall ? (ph - 32u) * 127u / (R - 32u) : ph * 128u / R;
         return 40u + (q * q / 127u + q) * 87u / 254u;                        /* (half linear, half ease-in: it spends time in the middle, not only shut) */
     case TBR_BREAK: return 56u - q * 40u / 127u;                              /* settling down, not shut */
     default: return 64u - q * 56u / 127u;                                     /* OUTRO: closing */
@@ -207,7 +215,7 @@ static void tbt_bar(uint32_t pos)
 {
     static const uint8_t PER[4] = {4, 8, 8, 16};
     int df = kn[TBK_MODEL] != 0;
-    if (tbr.sec == TBR_DROP && (pos & 7u) == 0u && pos) tbt.fall = (uint8_t)tbt_n(2);   /* each new 8-bar ride: snap shut or fall back */
+    if (tbr.sec == TBR_DROP && (pos & (tbr.genre == TBR_GOA ? 15u : 7u)) == 0u && pos) tbt.fall = (uint8_t)tbt_n(2);   /* each new 8-bar (GOA 16-bar) ride: snap shut or fall back */
     if (tbt.dk_left) {} else if (tbr.sec == TBR_DROP && (pos & 7u) == 5u && tbt_p(50u)) { tbt.dk_left = 32; TBR_EV("DECAY BREATH"); }   /* T4 */
     if (tbt.tw_left || !(tbr.sec == TBR_DROP || (tbr.sec == TBR_BUILD && pos * 2u >= tbr.slen))) return;
     if ((pos & 7u) == 7u || !tbt_p(20u)) return;          /* (never across the phrase line) */
@@ -223,7 +231,7 @@ static uint32_t tbt_f(uint32_t l, uint32_t f, uint32_t st, int *big)
 {
     uint32_t pos = tbr.bar - tbr.sbar, r = tbt_ride(pos, st);
     int g = (int)f;
-    if (l == TBR_L_CUT) { g = (int)r; if (tbr.sec == TBR_DROP && !tbt.fall && (pos & 7u) == 0u && st < 2u) { *big = 2; TBR_EV("SNAP"); } }   /* the snap: shut in two 16ths, on the downbeat */
+    if (l == TBR_L_CUT) { g = (int)r; if (tbr.sec == TBR_DROP && !tbt.fall && (pos & (tbr.genre == TBR_GOA ? 15u : 7u)) == 0u && st < 2u) { *big = 2; TBR_EV("SNAP"); } }   /* the snap: shut in two 16ths, on the downbeat */
     else if (l == TBR_L_RES) g = (int)(tbr.energy + r) / 2;                   /* cutoff and resonance ridden together */
     else if (l == TBT_L_ENV) g = 127 - (int)r / 2;                       /* ENV MOD high while the filter is shut, eased as it opens */
     else if (l == TBT_L_ACC) g = tbt.amode == TBT_RUN ? 127 : tbt.amode == TBT_FULL ? (int)f : 112;   /* ACCENT: high for few accents, max for the run */
@@ -282,6 +290,7 @@ __attribute__((noinline, minsize)) static uint32_t tbz_class(int res, int cut)  
     while (c < 10u && cut * 2 >= TBZ_CUT[c] + TBZ_CUT[c + 1]) c++;
     return tbz_at(tbz_m(), r, c);
 }
+static uint32_t tbr_gn(uint32_t n) { uint32_t x = tbr.grng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; tbr.grng = x ? x : 0x60A1u; return n ? tbr.grng % n : 0u; }
 static uint32_t tbr_xn(uint32_t n) { uint32_t x = tbr.xrng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; tbr.xrng = x ? x : 0x51EDu; return n ? tbr.xrng % n : 0u; }
 __attribute__((noinline, minsize)) static void tbr_xglide(void)   /* main loop: the knobs glide to the target (3 a tick, 4 ms ticks: no zipper, ~0.1 s); out: RESO first */
 {
@@ -486,23 +495,32 @@ __attribute__((noinline, minsize)) static void tbr_new_line(int fresh)     /* a 
 }
 __attribute__((noinline, minsize)) static void tbr_track(void)             /* the next track: genre, tempo, key, sound, a new line, new GHOST seed, kit */
 {
-    uint32_t l, g = tbr.genre;
+    uint32_t l, g = tbr.genre, og = g;
     tbr.track++;
-    if (tbr.track == 1u || tbr_n(2)) g = tbr_n(4);
+    if (tbr.track == 1u || tbr_n(2)) { g = tbr_n(4); if (!tbr_gn(TBR_NG)) g = TBR_GOA; }   /* (the four older styles are drawn exactly as before; GOA takes 1 in 5 of the new styles, from its own stream) */
+#ifdef DINGHY_HOST
+    if (getenv("RADIO_GENRE")) { const char *q = getenv("RADIO_GENRE"); uint32_t n = (uint32_t)strlen(q), i = tbr.track - 1u; g = (uint32_t)(q[i < n ? i : n - 1u] - '0') % TBR_NG; }   /* host test: the genre of each track (digits 0..4, the last one repeats) */
+#endif
     tbr.genre = (uint8_t)g;
+    tbc_extra = (int16_t)(g == TBR_GOA ? TBC_GOA_HEAD : 0);   /* v2.2.5: GOA-only limiter headroom; other styles bit-identical */
     tbr.arc = (uint8_t)(TBR_ARC_SHORT_ONLY ? 3u + tbr_n(2) : tbr_n(5));
     tbr.ai = 0;
     l = TBR_BPM_LO[g] + tbr_n(TBR_BPM_HI[g] - TBR_BPM_LO[g] + 1u);
-    if (tbr.track > 1u) { int p = tb_bpm, d = (int)l - p; if (d > 6) d = 6; if (d < -6) d = -6; l = (uint32_t)(p + d); }   /* a small step from the last track */
-    tbr.bpm_to = (uint16_t)l;
+    if (tbr.track > 1u && g != TBR_GOA && og != TBR_GOA) { int p = tb_bpm, d = (int)l - p; if (d > 6) d = 6; if (d < -6) d = -6; l = (uint32_t)(p + d); }   /* a small step from the last track (to or from GOA: the whole step) */
+    tbr.bpm_to = (uint16_t)l; tbr.fast = (uint8_t)(g == TBR_GOA || og == TBR_GOA);
     tbr_roll(SRC_TRK);
     for (l = 0; l < 8u; l++) { const tbr_lane_t *ln = &TBR_LANE[l]; param_set(tbr_pp(l), ln->lo + (int)((uint32_t)(ln->hi - ln->lo) * tbr.rv[l] / 255u)); }
+    if (g == TBR_GOA) {                                      /* v2.2.5 GOA: PHRYGIAN or ACID on C / E / F, a rolling 303 with 12..25 % accents (its own draws only on a GOA track) */
+        static const uint8_t R[3] = {0, 4, 5};
+        tb_gen.scale = tbr_gn(2) ? 2u : 5u; tb_gen.root = R[tbr_gn(3)];
+        tbr_set(PG_GEN1, 2, 70 + (int)tbr_gn(16)); tbr_set(PG_GEN2, 0, 12 + (int)tbr_gn(14));
+    }
     if (tbr.key) tb_gen.root = (uint8_t)(tbr.key - 1u);      /* v2.2.3 K6 / K7: a locked KEY / SCALE holds for the new tracks (the draws above are kept: AUTO shows are the same) */
     if (tbr.scl) tb_gen.scale = (uint8_t)(tbr.scl - 1u);
     tb_gen.len = 16;
     tbr.df = (uint8_t)(tbr_p(20u) ? 2u : tbr_p(45u) ? 1u : 0u);   /* 2: DEVILFISH all track, 1: on the drops, 0: ORIGINAL */
     tbd_set.style = 0; tbd_set.lock = 0; tbd_set.drift = 0;
-    tbr_set(PG_DRUMS, 0, 1 + (int)(g * TBD_NFAC + tbr_n(TBD_NFAC)));
+    tbr_set(PG_DRUMS, 0, 1 + (int)((g == TBR_GOA ? 3u : g) * TBD_NFAC + tbr_n(TBD_NFAC)));   /* (GOA plays the TRANCE pack) */
     for (l = 0; l < 4u; l++) tbd_set.lane[TBR_KIT[l][0]].smp = (uint8_t)(tbr_n(2) ? 0u : TBR_KIT[l][1] + tbr_n(TBR_KIT[l][2] - TBR_KIT[l][1] + 1u));
     tbp_seed_roll(tbr_slot());
     tbr_new_line(1);
@@ -517,8 +535,8 @@ __attribute__((noinline, minsize)) static void tbr_track(void)             /* th
         for (l = 1; l <= TBG_TIDE; l++) { uint32_t v = a[l] + UP[l]; b[l] = (uint8_t)(v > TBG_HI[l] ? TBG_HI[l] : v); }
     }
 #endif
-    TBR_EV("TRACK %u genre %s scale %s root %u bpm %u arc %u df %u", tbr.track, TBD_GENRE_NAME[g], TB_SCALE_NAME[tb_gen.scale], tb_gen.root, tbr.bpm_to, tbr.arc, tbr.df);
-    ui_message(TBD_GENRE_NAME[g]);
+    TBR_EV("TRACK %u genre %s scale %s root %u bpm %u arc %u df %u", tbr.track, TBR_GNAME[g], TB_SCALE_NAME[tb_gen.scale], tb_gen.root, tbr.bpm_to, tbr.arc, tbr.df);
+    ui_message(TBR_GNAME[g]);
 }
 __attribute__((noinline, minsize)) static void tbr_model(int df)
 {
@@ -693,6 +711,7 @@ static void tbr_stop(void)                       /* hand back: the music plays o
     if (tbp_gate) { tbp_gate = 0; if (tbp_set.on) tbp_toggle(); }
     tbd_bv_en = 0;                                       /* (a manual BUILD is the classic one again) */
     tb_comp_force = 0;                                   /* v2.2: the 303 comp goes back to the user's COMP setting (tbfx_set.comp was never touched) */
+    tbc_extra = 0;                                       /* v2.2.5: GOA headroom ends with the show */
     tbd.brk_req = 3;                                     /* (a BREAK / BUILD in the drums ends: the pattern plays) */
     for (l = 0; l < TBD_NL; l++) tbd_set.lst[l] = 0;     /* the drum lanes in again */
     tbg_frz = 0; tbp_publish();                          /* GHOST thaws */
@@ -722,7 +741,7 @@ __attribute__((noinline, minsize)) static void tbr_start(uint32_t seed)
 #endif
     tbr.rng = (seed ^ 0x9E3779B9u) * 2654435761u | 1u;   /* (scrambled, then warmed up: close seeds give unrelated shows) */
     tbr_rand(); tbr_rand(); tbr_rand();
-    tbr.xrng = tbr.rng ^ 0xA5A5F00Du;
+    tbr.xrng = tbr.rng ^ 0xA5A5F00Du; tbr.grng = tbr.rng ^ 0x60A60A60u;
 #if TBR_HOUSE
     memset(&tbh, 0, sizeof tbh); tbh.rng = tbr.rng ^ 0x48305553u; tbh.lf = 0xFFu;
 #endif
@@ -805,7 +824,7 @@ __attribute__((noinline, minsize)) static void tbr_service(void)
             tbr.hot = tbr.seen = 0;
         }
         if (tbr.bar - tbr.sbar >= tbr.slen || tbr.slen == 0u) tbr_section();
-        if (!tbc_follow() && tb_bpm != tbr.bpm_to) tb_bpm = (uint16_t)(tb_bpm + (tbr.bpm_to > tb_bpm ? 1 : -1));   /* 1 BPM a bar (EXT clock: never) */
+        if (!tbc_follow() && tb_bpm != tbr.bpm_to) { int d = (int)tbr.bpm_to - (int)tb_bpm, a = d < 0 ? -d : d; tb_bpm = (uint16_t)(tb_bpm + (d > 0 ? 1 : -1) * (tbr.fast && a > 8 ? 2 : 1)); }   /* 1 BPM a bar, 2 while 9+ away (a jump to / from GOA); EXT clock: never */
     }
     if (!tbr.slen) goto keep;                            /* v2.2: started mid-bar: the show begins on the next bar line (no section yet: /0) */
     pos = tbr.bar - tbr.sbar;                            /* the bar in the section */
