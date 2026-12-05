@@ -382,6 +382,27 @@ static const tbr_feel_t TBR_FEEL[8] = {
     {"DARK SWELL",   11,   0,   0,   3,   1, -35,  20,  20,  13,  13},
     {"BRIGHT STAB",   9,   2,   0,   2,   3,  30,  -5,  -5,  -1,  -3},   /* v2.2.4: sparse (was HALF, PULSE 8, LINE SPARSE) */
 };
+/* v2.2.6 auto feel (own stream): calm bags per style. PAD ROLL still overrides for the rest of the track. */
+static const uint8_t TBR_FEEL_CALM[TBR_NG][4] = {
+    {2, 0, 3, 6}, {2, 0, 3, 6}, {2, 0, 3, 6}, {0, 2, 0, 2}, {2, 6, 2, 6}
+};   /* ACID/HOUSE/TECHNO: CALM BED, SOFT SLOW, SPARSE, DARK SWELL; TRANCE: SOFT SLOW, CALM BED; GOA: CALM BED, DARK SWELL */
+static void tbr_padfeel(void)
+{
+    uint32_t f;
+    static char m[28] V22_BSS;
+#ifdef DINGHY_HOST
+    if (getenv("TBR_NOFEEL")) { tbr.live = 0; return; }   /* host: leave the un-rolled pad */
+#endif
+    if (tbr.pn) return;                          /* PAD ROLL already chose a feel for this track */
+    f = TBR_FEEL_CALM[tbr.genre][tbr_fn(4)];
+    tbr.pf = (uint8_t)(f + 1u);
+    tbr.pmd = (uint8_t)tbr_fn(4);
+    tbr.pcl = (uint8_t)tbr_fn(6);
+    tbr.live = 0;
+    TBR_EV("FEEL %s energy CALM", TBR_FEEL[f].name);
+    s_cpy(m, TBR_GNAME[tbr.genre]); s_cat(m, " "); s_cat(m, TBR_FEEL[f].name);
+    ui_message(m); tbr.tmsg = 1;                 /* hold over a same-tick MODEL message */
+}
 /* v2.2.4 the calm pad's lanes (RESEARCH.md): long chords (2 bars or more; 4 bars when the 303 is busy), 3..5 voices (3..4 on a drop or a busy 303), LINE and PULSE
    sparse and out on a drop or a busy 303 (the pad's density ducks, not its level), MOTION gentle (a drop: a bed) */
 static int tbr_calm(uint32_t pid, int w)
@@ -637,14 +658,15 @@ __attribute__((noinline, minsize)) static void tbr_track(void)             /* th
     }
 #endif
     TBR_EV("TRACK %u genre %s scale %s root %u bpm %u arc %u df %u", tbr.track, TBR_GNAME[g], TB_SCALE_NAME[tb_gen.scale], tb_gen.root, tbr.bpm_to, tbr.arc, tbr.df);
-    ui_message(TBR_GNAME[g]);
+    tbr_padfeel();                               /* v2.2.6: auto feel and the track-start banner (does not force a pad-free track back on) */
 }
 __attribute__((noinline, minsize)) static void tbr_model(int df)
 {
     if ((kn[TBK_MODEL] != 0) == df) return;
     tbr_set(PG_DF3, 1, df);
     TBR_EV("MODEL %s", df ? "DEVILFISH" : "ORIGINAL");
-    ui_message(df ? "RADIO: DEVILFISH" : "RADIO: ORIGINAL");
+    if (tbr.tmsg) tbr.tmsg = 0;                  /* v2.2.6: the feel banner stays; the MODEL event is still logged */
+    else ui_message(df ? "RADIO: DEVILFISH" : "RADIO: ORIGINAL");
 }
 __attribute__((noinline, minsize)) static void tbr_ghost(int on)
 {
