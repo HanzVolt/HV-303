@@ -677,7 +677,7 @@ __attribute__((noinline, minsize)) static void tbh_plan(uint32_t pos)   /* st 8:
     if (s == TBR_BUILD) { if (tbr.slen - p <= 6u) return; if (t > 1u && t < 9u) t = 1u; }   /* (the drum lane's break and build own a build's last 6 bars) */
     else if (s != TBR_DROP) t = t == 3u ? 2u : t > 1u && t < 9u ? 1u : t;          /* intro, break, outro: small fills, half a bar at the end */
     if (t > 3u || tbh_n(100) >= P[t] * tbr_s() / 64u) return;
-    do f = t * 4u + tbh_n(4); while (f == tbh.lf);
+    do f = t * 4u + tbh_n(4); while (f == tbh.lf || (s == TBR_OUTRO && p + 1u == tbr.slen && (f == 2u || f == 10u || f == 12u)));   /* v2.2.6: no KICK OUT on the last outro bar */
     tbh.lf = (uint8_t)f;
     tbd_rf_id[nb & 1u] = (uint8_t)(f + 1u); RING_PUBLISH(); tbd_rf_bar[nb & 1u] = (uint16_t)nb;
     TBR_EV("FILL bar %u tier %u %s", (unsigned)nb, (unsigned)t, TBH_FN[f]);
@@ -689,6 +689,8 @@ __attribute__((noinline, minsize)) static void tbh_layers(uint32_t pos)   /* eve
     if (tbr.sec == TBR_INTRO || tbr.sec == TBR_OUTRO) {
         q = (tbr.sec == TBR_OUTRO ? tbr.slen - pos - 1u : pos) / g;
         for (m = 0, k = 0; k <= q && k < 4u; k++) m |= ORD[k];
+        if ((tbr.sec == TBR_INTRO && pos < 16u) || (tbr.sec == TBR_OUTRO && tbr.slen - pos <= 16u))
+            m |= 0x1Fu;                          /* v2.2.6 seam: kick, snare, clap and hats through the last 16 / first 16 */
     } else if (tbr.sec == TBR_BUILD) { if (!tbd.brk && pos * 2u < tbr.slen) m = 0x8Fu; }   /* the open hat, ride and toms come in for the build's 2nd half */
     else if (tbr.sec == TBR_DROP) { if (pos < 8u && tbr.ai <= 3u) m = 0x5Fu; }           /* the first drop holds the ride and perc back for 8 bars */
     else return;                                                                         /* (BREAK: as tbr_section set it) */
@@ -702,8 +704,7 @@ __attribute__((noinline, minsize)) static void tbh_303(uint32_t pos, uint32_t st
 {
     uint32_t s = tbr.sec, n = tbr.slen, left = n - pos, out = 0, w;
     if (tbr.genre != TBR_GOA) {                       /* v2.2.6: GOA never rests the 303 (layer dropouts take the kick / hats only) */
-        if (s == TBR_INTRO && n >= 16u && pos < n / 4u) out = 1;                         /* a late entry: drums only first (join commit shortens this to the first 8) */
-        if (s == TBR_OUTRO && n >= 8u && left <= n / 4u) out = 1;                         /* an early exit: drums only at the end (join commit removes this) */
+        if (s == TBR_INTRO && pos < 8u) out = 1;                                          /* first phrase only: the 303 returns on the intro's first phrase line */
         if (s == TBR_BREAK && tbh.brk && pos * 2u < n) out = 1;                           /* some breakdowns: the pad alone first */
         if (s == TBR_DROP && tbh.sw == TBH_OUT && (pos & 7u) == 7u && st >= 12u) out = 1;   /* the last beat of the phrase out */
     }
@@ -771,6 +772,7 @@ __attribute__((noinline, minsize)) static void tbr_section(void)          /* a s
     if (c == 0xFF) { tbr_track(); c = TBR_ARC[tbr.arc][0]; }
     s = c >> 2;
     tbr.sec = (uint8_t)s; tbr.sbar = tbr.bar; tbr.slen = (uint16_t)(4u << (c & 3u)); tbr.ai++;
+    if ((s == TBR_INTRO || s == TBR_OUTRO) && tbr.slen < 16u) tbr.slen = 16;   /* v2.2.6: intros and outros are at least 16 bars */
     tbr_roll(SRC_SEC);
 #if TBR_HOUSE
     if (tb_evo_ready) tb_evo_shadow.len = 16;            /* (the build's shortened loop ends on the downbeat) */
@@ -981,6 +983,7 @@ __attribute__((noinline, minsize)) static void tbr_service(void)
         uint32_t s = tbr.sec, p = pos * 16u + st, n = tbr.slen * 16u;
         int e = TBR_E0[s] + ((int)TBR_E1[s] - (int)TBR_E0[s]) * (int)p / (int)n;
         if (s != TBR_BUILD && (tbr.bar & 7u) >= 4u) e += 6;
+        if ((s == TBR_INTRO || s == TBR_OUTRO) && e < 52) e = 52;   /* v2.2.6: the join does not bottom out (drops and breaks stay as they were) */
         tbr.energy = (uint8_t)(e < 0 ? 0 : e > 127 ? 127 : e);
     }
 #if TBR_TWEAK
