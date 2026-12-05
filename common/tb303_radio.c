@@ -49,7 +49,7 @@ static const tbr_lane_t TBR_LANE[] = {
     LN(PG_EQ3, 0, 9, 14, SRC_TRK, 0), LN(PG_EQ3, 1, 8, 13, SRC_TRK, 0), LN(PG_EQ3, 2, 1, 1, SRC_TRK, 0),
     /* drums */
     LN(PG_GROOVE, 0, 50, 58, SRC_TRK, 0), LN(PG_GROOVE, 1, 1, 4, SRC_E, 0), LN(PG_DGEN, 1, 1, 4, SRC_E, 0), LN(PG_DGEN, 2, 0, 40, SRC_TRK, 0),
-    LN(PG_DFX, 0, 0, 45, SRC_E, 2), LN(PG_DFX, 1, 0, 70, SRC_TRK, 0), LN(PG_DRUMS, 1, 82, 96, SRC_TRK, 0), LN(PG_DRUMS, 2, 10, 14, SRC_TRK, 0),
+    LN(PG_DFX, 0, 0, 45, SRC_E, 2), LN(PG_DFX, 1, 0, 70, SRC_TRK, 0), LN(PG_DRUMS, 1, 100, 112, SRC_TRK, 0), LN(PG_DRUMS, 2, 10, 14, SRC_TRK, 0),   /* v2.2.6 RADIO drum LEVEL 100..112 (~+3 dB) */
     /* GHOST */
     LN(PG_PAD1, 0, TBR_PADLO, TBR_PADHI, SRC_NE, 2), LN(PG_PAD1, 1, 0, 3, SRC_SEC, 0), LN(PG_PAD1, 2, 40, 100, SRC_TRK, 0), LN(PG_PAD1, 3, 0, 5, SRC_SEC, 0),
     LN(PG_PAD2, 0, 7, 11, SRC_TRK, 0), LN(PG_PAD2, 1, 3, 8, SRC_E, 0), LN(PG_PAD2, 2, 20, 110, SRC_TRK, 0), LN(PG_PAD2, 3, 0, 3, SRC_TRK, 0),
@@ -645,7 +645,7 @@ __attribute__((noinline, minsize)) static void tbr_track(void)             /* th
         tbr_set_bpm(g, og, tbr.track);
     }
     tbr.genre = (uint8_t)g;
-    tbc_extra = (int16_t)(g == TBR_GOA ? TBC_GOA_HEAD : 0);   /* v2.2.5: GOA-only limiter headroom; other styles bit-identical (drum boost later sets every style) */
+    tbc_extra = TBC_RADIO_HEAD;                  /* v2.2.6: every RADIO style (~+1 dB ceiling for the drum boost) */
     tbr.ai = 0;
     tbr_roll(SRC_TRK);
     for (l = 0; l < 8u; l++) { const tbr_lane_t *ln = &TBR_LANE[l]; param_set(tbr_pp(l), ln->lo + (int)((uint32_t)(ln->hi - ln->lo) * tbr.rv[l] / 255u)); }
@@ -929,6 +929,7 @@ __attribute__((noinline, minsize)) static void tbr_start(uint32_t seed)
     tbfx_set.eq_on = 1; tbfx_dirty = 1;
     tbd_bv_en = 1; tbd_bv_last = 0xFFu; tbd_bv_cool = 0;     /* v2.2.2: varied BUILDs, the same sequence from the same seed */
     tb_comp_force = 1;                                   /* v2.2: the 303 comp and its level ride are ON for the whole show, whatever COMP says */
+    tbc_extra = TBC_RADIO_HEAD;                  /* v2.2.6: from RADIO ON (not only from the first track) */
     tbr.inten = 64;                                      /* (v2.2.3: KEY and SCALE start AUTO, the pad un-rerolled: tbr is cleared above) */
     tbr.krng = tbr.rng ^ 0xB10CF00Du;
     tbr.prng = tbr.rng ^ 0x7AD0F00Du; tbp_calm = 1; tbp_gate = 0;   /* v2.2.4 */
