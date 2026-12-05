@@ -3,9 +3,13 @@
 # Nothing is flashed and nothing leaves the box.
 set -e
 cd "$(dirname "$0")"
-mkdir -p tmp-work logs images
-export TMPDIR="$PWD/tmp-work"
-export V22C_DIR="$PWD/tmp-work/v22c"
+# Throwaway test/render temps may be redirected (official v22: TMPDIR=/var/tmp/hv303-v22c).
+# Source, logs, images and the release/ package stay in this tree.
+mkdir -p logs images
+: "${TMPDIR:=$PWD/tmp-work}"
+: "${V22C_DIR:=$PWD/tmp-work/v22c}"
+mkdir -p "$TMPDIR" "$V22C_DIR"
+export TMPDIR V22C_DIR
 R=release; D=$(TZ=America/New_York date +%Y%m%d); DT=$(TZ=America/New_York date "+%-d %b %Y")
 export TB303_VER=2.2.6-3030
 V=v2.2.6   # (v2.2.6: the SETUP plate shows the whole version, v2.2.6-3030, when it fits (tb_title ladder); file names carry v2.2.6 and the date)
