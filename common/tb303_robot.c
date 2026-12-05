@@ -343,7 +343,7 @@ static void rb_texts(void)                      /* our text, in the picture's pl
         t = rbp.t[2]; s_cpy(t, "BPM: "); u2s(t + s_len(t), (int)(b10 / 10u)); s_cat(t, "."); u2s(t + s_len(t), (int)(b10 % 10u));
     }
     if (ui_msg) { for (i = 0; i < 19u && ui_msg[i]; i++) rbp.t[3][i] = ui_msg[i]; rbp.t[3][i] = 0; return; }   /* (messages: the footer) */
-    s_cpy(rbp.t[3], "PTN:");
+    t = rbp.t[3]; s_cpy(t, "GEN: "); s_cat(t, tbr.glock ? TBR_GNAME[tbr.glock - 1u] : "AUTO");   /* v2.2.6: GENRE lock (yellow when locked) */
     t = rbp.t[4]; s_cpy(t, "P"); u2s(t + 1, (int)tbs.cur_pat + 1);
     t = rbp.t[5]; s_cpy(t, "TRK: "); if (tbr.track < 10u) s_cat(t, "0"); u2s(t + s_len(t), (int)tbr.track);
     t = rbp.t[6]; s_cpy(t, "FILT: "); u2s(t + s_len(t), (int)kn[TBK_CUTOFF]);
@@ -492,7 +492,7 @@ static void rb_compose(uint16_t *sl, uint32_t s, const uint16_t *nx)
             if (yy >= ya && yy < ya + RB_SH && (uint32_t)x < 240u) rb_px8(&sl[(yy - ya) * 240 + x], m, m, m, a * 90 >> 14, a * 200 >> 14, a * 255 >> 14);
         }
     if (ya < 40 || ya + RB_SH > 216)
-        for (i = 0; i < 7u; i++) if (rbp.t[i][0]) rb_text(sl, ya, rbp.t[i], RB_TX[i][0], RB_TX[i][1], RB_TX[i][2], i == 4u ? 0xF0F09Cu : 0xC3E8FCu);
+        for (i = 0; i < 7u; i++) if (rbp.t[i][0]) rb_text(sl, ya, rbp.t[i], RB_TX[i][0], RB_TX[i][1], RB_TX[i][2], (i == 4u || (i == 3u && tbr.glock)) ? 0xF0F09Cu : 0xC3E8FCu);
 }
 /* ------------------------------------------------------------------ the frame: which strips, the slots, the SPI */
 static struct {

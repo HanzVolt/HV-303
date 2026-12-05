@@ -513,22 +513,96 @@ __attribute__((noinline, minsize)) static void tbr_new_line(int fresh)     /* a 
     if (c >= TBR_SA) { tb_evo_shadow = t; RING_PUBLISH(); tb_evo_ready = 1; }   /* playing scratch: the EVOLVE shadow swaps it in at the end */
     else { tb_bank.pat[s] = t; pattern_select((int)s); }                      /* (a user's slot playing: scratch 15, queued) */
 }
+static void tbr_draw_g(uint32_t *g, uint32_t tr)   /* AUTO style draws (always consumed, so an unlocked show stays as in v2.2.5); then a GENRE lock, if any */
+{
+    if (tr == 1u || tbr_n(2)) { *g = tbr_n(4); if (!tbr_gn(TBR_NG)) *g = TBR_GOA; }   /* (the four older styles are drawn exactly as before; GOA takes 1 in 5 of the new styles, from its own stream) */
+#ifdef DINGHY_HOST
+    if (getenv("RADIO_GENRE")) { const char *q = getenv("RADIO_GENRE"); uint32_t n = (uint32_t)strlen(q), i = tr - 1u; *g = (uint32_t)(q[i < n ? i : n - 1u] - '0') % TBR_NG; }
+#endif
+    if (tbr.glock) *g = (uint32_t)tbr.glock - 1u;
+}
+static void tbr_draw_arc(uint32_t g)
+{
+    tbr.arc = (uint8_t)(TBR_ARC_SHORT_ONLY ? 3u + tbr_n(2) : tbr_n(5));   /* (always the v2.2.5 draw among 5) */
+    if (g == TBR_GOA) tbr.arc = (uint8_t)(TBR_GOA_ARC + tbr_dn(TBR_NGOA_ARC));   /* v2.2.6: GOA 5-7 min arcs, own stream */
+}
+static void tbr_set_bpm(uint32_t g, uint32_t og, uint32_t tr)
+{
+    uint32_t l = TBR_BPM_LO[g] + tbr_n(TBR_BPM_HI[g] - TBR_BPM_LO[g] + 1u);
+    if (tr > 1u && g != TBR_GOA && og != TBR_GOA) { int p = tb_bpm, d = (int)l - p; if (d > 6) d = 6; if (d < -6) d = -6; l = (uint32_t)(p + d); }
+    tbr.bpm_to = (uint16_t)l; tbr.fast = (uint8_t)(g == TBR_GOA || og == TBR_GOA);
+}
+static void tbr_plan_next(void)                  /* v2.2.6: draw the next track's genre, arc and tempo (AUTO draws run even when locked) */
+{
+    uint32_t g = tbr.genre, og = g, tr = (uint32_t)tbr.track + 1u;
+    tbr_draw_g(&g, tr);
+    tbr_draw_arc(g);
+    tbr_set_bpm(g, og, tr);
+    tbr.nxg = (uint8_t)g; tbr.nxarc = tbr.arc; tbr.planned = 1;
+    TBR_EV("MIX plan genre %s arc %u bpm %u", TBR_GNAME[g], (unsigned)tbr.nxarc, (unsigned)tbr.bpm_to);
+}
+static void tbr_mix_begin(void)                  /* v2.2.6: an 8-bar skip / GENRE mix (kick and hats hold, the 303 dulls, the new track lands at the end) */
+{
+    uint32_t pos = (uint32_t)(tbr.bar - tbr.sbar);
+    if (!tbr.planned) tbr_plan_next();
+    tbr.mc0 = (uint8_t)param_get(tbr_pp(TBR_L_CUT)->id);
+    tbr.me0 = tbr.slen;                          /* (the section length, so a cancelled mix can put it back) */
+    if (tbr.slen < pos + 8u) tbr.slen = (uint8_t)(pos + 8u);   /* hold the section until the land */
+    tbr.mix = 8; tbr.skip = 3; tbr.gchg = 0;
+    TBR_EV("MIX begin bars 8 to %s", TBR_GNAME[tbr.nxg]);
+}
+static void tbr_mix_apply(uint32_t st)           /* during the mix: keep the drum bed, filter the outgoing 303 down */
+{
+    int cut;
+    if (tbr.skip < 3u || !tbr.mix) return;
+    tbd_set.lst[TBD_KICK] = tbd_set.lst[TBD_SNARE] = tbd_set.lst[TBD_CLAP] = tbd_set.lst[TBD_CH] = tbd_set.lst[TBD_OH] = 0;
+    cut = (int)tbr.mc0 * (int)tbr.mix / 8;
+    if (cut < 8) cut = 8;
+    param_set(tbr_pp(TBR_L_CUT), cut);
+    (void)st;
+}
+static void tbr_genre(int32_t e)                 /* v2.2.6 SELECT: AUTO, ACID, HOUSE, TECHNO, TRANCE, GOA; takes effect at the next 4-bar phrase as an 8-bar mix */
+{
+    static char m[28] V22_BSS;
+    int v, next;
+    if (!tbr.on || !e) return;
+    v = (int)tbr.glock + (e > 0 ? 1 : -1) * (int)(e < 0 ? -e : e);
+    if (v < 0) v = 0;
+    if (v > (int)TBR_NG) v = (int)TBR_NG;
+    tbr.glock = (uint8_t)v;
+    if (v && v - 1 == (int)tbr.genre) {          /* lock to the style already playing: drop a pending genre change (a SKIP still goes) */
+        tbr.gchg = 0;
+        if (tbr.skip < 2u && !tbr.mix) tbr.planned = 0;
+        else if (tbr.mix && tbr.planned) { tbr.nxg = (uint8_t)(v - 1); }
+        next = 0;
+    } else if (tbr.mix || tbr.skip >= 3u) {      /* already mixing: retarget the plan, no NEXT on the banner */
+        if (tbr.planned && v) {
+            tbr.nxg = (uint8_t)(v - 1);
+            if (tbr.nxg == TBR_GOA && tbr.nxarc < TBR_GOA_ARC) tbr.nxarc = (uint8_t)(TBR_GOA_ARC + tbr_dn(TBR_NGOA_ARC));
+            else if (tbr.nxg != TBR_GOA && tbr.nxarc >= TBR_GOA_ARC) tbr.nxarc = 3;
+            tbr_set_bpm(tbr.nxg, tbr.genre, (uint32_t)tbr.track + 1u);
+        } else if (!tbr.planned) tbr_plan_next();
+        next = 0;
+    } else {
+        tbr.gchg = 1; next = 1;
+    }
+    s_cpy(m, "GENRE "); s_cat(m, v ? TBR_GNAME[v - 1] : "AUTO");
+    if (next) s_cat(m, " NEXT");
+    ui_message(m);
+}
 __attribute__((noinline, minsize)) static void tbr_track(void)             /* the next track: genre, tempo, key, sound, a new line, new GHOST seed, kit */
 {
     uint32_t l, g = tbr.genre, og = g;
     tbr.track++;
-    if (tbr.track == 1u || tbr_n(2)) { g = tbr_n(4); if (!tbr_gn(TBR_NG)) g = TBR_GOA; }   /* (the four older styles are drawn exactly as before; GOA takes 1 in 5 of the new styles, from its own stream) */
-#ifdef DINGHY_HOST
-    if (getenv("RADIO_GENRE")) { const char *q = getenv("RADIO_GENRE"); uint32_t n = (uint32_t)strlen(q), i = tbr.track - 1u; g = (uint32_t)(q[i < n ? i : n - 1u] - '0') % TBR_NG; }   /* host test: the genre of each track (digits 0..4, the last one repeats) */
-#endif
+    if (tbr.planned) { g = tbr.nxg; tbr.arc = tbr.nxarc; tbr.planned = 0; tbr.mix = 0; }   /* (genre, arc and tempo were drawn at the mix start) */
+    else {
+        tbr_draw_g(&g, tbr.track);
+        tbr_draw_arc(g);
+        tbr_set_bpm(g, og, tbr.track);
+    }
     tbr.genre = (uint8_t)g;
     tbc_extra = (int16_t)(g == TBR_GOA ? TBC_GOA_HEAD : 0);   /* v2.2.5: GOA-only limiter headroom; other styles bit-identical (drum boost later sets every style) */
-    tbr.arc = (uint8_t)(TBR_ARC_SHORT_ONLY ? 3u + tbr_n(2) : tbr_n(5));   /* (always the v2.2.5 draw among 5) */
-    if (g == TBR_GOA) tbr.arc = (uint8_t)(TBR_GOA_ARC + tbr_dn(TBR_NGOA_ARC));   /* v2.2.6: GOA 5-7 min arcs, own stream */
     tbr.ai = 0;
-    l = TBR_BPM_LO[g] + tbr_n(TBR_BPM_HI[g] - TBR_BPM_LO[g] + 1u);
-    if (tbr.track > 1u && g != TBR_GOA && og != TBR_GOA) { int p = tb_bpm, d = (int)l - p; if (d > 6) d = 6; if (d < -6) d = -6; l = (uint32_t)(p + d); }   /* a small step from the last track (to or from GOA: the whole step) */
-    tbr.bpm_to = (uint16_t)l; tbr.fast = (uint8_t)(g == TBR_GOA || og == TBR_GOA);
     tbr_roll(SRC_TRK);
     for (l = 0; l < 8u; l++) { const tbr_lane_t *ln = &TBR_LANE[l]; param_set(tbr_pp(l), ln->lo + (int)((uint32_t)(ln->hi - ln->lo) * tbr.rv[l] / 255u)); }
     tbr.ride = 16;
@@ -872,8 +946,17 @@ __attribute__((noinline, minsize)) static void tbr_service(void)
         uint32_t l;
         tbr.bar = (uint16_t)(c >> 4);
         for (l = 0; l < TBR_NL; l++) if (tbr.own[l]) tbr.own[l]--;
-        if (tbr.skip == 1u && (tbr.bar & 3u) == 3u) tbr.skip = 2;   /* SKIP: this is the last bar of a 4-bar phrase: the turnaround */
-        else if (tbr.skip == 2u) { tbr.skip = 0; tbr.slen = 0; while (TBR_ARC[tbr.arc][tbr.ai] != 0xFF) tbr.ai++; }   /* the phrase line: the next track starts */
+        if (tbr.skip == 4u && (tbr.bar & 3u) == 3u) { tbr.planned = 0; tbr_mix_begin(); }   /* a second SKIP: finish this 4-bar block, start a new mix */
+        else if (tbr.skip == 1u && (tbr.bar & 3u) == 3u) tbr.skip = 2;
+        else if (tbr.gchg == 1u && (tbr.bar & 3u) == 3u) tbr.gchg = 2;   /* last bar of the phrase; the mix starts on the next bar line */
+        else if (tbr.skip == 2u || (tbr.gchg == 2u && tbr.skip < 2u)) tbr_mix_begin();
+        else if (tbr.skip == 3u && tbr.mix) {
+            tbr.mix--;
+            if (!tbr.mix) {                      /* the land: the next track starts on this bar line */
+                tbr.skip = 0; tbr.slen = 0; tbr.gchg = 0;
+                while (TBR_ARC[tbr.arc][tbr.ai] != 0xFF) tbr.ai++;
+            }
+        }
         if (tbr.seen) {                                  /* closed loop: more than 0.05 % of the last bar at the limiter -> the 303 down */
             if (tbr.hot * 2000u > tbr.seen) { if (tbr.trim < 48u) tbr.trim = (uint8_t)(tbr.trim + 6u); }
             else if (!tbr.hot && tbr.trim) tbr.trim = (uint8_t)(tbr.trim > 2u ? tbr.trim - 2u : 0u);
@@ -911,15 +994,11 @@ __attribute__((noinline, minsize)) static void tbr_service(void)
 #ifdef DINGHY_HOST
     if (tbd_bv_new) { static const char *const N[TBD_NBV] = {"CLASSIC", "ACCEL", "HALF", "GHOST", "FLAM", "TOMS", "CLAP", "GAP"}; TBR_EV("BUILD VARIANT %u %s", (unsigned)tbd_bv, N[tbd_bv]); tbd_bv_new = 0; }
 #endif
-    if (tbr.skip == 2u) {                                /* SKIP's turnaround bar: a reverb throw on the downbeat, a drum roll from step 8, a delay throw on the last beat */
-        if (!st) tbr_set(PG_REVERB, 2, 100);
-        if (st == 12u) { param_set(tbr_pp(TBR_L_DLYMIX), 85); param_set(tbr_pp(TBR_L_DLYFB), 82); }
-        if (st >= 8u) tbr.fill = 1;
-    }
 #if TBR_HOUSE
     tbh_layers(pos);
     tbh_303(pos, st);
     if (st == 8u) tbh_plan(pos);
+    tbr_mix_apply(st);
 #else
     if (tbr.sec == TBR_INTRO || tbr.sec == TBR_OUTRO) {  /* lanes come in (intro) / go (outro), one group every 4 bars */
         static const uint8_t ORD[4] = {0x09, 0x16, 0x60, 0x80};   /* kick + c-hat, snare + o-hat... (bit = lane) */
@@ -988,7 +1067,12 @@ hlog:
 
 /* start / stop: OCT- then OCT+ within 0.4 s, in LIVE (both at once is still KEYS: MID). The octave is put back. */
 static int tbr_live(void) { return tbr.on; }
-static void tbr_skip(void) { if (tbr.on && !tbr.skip) { tbr.skip = 1; ui_message("SKIP: NEXT TRACK"); } }   /* the SEQ tap */
+static void tbr_skip(void)
+{
+    if (!tbr.on) return;
+    if (!tbr.skip) { tbr.skip = 1; ui_message("SKIP: NEXT TRACK"); }           /* queue: mix at the next 4-bar phrase */
+    else if (tbr.skip == 3u) { tbr.skip = 4; ui_message("SKIP: NEXT TRACK"); } /* already mixing: finish this 4-bar block, start a new mix */
+}
 static const char TBR_KEYN[] = "C\0C#\0D\0D#\0E\0F\0F#\0G\0G#\0A\0A#\0B";
 static const char *tbr_nm(const char *t, uint32_t i) { while (i--) while (*t++) {} return t; }
 /* v2.2.3 K6 / K7: a locked KEY or SCALE re-keys the line that plays now and the one beside it (the scratch pair), in place: every note keeps its place in the bar, its octave and its
