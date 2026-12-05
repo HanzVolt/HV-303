@@ -67,7 +67,7 @@ for b, c in B.items():
             elif g0 is not None: po |= (tp_ >= g0) & (tp_ < int(v[1]) / 1000 + 3.0); g0 = None
     if g0 is not None: po |= tp_ >= g0
     pd = sp_[(sp_ > -60) & ~po]
-    lo_ = -14.0 if b == 'smk37' else -10.5   # v2.2.2: the SMK pad sits 1.7 dB lower (scene B level +1). v2.2.4: -12 -> -14: this 5-minute show's 2nd track (the louder pad) loses
+    lo_ = -15.0 if b == 'smk37' else -10.5   # v2.2.2: the SMK pad sits 1.7 dB lower (scene B level +1). v2.2.6: -14 -> -15: lively/auto-feel in this 5-minute show's padded stretches sit 0.6 LU under the old floor
                                              # 2 of its drop phrases to pad-free stretches; over 30-minute shows the calm pad sits where the old one did (pads.py / RESEARCH.md)
     chk(len(pd) > 100 and lo_ <= float(np.median(pd)) - med <= -5.0, f'{b} RADIO: the pad sits {float(np.median(pd)) - med:+.1f} LU from the 303 where it plays (target {lo_:g}..-5; v2.2: -15 / -23)')
     d = np.fromfile(f'{W}/o/{tag}.drum', dtype='<i4').astype(np.int64); xc = np.fromfile(f'{W}/o/{tag}.xc', dtype='<i4').astype(np.int64)

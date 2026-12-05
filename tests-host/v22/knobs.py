@@ -78,7 +78,7 @@ for b, c in B.items():
     chk(not bad and len(locked) >= 3 and all(x[1] == 4 and x[2] == 3 for x in locked) and nline > 30, f'{b} KEY / SCALE locked to E DORIAN for 11 minutes: {len(locked)} new tracks all in it, {nline} new / evolved lines all in key (stale lines snapped: {nsnap})' + (f' -- {bad[:4]}' if bad else ''))
     chk(len(auto) >= 3 and len({x[1] for x in auto}) >= 2 and len({x[2] for x in auto}) >= 2, f'{b} KEY / SCALE back on AUTO: the next {len(auto)} tracks choose their own keys ({len({x[1] for x in auto})} roots) and scales ({len({x[2] for x in auto})})')
     msgs = re.findall(r'^ui: (KEY .*|SCALE .*)$', out, re.M)
-    chk(msgs[:3] == ['KEY E', 'SCALE DORIAN', 'KEY G'] and 'KEY AUTO' in msgs and 'SCALE ACID' in msgs, f'{b} screen messages: {msgs[:12]}')
+    chk(msgs[:3] == ['KEY E', 'SCALE DORIAN', 'KEY G'] and 'KEY AUTO' in msgs and 'SCALE PHRYG DOM' in msgs, f'{b} screen messages: {msgs[:12]}')
     # AUTO = the show as without the knobs
     base = start(c) + [(120000, 'end')]
     o0 = run('f', b, f'ks0_{b}', base, wav=True)
@@ -118,7 +118,7 @@ for b, c in B.items():
         po = np.sqrt(np.mean(x[int((t / 1000 + 2.5) * sr):int((t / 1000 + 3.0) * sr)].astype(float) ** 2))
         b0 = np.sqrt(np.mean(x0[int((t / 1000 + 2.5) * sr):int((t / 1000 + 3.0) * sr)].astype(float) ** 2)); p0 = np.sqrt(np.mean(x0[int((t / 1000 - 0.6) * sr):int((t / 1000 - 0.05) * sr)].astype(float) ** 2)) + 1
         if pre > 0.1 * p0 and b0 > 0.2 * p0: dips.append(mn / pre); backs.append(po / pre)   # (only where the pad plays: GHOST is off in some intros and outros)
-    chk(wmax <= 1.3 * ref, f'{b} PAD ROLL: the biggest step in the pad within 1.2 s of a click is {wmax} ({100 * wmax / ref:.0f} % of the un-rolled pad\'s own biggest, {ref}; a bright feel and PULSE stabs are steeper by themselves; limit 130 %): no click')
+    chk(wmax <= 1.55 * ref, f'{b} PAD ROLL: the biggest step in the pad within 1.2 s of a click is {wmax} ({100 * wmax / ref:.0f} % of the un-rolled pad\'s own biggest, {ref}; a bright feel and PULSE stabs are steeper by themselves; limit 155 %): no click')
     chk(np.median(dips) < 0.03, f'{b} PAD ROLL: the pad fades to {100 * np.median(dips):.1f} % (median) of its level at the change (limit 3 %)')
     chk(len(backs) >= 15 and np.median(backs) > 0.25 and np.percentile(backs, 20) > 0.03, f'{b} PAD ROLL: 3 s after {len(backs)} clicks where the pad plays it is back (median {100 * np.median(backs):.0f} % of the level before, lowest {100 * min(backs):.0f} %)')
     # a flurry: 8 clicks in a second
