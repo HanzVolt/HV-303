@@ -242,8 +242,8 @@ static void tb_block(int32_t *out, uint32_t n)
  *     never on a note followed by a REST (it would do nothing), never 3 in a row.
  *  PRNG: xorshift32, seed shown on screen (same seed + settings = same pattern). */
 typedef struct { uint8_t scale, root, dens, acc, sld, oct, tie, len; } tb_gen_t;
-enum { TBS_MINPENT, TBS_MINOR, TBS_PHRYG, TBS_DORIAN, TBS_BLUES, TBS_ACID, TBS_N };
-static const char *const TB_SCALE_NAME[TBS_N] = {"MIN PENT", "MINOR", "PHRYGIAN", "DORIAN", "BLUES", "ACID"};
+enum { TBS_MINPENT, TBS_MINOR, TBS_PHRYG, TBS_DORIAN, TBS_BLUES, TBS_ACID, TBS_PHRYGDOM, TBS_N };
+static const char *const TB_SCALE_NAME[TBS_N] = {"MIN PENT", "MINOR", "PHRYGIAN", "DORIAN", "BLUES", "ACID", "PHRYG DOM"};
 /* semitone sets (<= 8) and the weight of each degree */
 static const uint8_t TB_SCALES[TBS_N][9] = {
     {5, 0, 3, 5, 7, 10},
@@ -252,6 +252,7 @@ static const uint8_t TB_SCALES[TBS_N][9] = {
     {7, 0, 2, 3, 5, 7, 9, 10},
     {6, 0, 3, 5, 6, 7, 10},
     {5, 0, 1, 3, 7, 10},           /* root, b2, b3, 5, b7: the Phuture / Hardfloor colours */
+    {7, 0, 1, 4, 5, 7, 8, 10},     /* v2.2.6 PHRYGIAN DOMINANT: 1 b2 3 4 5 b6 b7 (Acid Baba: F with b2, major 3rd, b7) */
 };
 static uint32_t tb_rng = 0x303u;
 __attribute__((noinline)) static uint32_t tb_rand(void) { uint32_t x = tb_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return tb_rng = x ? x : 0x303u; }

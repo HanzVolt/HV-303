@@ -1507,6 +1507,7 @@ __attribute__((minsize)) static void drum_key(uint32_t k, int vel_acc)
 }
 static void transport(int on);
 static void tbr_skip(void);
+static void tbr_genre(int32_t e);
 #include "tb303_live.c"          /* v2.2 LIVE */
 #include "tb303_radio.c"         /* v2.2 RADIO */
 #if TB_ROBOT
@@ -1691,7 +1692,7 @@ __attribute__((minsize)) static void controls(void)
         }
     }
     e = fm1_enc_take(ENC_SELECT);
-    if (e && ui_sec == SEC_LIVE) { if (!tbr.on) tbl_tempo(e); e = 0; }   /* v2.2 LIVE: SELECT = the tempo (RADIO: its own) */
+    if (e && ui_sec == SEC_LIVE) { if (tbr.on) tbr_genre(e); else tbl_tempo(e); e = 0; }   /* v2.2 LIVE: SELECT = the tempo; v2.2.6 RADIO: GENRE */
     if (e) { if (ui_page == PG_STEP) cursor_move(e); else if (SEC_N[ui_sec] > 1) { ui_page = (uint8_t)(SEC_FIRST[ui_sec] + ((int)(ui_page - SEC_FIRST[ui_sec]) + (e > 0 ? 1 : (int)SEC_N[ui_sec] - 1)) % SEC_N[ui_sec]); ui_dirty |= 7; } }
     e = fm1_enc_take(ENC_PRESETS);
     if (tbr.on) e = 0;                          /* v2.2 RADIO: PRESETS and ALGORITHM rest */

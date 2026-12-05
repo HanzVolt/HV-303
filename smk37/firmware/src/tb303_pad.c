@@ -79,6 +79,7 @@ static volatile uint8_t tbp_dip TBP_BSS;         /* v2.2.3 RADIO K8: 1 = the pad
    high-pass at ~180 Hz, a slow attack and release (~0.74 s), PULSE a gentle pump (to 60 %, not to silence), LINE one pluck in about 16 steps. tbp_gate 1: RADIO's pad-free
    phrase: the pad fades out (~0.74 s) and stays silent (GHOST stays on); 0: it fades back in. */
 static volatile uint8_t tbp_calm TBP_BSS, tbp_gate TBP_BSS;
+static volatile uint8_t tbp_live TBP_BSS, tbp_sty TBP_BSS;   /* v2.2.6: lively track, RADIO style (0..4) */
 static uint8_t tbp_floor TBP_BSS;
 static int32_t tbp_hp1 TBP_BSS, tbp_hp2 TBP_BSS;
 static uint16_t tbg_reg TBP_BSS;                 /* FATE: the shift register */
@@ -396,7 +397,7 @@ __attribute__((noinline, minsize)) static void tbg_step(uint32_t st)
     r = ((r << 1) | fb) & 0xFFFFu;               /* bit len-1 comes back round: a loop of LENGTH steps */
     tbg_reg = (uint16_t)r;
     tbg_stepn++;
-    if (tbgv.line && (tbp_calm ? (r & 15u) == 15u : ((r & 3u) == 3u || (tbgv.line == 2u && (r & 1u))))) {   /* (calm: one step in 16) */
+    if (tbgv.line && ((tbp_calm && !tbp_live) ? (r & 15u) == 15u : ((r & 3u) == 3u || (tbgv.line == 2u && (r & 1u))))) {   /* (calm: one step in 16; lively: the feel's LINE) */
         uint32_t note = tbg_note[(r >> 2) % tbgv.nv] + 12u, b;
         if (note > 96u) note -= 12u;
         b = tbp_inc_of((int)note);
@@ -409,7 +410,7 @@ __attribute__((noinline, minsize)) static void tbg_step(uint32_t st)
     }
     if (tbgv.pulse && (((st & 15u) + (tbp_cur_seed() & 15u)) * tbgv.pulse) % 16u < tbgv.pulse) {
         tbgv.stab = 32767; TBP_HLOG("P");
-        if ((r & 16u) && !tbp_calm) tbg_rat = (tbs.per_q16 >> 16) * 6u;   /* (calm: no ratchet) */
+        if ((r & 16u) && (!tbp_calm || tbp_live)) tbg_rat = (tbs.per_q16 >> 16) * 6u;   /* (calm: no ratchet; lively may) */
     }
 #ifdef DINGHY_HOST
     if (p->time[st & 15u] == TB_NOTE) { uint8_t e = p->pitch[(uint32_t)tb_pitch_index(p, st & 15u) & 15u]; TBP_HLOG("N %d %u", 36 + (int)(TBP_OCT(e) * 12u + TBP_KEY(e)) + tb_bank.transpose, (unsigned)((e & TBP_ACC) != 0)); }
@@ -456,6 +457,11 @@ __attribute__((noinline, minsize)) static void tbp_plan(uint32_t n)   /* (contro
             tbg_acc = first ? 0u : tbg_acc + 12u;
             if (!first && tbg_acc >= tbp_u12(len)) { tbg_acc -= tbp_u12(len); fire = 1; }
         } else if (!first) fire = e < TBP_EV_BAR ? (st % unit) == 0u : (st == 0u && (tbg_cyc % BARS[e]) == 0u);
+        if (tbp_live && !first && st == 0u) {    /* v2.2.6 style movement: acid holds 16-32 bars, house/trance 4/8, GOA a drone (upper voices still move) */
+            static const uint8_t HOLD[5] = {16, 8, 8, 4, 32};   /* ACID HOUSE TECHNO TRANCE GOA */
+            uint32_t h = HOLD[tbp_sty < 5u ? tbp_sty : 0];
+            fire = (tbg_cyc % h) == 0u;
+        }
         if (fire && !(tbg_frz && tbg_have)) {
             uint8_t w[12];
             tbp_window(w, st, sub ? unit : len);
