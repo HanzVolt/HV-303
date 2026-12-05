@@ -93,6 +93,7 @@ static const uint8_t TBR_E0[5] = {25, 60, 104, 34, 60}, TBR_E1[5] = {55, 124, 11
    the whole tempo step (the 6 BPM per track rule stays for the other four) at 2 BPM a bar while the gap is over 8, then 1 BPM a bar.
    v2.2.6: SELECT is GENRE (AUTO / the five styles), not saved, AUTO at each start. Locked GOA also draws PHRYGIAN DOMINANT as a third scale (AUTO GOA stays PHRYGIAN or ACID). */
 #define TBR_NG 5u
+#define TBR_ACID 0u
 #define TBR_GOA 4u
 static const uint8_t TBR_BPM_LO[TBR_NG] = {122, 118, 126, 132, 143}, TBR_BPM_HI[TBR_NG] = {130, 125, 135, 140, 146};   /* ACID HOUSE TECHNO TRANCE GOA */
 static const char *const TBR_GNAME[TBR_NG] = {"ACID", "HOUSE", "TECHNO", "TRANCE", "GOA"};
@@ -382,24 +383,35 @@ static const tbr_feel_t TBR_FEEL[8] = {
     {"DARK SWELL",   11,   0,   0,   3,   1, -35,  20,  20,  13,  13},
     {"BRIGHT STAB",   9,   2,   0,   2,   3,  30,  -5,  -5,  -1,  -3},   /* v2.2.4: sparse (was HALF, PULSE 8, LINE SPARSE) */
 };
-/* v2.2.6 auto feel (own stream): calm bags per style. PAD ROLL still overrides for the rest of the track. */
+/* v2.2.6 auto feel (own stream): calm and lively bags per style. PAD ROLL still overrides for the rest of the track. */
 static const uint8_t TBR_FEEL_CALM[TBR_NG][4] = {
     {2, 0, 3, 6}, {2, 0, 3, 6}, {2, 0, 3, 6}, {0, 2, 0, 2}, {2, 6, 2, 6}
 };   /* ACID/HOUSE/TECHNO: CALM BED, SOFT SLOW, SPARSE, DARK SWELL; TRANCE: SOFT SLOW, CALM BED; GOA: CALM BED, DARK SWELL */
+static const uint8_t TBR_FEEL_LIVE[TBR_NG][4] = {
+    {7, 1, 7, 1}, {4, 5, 4, 5}, {4, 1, 4, 1}, {4, 5, 7, 4}, {4, 5, 4, 5}
+};   /* ACID BRIGHT STAB/HARD HITS; HOUSE WIDE DREAM/PLUCKY; TECHNO WIDE DREAM/HARD HITS; TRANCE WIDE DREAM/PLUCKY/BRIGHT STAB; GOA WIDE DREAM/PLUCKY */
+static const uint32_t TBR_LIVE_BAG[TBR_NG] = { 0x20880u, 0x59821u, 0x44105u, 0x56a53u, 0x94d22u };   /* 20-slot bags: 15 / 35 / 25 / 50 / 40 % */
+static int tbr_use_live(void)                    /* ACID lively only in the break; never over a busy 303 drop */
+{
+    if (!tbr.live) return 0;
+    if (tbr.genre == TBR_ACID && tbr.sec != TBR_BREAK) return 0;
+    if (tbr.pbusy && tbr.sec == TBR_DROP) return 0;
+    return 1;
+}
 static void tbr_padfeel(void)
 {
-    uint32_t f;
+    uint32_t f, k = (tbr.track - 1u) % 20u;
     static char m[28] V22_BSS;
 #ifdef DINGHY_HOST
-    if (getenv("TBR_NOFEEL")) { tbr.live = 0; return; }   /* host: leave the un-rolled pad */
+    if (getenv("TBR_NOFEEL")) { tbr.live = 0; tbp_live = 0; return; }   /* host: leave the un-rolled pad */
 #endif
-    if (tbr.pn) return;                          /* PAD ROLL already chose a feel for this track */
-    f = TBR_FEEL_CALM[tbr.genre][tbr_fn(4)];
+    tbr.live = (uint8_t)((TBR_LIVE_BAG[tbr.genre] >> k) & 1u);
+    f = tbr.live ? TBR_FEEL_LIVE[tbr.genre][tbr_fn(4)] : TBR_FEEL_CALM[tbr.genre][tbr_fn(4)];
     tbr.pf = (uint8_t)(f + 1u);
     tbr.pmd = (uint8_t)tbr_fn(4);
     tbr.pcl = (uint8_t)tbr_fn(6);
-    tbr.live = 0;
-    TBR_EV("FEEL %s energy CALM", TBR_FEEL[f].name);
+    tbp_live = tbr.live; tbp_sty = tbr.genre;
+    TBR_EV("FEEL %s energy %s", TBR_FEEL[f].name, tbr.live ? "LIVE" : "CALM");
     s_cpy(m, TBR_GNAME[tbr.genre]); s_cat(m, " "); s_cat(m, TBR_FEEL[f].name);
     ui_message(m); tbr.tmsg = 1;                 /* hold over a same-tick MODEL message */
 }
@@ -414,6 +426,17 @@ static int tbr_calm(uint32_t pid, int w)
     case 8: return q ? 0 : w > 1 ? 1 : w;                                /* LINE */
     case 11: return q ? 0 : w > 2 ? 2 : w;                               /* PULSE */
     case 14: { int hi = q ? 40 : 70; return w > hi ? hi : w; }           /* MOTION */
+    }
+    return w;
+}
+static int tbr_lively(uint32_t pid, int w)       /* v2.2.6: looser EVERY (bar or half), feel LINE/PULSE, MOTION up to 100, 4-6 voices in a break */
+{
+    switch (pid - PG_PAD1 * 4u) {
+    case 4: { int lo = 7; return w < lo ? lo : (w > 9 ? 9 : w); }   /* EVERY: half or bar (knob 7 / 9) */
+    case 5: { int lo = tbr.sec == TBR_BREAK ? 4 : 3, hi = tbr.sec == TBR_BREAK ? 6 : 5; return w < lo ? lo : w > hi ? hi : w; }
+    case 8: return w;                            /* LINE: the feel's */
+    case 11: return (tbr.pbusy && tbr.sec == TBR_DROP) ? 0 : w;   /* PULSE: the feel's, never over a busy 303 drop */
+    case 14: return w > 100 ? 100 : w;           /* MOTION */
     }
     return w;
 }
@@ -463,7 +486,7 @@ __attribute__((noinline, minsize)) static void tbr_lanes(uint32_t st, int bar_li
 #endif
         want = ln->lo + (int)(((uint32_t)(ln->hi - ln->lo) * f + 63u) / 127u);
         if (tbr.pf && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_feel(ln->pid, want);   /* v2.2.3 K8 */
-        if (tbr.on && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_calm(ln->pid, want);    /* v2.2.4 */
+        if (tbr.on && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_use_live() ? tbr_lively(ln->pid, want) : tbr_calm(ln->pid, want);
         cur = param_get(tbr_pp(l)->id);
         if (l == TBR_L_RES) { want = tbr_reso(want, st); if (cur > tbr_ceil(st)) mx = 4u; }   /* (over the ceiling: down 4 a 16th; 70 -> 58 in 3) */   /* shrill guard (a hand on the knob skipped this lane above) */
         d = want - cur;
@@ -860,7 +883,7 @@ static void tbr_stop(void)                       /* hand back: the music plays o
     uint32_t l;
     tbr.on = 0; tbr.fill = 0; tbr.hand = 32; tbrv.on = 0; tbr.rest = 1;
     tbr.pst = 0; tbr.pj = 0; tbp_dip = 0;                  /* v2.2.3: a pad crossfade in progress ends (the pad comes back) */
-    tbp_calm = 0;                                        /* v2.2.4: the pad as LIVE / GHOST have it; a pad faded out by the plan is GHOST OFF */
+    tbp_calm = 0; tbp_live = 0; tbp_sty = 0;              /* v2.2.4: the pad as LIVE / GHOST have it; a pad faded out by the plan is GHOST OFF */
     if (tbp_gate) { tbp_gate = 0; if (tbp_set.on) tbp_toggle(); }
     tbd_bv_en = 0;                                       /* (a manual BUILD is the classic one again) */
     tb_comp_force = 0;                                   /* v2.2: the 303 comp goes back to the user's COMP setting (tbfx_set.comp was never touched) */
@@ -1238,6 +1261,7 @@ static int tbr_knob(int k, int32_t e)                    /* K1 (SMK K5) INTENSIT
 #endif
             tbr.pf = (uint8_t)(f + 1u); tbr.pmd = (uint8_t)tbr_krn(4); tbr.pcl = (uint8_t)tbr_krn(6);
             if (tbr.pn < 255u) tbr.pn++;
+            if (tbr_krn(2)) { tbr.live = (uint8_t)!tbr.live; tbp_live = tbr.live; }   /* v2.2.6: a roll may flip calm/lively for the rest of the track */
         }
         tbr.pt = fm1_ms;
         if (tbr.pst != 1u) { tbr.pst = 1; tbp_dip = 1; tbr.pj = 0; }     /* (a click in the swell back: down again; a click while it is down: it waits 120 ms more) */
