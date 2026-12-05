@@ -52,7 +52,7 @@ def main():
         W = '/tmp/pages225_' + b; os.makedirs(W, exist_ok=True)
         open(f'{W}/s.txt', 'w').write('\n'.join(txt) + '\n')
         D = ['-DBOARD_SMK37=1'] if b == 'smk37' else []
-        subprocess.check_call(['cc', '-O2', '-w', '-DDINGHY_HOST', '-DAPP_VER="2.2.5-3030"', *D, f'-I{REPO}/{b}/firmware/hal', f'-I{REPO}/{b}/firmware/src', f'-I{REPO}/{b}/firmware/gen',
+        subprocess.check_call(['cc', '-O2', '-w', '-DDINGHY_HOST', '-DAPP_VER="2.2.6-3030"', *D, f'-I{REPO}/{b}/firmware/hal', f'-I{REPO}/{b}/firmware/src', f'-I{REPO}/{b}/firmware/gen',
                                '-o', f'{W}/h', f'{REPO}/{b}/firmware/src/volt.c', '-lm'])
         st = f'{W}/st.bin'
         if os.path.exists(st): os.remove(st)

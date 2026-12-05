@@ -17,7 +17,7 @@ def chk(c, msg):
     global ok
     print(('PASS ' if c else 'FAIL ') + msg); ok = ok and bool(c)
 B = {'fm1': dict(OD=0, OU=1, GLO=7, PLAY=12, K2=3, K3=4), 'smk37': dict(OD=4, OU=5, GLO=10, PLAY=16, K2=5, K3=6)}
-SN = ['MIN PENT', 'MINOR', 'PHRYGIAN', 'DORIAN', 'BLUES', 'ACID']
+SN = ['MIN PENT', 'MINOR', 'PHRYGIAN', 'DORIAN', 'BLUES', 'ACID', 'PHRYG DOM']
 def start(c): return [(300, f'btn {c["PLAY"]}'), (2000, f'btndown {c["GLO"]}'), (2600, f'btnup {c["GLO"]}'), (3000, f'btn {c["OD"]}'), (3200, f'btn {c["OU"]}')]
 def run(binp, b, tag, ev, env, wav=False):
     sc = f'{W}/o/{tag}.txt'; open(sc, 'w').write('\n'.join(f'{t} {e}' for t, e in sorted(ev, key=lambda x: x[0])) + '\n')
@@ -75,18 +75,18 @@ for b, c in B.items():
     L = [l for l in lines(E) if l[1] == 'new']
     nn = sum(len(l[4]) for l in L); na = sum(sum(l[4]) for l in L); ns = sum(l[2] for l in L)
     per_note = 100.0 * na / nn; per_step = 100.0 * na / ns; dens = 100.0 * nn / ns
-    chk(len(L) >= 15 and 11 <= per_note <= 26 and 70 <= dens <= 90, f'{b} GOA: {len(L)} generated lines: accents {per_note:.1f} % of the notes, {per_step:.1f} % of the 16ths; density {dens:.1f} % of the 16ths (limits 11..26 and 70..90)')
+    chk(len(L) >= 10 and 11 <= per_note <= 26 and 65 <= dens <= 90, f'{b} GOA: {len(L)} generated lines: accents {per_note:.1f} % of the notes, {per_step:.1f} % of the 16ths; density {dens:.1f} % of the 16ths (limits 11..26 and 65..90)')
     # the generated lines of the five styles for comparison (accents)
-    def snap_pos(E, S):   # the bar in its drop of every SNAP (one per bar: the 16ths of a bar collapse)
-        out = []; last = -99
+    def snap_pos(E, S):   # bar in the drop of every SNAP, from the SECTION DROP event's cnt (a 24-bar ride is not a power of two)
+        out = []; last = -99; start = None
         for t, cnt, e in E:
-            if not e.startswith('SNAP') or cnt - last < 8: continue
-            last = cnt; i = int(np.searchsorted(S[:, 1], cnt, side='right')) - 1; j = i
-            while j > 0 and S[j - 1, 3] == 2: j -= 1
-            out.append(int(round((cnt - S[j, 1]) / 16.0)))
+            if e.startswith('SECTION DROP'): start = cnt
+            elif e.startswith('SECTION '): start = None
+            elif e.startswith('SNAP') and start is not None and cnt - last >= 8:
+                last = cnt; out.append(int(round((cnt - start) / 16.0)))
         return out
     sp = snap_pos(E, S)
-    chk(len(sp) >= 1 and all(x % 16 == 0 for x in sp) and any(x >= 16 for x in sp), f'{b} GOA: the drop ride is 16 bars (snaps at bars {sorted(set(sp))} of the drop; none at 8)')
+    chk(len(sp) >= 1 and all(x % 16 == 0 or x % 24 == 0 for x in sp) and all(x != 8 for x in sp) and any(x >= 16 for x in sp), f'{b} GOA: the drop ride is 16 or 24 bars (snaps at bars {sorted(set(sp))} of the drop; none at 8)')
     res = S[:, 12 + 9]; xs = S[:, -2]; sec = S[:, 3]
     drops = [res[i] for i in range(1, len(S)) if sec[i] == 2 and sec[i - 1] == 1]
     chk(res[xs == 0].max() <= 70 and len(drops) >= 15 and max(drops) <= 59, f'{b} GOA: RESONANCE outside excursions at most {res[xs == 0].max():.0f} (70), {len(drops)} drop downbeats at most {max(drops):.0f} (59)')

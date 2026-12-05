@@ -2,8 +2,7 @@
 """v22_checks 12 (v2.2.3 HOUSE): RADIO's house structure. usage: house.py WORKDIR REPO. Binaries in WORKDIR: f_<board> (as shipped).
 A 60-minute RADIO render per board (RADIO_LOG, TB_RFLOG): fills only on the last bar of a 4-bar phrase or of a section, the tier matches the phrase
 (4 / 8 / 16 bars / the section's end), 14+ of the 16 fills used, never the same fill twice in a row, every planned fill is played by the drums in its bar,
-no fill bar has more than 8 snare hits, STAB AND STOP / ROLL INTO GAP are silent at their ends; the 303 rests only where HOUSE puts them (a 16+ bar intro's
-first quarter, an outro's last quarter, a break's first half, a drop phrase's last beat) and always comes back; the switch-ups happen (OCTAVE, BEAT OUT,
+no fill bar has more than 8 snare hits, STAB AND STOP / ROLL INTO GAP are silent at their ends; the 303 rests only where HOUSE puts them (an intro's first 8 bars, a break's first half, a drop phrase's last beat; v2.2.6: no outro rest) and always comes back; the switch-ups happen (OCTAVE, BEAT OUT,
 SPARSE, SHORTEN, NEW RIFF); the same seed gives the same show."""
 import sys, os, subprocess, collections
 W = sys.argv[1]
@@ -73,7 +72,7 @@ for b in B:
     chk(gapok, f'{b} STAB AND STOP and ROLL INTO GAP are silent at their ends')
     okr = []
     for bar, st, nm, p, n in rests:
-        okr.append((nm == 'INTRO' and n >= 16 and p == 0) or (nm == 'OUTRO' and n - p == n // 4) or (nm == 'BREAK' and p == 0) or (nm == 'DROP' and p % 8 == 7 and st >= 12) or nm == 'NEXT')
+        okr.append((nm == 'INTRO' and p < 8) or (nm == 'BREAK' and p == 0) or (nm == 'DROP' and p % 8 == 7 and st >= 12) or nm == 'NEXT')   # v2.2.6: first 8 of the intro only; no outro rest
     chk(rests and all(okr) and backs >= len(rests) - 1, f'{b} the 303 rests only where HOUSE puts them ({len(rests)} rests, {backs} back; {[r for r, o in zip(rests, okr) if not o][:3]})')
     ev = collections.Counter(t.split()[0] if not t.startswith('SWITCH') else t for _, t in E)
     sw = {k: ev[k] for k in ('SWITCH OCTAVE', 'SWITCH BEAT OUT', 'SWITCH SPARSE', 'OCTAVE', 'SHORTEN', 'NEW')}

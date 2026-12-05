@@ -13,9 +13,9 @@ def run(b, binp, tag, ev, env=None):
     return subprocess.run([f'{W}/{binp}_{b}', f'{W}/o/{tag}', sc], env=e, capture_output=True, text=True, check=True).stdout
 def start(c): return [(300, f'btn {c["PLAY"]}'), (2000, f'btndown {c["GLO"]}'), (2600, f'btnup {c["GLO"]}'), (3000, f'btn {c["OD"]}'), (3200, f'btn {c["OU"]}')]
 for b, c in BT.items():
-    ev = start(c) + [(120000 + 50 * i, f'enc {c["K1"]} 3') for i in range(5)] + [(298000, f'btn {c["OD"]}'), (298200, f'btn {c["OU"]}'), (300000, f'btn {c["PLAY"]}'), (303000, 'end')]
+    ev = start(c) + [(120000 + 50 * i, f'enc {c["K1"]} 3') for i in range(5)] + [(418000, f'btn {c["OD"]}'), (418200, f'btn {c["OU"]}'), (420000, f'btn {c["PLAY"]}'), (423000, 'end')]
     out = run(b, 't', f'show_{b}', ev)
-    chk('user patterns INTACT' in out, f'{b} RADIO show (298 s, then stopped): the user patterns are put back INTACT')
+    chk('user patterns INTACT' in out, f'{b} RADIO show (418 s, then stopped): the user patterns are put back INTACT')
     S, E = [], []
     for l in open(f'{W}/o/show_{b}.log'):
         v = l.split()
@@ -23,9 +23,10 @@ for b, c in BT.items():
         elif v[0] == 'E': E.append(' '.join(v[3:]))
     S = np.array(S); sec, res, xs, ceil_ = S[:, 3], S[:, 12 + 9], S[:, -2], S[:, -4]
     nex = sum(1 for e in E if e.startswith('XS'))
-    drops = [res[i] for i in range(1, len(S)) if sec[i] == 2 and sec[i - 1] == 1]
+    ht = next((int(l.split()[1]) for l in open(f'{W}/o/show_{b}.log') if l.startswith('E ') and 'HAND BACK' in l), None)
+    drops = [res[i] for i in range(1, len(S)) if sec[i] == 2 and sec[i - 1] == 1 and (ht is None or S[i, 0] < ht)]
     chk(res[xs == 0].max() <= 70, f'{b} RADIO: RESONANCE outside excursions at most {res[xs == 0].max():.0f} (limit 70; sustained ceiling {ceil_.max():.0f})')
-    chk(len(drops) >= 3 and max(drops) <= 59, f'{b} RADIO: RESONANCE on the {len(drops)} drop downbeats at most {max(drops):.0f} (limit 59)')
+    chk(len(drops) >= 3 and max(drops) <= 59, f'{b} RADIO: RESONANCE on the {len(drops)} drop downbeats at most {max(drops):.0f} (limit 59; BUILD to DROP after HAND BACK ignored)')
     chk(nex >= 6, f'{b} RADIO: {nex} excursions in the show (at least 6)')
     cnt = {k: sum(1 for e in E if e.startswith(k)) for k in ('ACCENTS', 'TWIST', 'DECAY', 'SNAP')}
     chk(all(v > 0 for v in cnt.values()), f'{b} RADIO TWEAK events in the show: {cnt}')

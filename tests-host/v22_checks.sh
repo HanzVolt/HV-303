@@ -28,7 +28,8 @@ set -e
 cd "$(dirname "$0")"
 REPO=$(cd .. && pwd)
 ../common/sync.sh > /dev/null
-W=${V22C_DIR:-/tmp/v22c}; rm -rf $W; mkdir -p $W/base $W/base22 $W/tree $W/o
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+W=${V22C_DIR:-$ROOT/tmp-work/v22c}; rm -rf $W; mkdir -p $W/base $W/base22 $W/tree $W/o $ROOT/tmp-work
 fail=0
 pass() { echo "PASS $*"; }
 bad() { echo "FAIL $*"; fail=1; }
@@ -38,7 +39,7 @@ for b in fm1 smk37; do mkdir -p $W/tree/$b; cp -r $REPO/$b/firmware $REPO/$b/tes
 (cd $W && python3 $REPO/tools/agc/tap_patch.py)          # taps (TAP303 / TAPMIX) and TB_KN / TB_BASSON / TB_DRUMS in a scratch copy only
 hb() {   # hb <tree> <board> <out> [cflags]
   R=$1; bd=$2; O=$3; shift 3; D=""; [ $bd = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.5-3030\" $D "$@" -I$R/$bd/firmware/hal -I$R/$bd/firmware/src -I$R/$bd/firmware/gen -o $O $R/$bd/firmware/src/volt.c -lm
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.6-3030\" $D "$@" -I$R/$bd/firmware/hal -I$R/$bd/firmware/src -I$R/$bd/firmware/gen -o $O $R/$bd/firmware/src/volt.c -lm
 }
 for b in fm1 smk37; do
   hb $W/base $b $W/v211_$b
@@ -72,6 +73,8 @@ python3 v22/house.py $W $REPO || fail=1
 python3 v22/pads.py $W $REPO || fail=1
 # ---- 14. v2.2.5: RADIO GOA
 python3 v22/goa.py $W $REPO || fail=1
+# ---- 15. v2.2.6: GENRE lock, PHRYG DOM, auto feel, 8-bar mix
+python3 v22/genre.py $W $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt
