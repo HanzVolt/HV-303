@@ -481,15 +481,30 @@ static uint8_t tb_comp_force;                    /* RADIO: the comp (and the rid
 static int32_t tbd_kg, tbd_kw;                   /* this block's drive: gain Q12, wet Q15 (0 = off) */
 static int32_t tbd_klo, tbd_kwet;                /* the split and the wet low-pass */
 static uint8_t tbr_kfl;                          /* RADIO: this song's kick (TBR_KFL row), drawn by tbr_track */
+/* v2.2.8 RADIO MIX (FX while RADIO plays; tb303_radio.c tbr_knob): DRUMS, 303, PAD 0 = mute, 1..127 = -24..+6 dB even in dB (64 = 0 dB = the v2.2.7 G2
+ * level, sample for sample), KICK 0 = AUTO (the song's own kick, as v2.2.7) or 1..127 (KICK DRIVE's law, held across songs). Written by the main loop,
+ * read once a block by the audio (bytes). Saved in tb_save_t.rmix (ver 9), stored only after RADIO's 2-bar hand-back. RADIO only (tb_comp_force). */
+enum { TBR_MX_DR, TBR_MX_303, TBR_MX_PAD, TBR_MX_KICK };
+static uint8_t tbr_mixv[4] = {64, 64, 64, 0};
+static const uint16_t TBR_MXG[128] = {   /* Q12: 0 = mute, 1..64 = -24..0 dB, 64..127 = 0..+6 dB (64 = 4096 exactly) */
+    0, 258, 270, 282, 295, 308, 322, 336, 351, 367, 384, 401, 419, 437, 457, 478, 499, 521, 545, 569, 595, 621, 649, 678, 709, 740, 774, 808, 845, 882, 922, 963, 1007, 1052, 1099, 1148, 1200, 1253, 1310, 1368, 1430, 1494, 1561, 1631, 1704, 1780, 1860, 1943, 2030, 2122, 2217, 2316, 2420, 2528, 2642, 2760, 2884, 3013, 3148, 3289, 3437, 3591, 3752, 3920, 4096, 4141, 4187, 4233, 4280, 4327, 4375, 4423, 4472, 4521, 4571, 4621, 4672, 4724, 4776, 4828, 4881, 4935, 4990, 5045, 5100, 5157, 5213, 5271, 5329, 5388, 5447, 5507, 5568, 5629, 5691, 5754, 5818, 5882, 5947, 6012, 6078, 6145, 6213, 6282, 6351, 6421, 6492, 6563, 6636, 6709, 6783, 6858, 6933, 7010, 7087, 7165, 7244, 7324, 7405, 7486, 7569, 7652, 7737, 7822, 7908, 7995, 8083, 8173};
+/* a level change ramps over one audio block (5.8 ms, linear, Q8 under Q12): no zipper, no click. At rest st = 0 and g = cur (64: the old value exactly). */
+typedef struct { int32_t cur, acc, st; } tbr_ramp_t;
+static tbr_ramp_t tbr_rdr = {8192, 8192 << 8, 0}, tbr_r303 = {2584, 2584 << 8, 0}, tbr_rpad = {4096, 4096 << 8, 0};
+static inline __attribute__((always_inline)) void tbr_rbeg(tbr_ramp_t *r, int32_t tgt, uint32_t n)
+{
+    r->acc = r->cur << 8; r->st = tgt == r->cur ? 0 : (int32_t)(((tgt - r->cur) << 8) / (int32_t)n); r->cur = tgt;
+}
 static const uint16_t TBR_KFL[4][3] = {          /* kick Q12, drive g Q12, wet Q15: CLEAN +1 dB, CLEAN +2 dB, LIGHT DRIVE +1 dB (+6 dB, 50 %), HEAVY DRIVE +1 dB (+11 dB, 80 %) */
     {4595, 0, 0}, {5157, 0, 0}, {4595, 8192, 16384}, {4595, 14482, 26214}};
 static const uint16_t TBD_KDG[17] = {            /* KICK DRIVE 0, 8, .. 120, 127: the drive gain, even in dB from 0 to +11 dB (127 = RADIO's HEAVY, 14482) */
     4096, 4435, 4802, 5200, 5631, 6097, 6602, 7148, 7740, 8381, 9075, 9827, 10640, 11521, 12475, 13508, 14482};
 __attribute__((noinline)) static void tbd_kdrive_set(void)   /* once a block (drums_mix) */
 {
-    if (tb_comp_force) { tbd_kg = TBR_KFL[tbr_kfl & 3u][1]; tbd_kw = TBR_KFL[tbr_kfl & 3u][2]; return; }
+    uint32_t ku = tb_comp_force ? tbr_mixv[TBR_MX_KICK] : tbd_set.kdrv;   /* v2.2.8: RADIO MIX KICK 1..127 = the user's drive in RADIO, 0 = AUTO */
+    if (tb_comp_force && !ku) { tbd_kg = TBR_KFL[tbr_kfl & 3u][1]; tbd_kw = TBR_KFL[tbr_kfl & 3u][2]; return; }
     {
-        uint32_t k = tbd_set.kdrv > 127u ? 127u : tbd_set.kdrv, i = k >> 3, f = k & 7u;
+        uint32_t k = ku > 127u ? 127u : ku, i = k >> 3, f = k & 7u;
         int32_t a = TBD_KDG[i], b = i < 16u ? TBD_KDG[i + 1u] : TBD_KDG[16];
         tbd_kg = i == 15u ? a + (((b - a) * (int32_t)f) / 7) : a + (((b - a) * (int32_t)f) >> 3);   /* (the last step is 7 wide: 127 lands on 14482) */
         tbd_kw = k ? (int32_t)((26214u * k) / 127u) : 0;
@@ -513,7 +528,7 @@ __attribute__((noinline)) static void tbd_voice_start(const tbd_hit_t *h)
     v->env = 32768u; v->k = TBD_DECAY_K[dec]; v->choke = 0; v->cnt = 0;
     v->g = (TBD_VEL_Q15[h->vel & 3u] * tbd_sq15(L->level)) >> 15;     /* (32-bit only: this runs on core 1) */
     v->g = (v->g * tbd_sq15(tbd_set.level)) >> 15;
-    if (tb_comp_force && h->lane == TBD_KICK) v->g = (v->g * (int32_t)TBR_KFL[tbr_kfl & 3u][0]) >> 12;   /* v2.2.7 RADIO: the song's kick level (+1 / +2 dB) */
+    if (tb_comp_force && h->lane == TBD_KICK) v->g = (v->g * (int32_t)(tbr_mixv[TBR_MX_KICK] ? TBR_KFL[0][0] : TBR_KFL[tbr_kfl & 3u][0])) >> 12;   /* v2.2.7 RADIO: the song's kick level (+1 / +2 dB); v2.2.8 a RADIO MIX KICK: +1 dB */
     v->gq = v->g;
     v->on = 1; v->lane = h->lane;
     if (h->lane == TBD_CH && tbd_v[TBD_OH].on) { tbd_v[TBD_OH].choke = 1; tbd_v[TBD_OH].k = 45875u; }   /* the closed hat cuts the open one (2 ms) */
@@ -615,6 +630,7 @@ static const int16_t TBR_PST[8] = {1454, 2304, 2304, 2304, 2304, 2304, 1631, 230
 #define TBC_CEIL 26800                           /* the 303 side's ceiling with COMP on (-1.74 dBFS sample peak: about -1.2 dBTP measured) */
 #endif
 static int16_t tbc_extra;                        /* subtracted from TBC_CEIL; RADIO sets TBC_RADIO_HEAD for the show, 0 otherwise */
+static int32_t tbr_mxh;                          /* v2.2.8 RADIO MIX: more head while DRUMS / 303 / PAD are boosted (0 at 64 and below; up to 1500 = -0.6 dB at +6 dB), glided 32 a block; 0 outside RADIO */
 /* the whole drum bus for one half: the voices, hit by hit at their offsets, then DRIVE. Runs on core 1 (or core 0
  * when core 1 is off / late). Scored on its own line (ds-tools/ref_score_tb303.py drums_mix). */
 __attribute__((noinline)) static void drums_mix(int32_t *bus, uint32_t n)
@@ -640,9 +656,12 @@ __attribute__((noinline)) static void drums_mix(int32_t *bus, uint32_t n)
         }
     }
     if (tb_comp_force) {                         /* v2.2.7 RADIO: +6 dB, then the DRIVE curve scaled to the ceiling (peak c, K = 1.5 c) */
-        int32_t K = (TBC_CEIL - (int32_t)tbc_extra) * 3 / 2, kq = (int32_t)(1073741824u / (uint32_t)K);
+        int32_t K = (TBC_CEIL - (int32_t)tbc_extra - tbr_mxh) * 3 / 2, kq = (int32_t)(1073741824u / (uint32_t)K);
+        tbr_rbeg(&tbr_rdr, (TBR_DG * (int32_t)TBR_MXG[tbr_mixv[TBR_MX_DR] & 127u]) >> 12, n);   /* v2.2.8 RADIO MIX DRUMS, before the ceiling (64: TBR_DG) */
         for (l = 0; l < n; l++) {
-            int32_t x = (bus[l] * TBR_DG) >> 12, a, a3;
+            int32_t g = tbr_rdr.acc >> 8, x, a, a3;
+            tbr_rdr.acc += tbr_rdr.st;
+            x = g <= TBR_DG ? (bus[l] * g) >> 12 : ((bus[l] >> 1) * g) >> 11;   /* (a boost: one bit down first, no overflow) */
             if (x > K) x = K;
             if (x < -K) x = -K;
             a = (x * kq) >> 15; a3 = (((a * a) >> 15) * a) >> 15;      /* Q15 of K: a - a^3 / 3 */
@@ -731,7 +750,7 @@ __attribute__((noinline)) static int32_t tbc_curve(int32_t pe)   /* Q15 gain for
 /* COMP on: what is left of the ceiling after the drums goes to the 303 (and pad / FX): a soft knee, then a hold. The drums are never touched (d is added after). */
 static inline __attribute__((always_inline)) int32_t tbc_cap(int32_t x, int32_t d)
 {
-    int32_t c = TBC_CEIL - (int32_t)tbc_extra, u = c - d, l = -c - d, t;
+    int32_t c = TBC_CEIL - (int32_t)tbc_extra - tbr_mxh, u = c - d, l = -c - d, t;
     if (x > u - TBC_KNEE) { t = x - (u - TBC_KNEE); x = t >= 2 * TBC_KNEE ? u : x - ((t * t) >> 13); }
     else if (x < l + TBC_KNEE) { t = (l + TBC_KNEE) - x; x = t >= 2 * TBC_KNEE ? l : x + ((t * t) >> 13); }
     return x;
@@ -739,6 +758,7 @@ static inline __attribute__((always_inline)) int32_t tbc_cap(int32_t x, int32_t 
 __attribute__((noinline)) static void tb_comp(int32_t *out, uint32_t n, int ride)
 {
     uint32_t i;
+    if (ride) tbr_rbeg(&tbr_r303, (TBR_T303 * (int32_t)TBR_MXG[tbr_mixv[TBR_MX_303] & 127u]) >> 12, n);   /* v2.2.8 (64: TBR_T303) */
     for (i = 0; i < n; i++) {
         int32_t x = out[2u * i], a, gt;
         if (ride) x = (int32_t)(((int64_t)x * tbc_s.gl) >> 12);
@@ -749,7 +769,7 @@ __attribute__((noinline)) static void tb_comp(int32_t *out, uint32_t n, int ride
         gt = (int32_t)tbc_s.k;
         if (gt < tbc_s.g) tbc_s.g -= (tbc_s.g - gt) >> 7; else tbc_s.g += ((gt - tbc_s.g) >> 12) + (tbc_s.g < gt);
         out[2u * i] = (int32_t)(((int64_t)x * tbc_s.g) >> 15);
-        if (ride) out[2u * i] = (out[2u * i] * TBR_T303) >> 12;   /* v2.2.7 RADIO: the 303 -4 dB after the comp (the follower and the ride above saw the untrimmed 303) */
+        if (ride) { out[2u * i] = (out[2u * i] * (tbr_r303.acc >> 8)) >> 12; tbr_r303.acc += tbr_r303.st; }   /* v2.2.7 RADIO: the 303 -4 dB after the comp (the follower and the ride above saw the untrimmed 303); v2.2.8 x RADIO MIX 303 */
         tbc_s.m += ((a << 8) - tbc_s.m) >> 15;
         if ((i & 255u) == 255u) {                /* 5.8 ms: the ride */
             int32_t m = tbc_s.m >> 8, tg = 4096;
@@ -770,12 +790,20 @@ static int tb_padonly;
 __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, uint32_t n, int drums, int pads)
 {
     uint32_t i, h = 0, s = 0;
-    int32_t depth = (int32_t)tbd_set.duck * 200, glen = (int32_t)(tbc_step_q8() >> 9);   /* DUCK up to -12 dB; half a 16th */
+    int32_t depth = (tb_comp_force && !tbr_mixv[TBR_MX_DR]) ? 0 : (int32_t)tbd_set.duck * 200, glen = (int32_t)(tbc_step_q8() >> 9);   /* DUCK up to -12 dB; half a 16th */
     int fx = tbd_set.duck || tbd_set.gate || tbx.duck || tbx.gate != 0;
     uint32_t pv = tbd_set.pduck, pj = pv >> 5;
     int32_t pdr = pads && pv ? TBX_PD[pj] + (((int32_t)TBX_PD[pj + 1u] - TBX_PD[pj]) * (int32_t)(pv & 31u) >> 5) : 0;   /* PAD DUCK depth */
     int cmp = tbfx_set.comp || tb_comp_force || tbc_s.g < 32767 || tbc_s.gl != 4096;   /* v2.2 COMP: the 303 compressor (RADIO: always, + its ride) */
     int32_t pst = TBR_PST[tbp_ps & 7u];              /* v2.2.7 RADIO: the pad's trim for the song's play style */
+    if (tb_comp_force) {                             /* v2.2.8: a boost clips harder (more true-peak overshoot): lower the ceiling with the largest boost */
+        int32_t m = tbr_mixv[TBR_MX_DR], t;
+        if (tbr_mixv[TBR_MX_303] > m) m = tbr_mixv[TBR_MX_303];
+        if (tbr_mixv[TBR_MX_PAD] > m) m = tbr_mixv[TBR_MX_PAD];
+        t = m > 64 ? 1500 * (m - 64) / 63 - tbr_mxh : -tbr_mxh;
+        tbr_mxh += t > 32 ? 32 : t < -32 ? -32 : t;
+    } else tbr_mxh = 0;
+    if (tb_comp_force) tbr_rbeg(&tbr_rpad, TBR_MXG[tbr_mixv[TBR_MX_PAD] & 127u], n);   /* v2.2.8 RADIO MIX PAD, after the style's trim (64: 4096, not applied) */
     if (!pdr) tbx.pe = 0;
     tbfx_block(n);                                   /* v2.0: coefficients on change, tails, the delay time */
     if (tbeq_on) tbeq_run(out, n);                   /* v2.0: the 303 EQ, right after the voice (flat: not run) */
@@ -809,7 +837,12 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
             int32_t p = 0;
             if (pads) {                                  /* v1.7: pad bus; v2.2: under the kick as deep as the 303, and PAD DUCK */
                 p = tbp_bus[i];
-                if (tb_comp_force) p = (p * pst) >> 12;   /* v2.2.7 RADIO: the pad -3 dB and the play style's trim (behind the 303) */
+                if (tb_comp_force) {                     /* v2.2.7 RADIO: the pad -3 dB and the play style's trim (behind the 303) */
+                    int32_t gp = tbr_rpad.acc >> 8;
+                    tbr_rpad.acc += tbr_rpad.st;
+                    p = (p * pst) >> 12;
+                    if (gp != 4096) p = (p * gp) >> 12;   /* v2.2.8 RADIO MIX PAD */
+                }
                 if (tbx.duck) p = (p * (32767 - tbx.duck)) >> 15;
                 if (pdr) {
                     int32_t a = (o < 0 ? -o : o) << 8, f;

@@ -966,6 +966,7 @@ static void tbr_stop(void)                       /* hand back: the music plays o
 {
     uint32_t l;
     tbr.on = 0; tbr.fill = 0; tbr.hand = 32; tbrv.on = 0; tbr.rest = 1;
+    tbr_mix = 0;                                         /* v2.2.8: RADIO MIX closes (the levels are stored after the hand-back) */
     tbr.pst = 0; tbr.pj = 0; tbp_dip = 0;                  /* v2.2.3: a pad crossfade in progress ends (the pad comes back) */
     tbp_calm = 0; tbp_live = 0; tbp_sty = 0; tbp_ps = 0;              /* v2.2.4: the pad as LIVE / GHOST have it; a pad faded out by the plan is GHOST OFF */
     if (tbp_gate) { tbp_gate = 0; if (tbp_set.on) tbp_toggle(); }
@@ -996,6 +997,7 @@ __attribute__((noinline, minsize)) static void tbr_start(uint32_t seed)
     tbr.os = ui_sec; tbr.op = ui_page; ui_rec = 0; ui_drec = 0; ui_save_armed_until = fm1_ms;
     if (ui_sec != SEC_LIVE) { tbl.sec0 = ui_sec; tbl.pg0 = ui_page; ui_sec = SEC_LIVE; }   /* (GLO's LIVE leaves to the same place) */
     tbl_end(); ui_page = PG_LIVE_A; tbrv.on = 1; ui_unsaved = 1; ui_dirty |= 7;
+    tbr_mix = 0;                                         /* v2.2.8: RADIO opens on the robot (FX: RADIO MIX) */
 #ifdef DINGHY_HOST
     if (!tbr_log && getenv("RADIO_LOG")) tbr_log = fopen(getenv("RADIO_LOG"), "w");
 #endif
@@ -1048,6 +1050,11 @@ __attribute__((noinline, minsize)) static void tbr_service(void)
 #endif
     }
     if (tbr.xs) { if (!tbs.running || !tbr.on) tbr.xs = 2; tbr_xglide(); }   /* v2.2 excursion glide (also out after a stop) */
+    if (tbr_mixdirty && !tbr.on && (!tbr.hand || !tbs.running)) {   /* v2.2.8: RADIO MIX is stored once the 2-bar hand-back is over (never while RADIO plays) */
+        int r = tb_save_mix();
+        tbr_mixdirty = 0;
+        ui_message(r == 0 ? "RADIO MIX STORED" : r > 0 ? "SAVE TO KEEP THE MIX" : "MIX STORE FAILED");
+    }
     tbr_padsm();
     tbrv.seq++; __asm__ volatile("" ::: "memory");           /* (the visualizer snapshot: odd while written) */
     tbrv.inten = tbr.inten; tbrv.skip = tbr.skip; tbrv.sec = tbr.sec; tbrv.energy = tbr.energy; tbrv.genre = tbr.genre; tbrv.df = tbr.df;
@@ -1323,6 +1330,15 @@ static int tbr_knob(int k, int32_t e)                    /* K1 (SMK K5) INTENSIT
 {
     static char m[28] V22_BSS;
     if (!tbr.on) return 0;
+    if (tbr_mix) {                                       /* v2.2.8 RADIO MIX: DRUMS, 303, PAD (0 mute, 1..127 = -24..+6 dB, 64 = 0 dB), KICK DRIVE (0 AUTO) */
+        static const char *const NM[4] = {"DRUMS ", "303 ", "PAD ", "KICK "};
+        int v = (int)tbr_mixv[k & 3] + (int)tba_accel(&knob_acc[k & 3], e, 127, fm1_ms);
+        v = v < 0 ? 0 : v > 127 ? 127 : v;
+        if (v != (int)tbr_mixv[k & 3]) { tbr_mixv[k & 3] = (uint8_t)v; tbr_mixdirty = 1; }
+        s_cpy(m, NM[k & 3]); tbr_mixt(m + s_len(m), (uint32_t)(k & 3), (uint32_t)v, 0); ui_message(m);
+        ui_dirty |= 2;
+        return 1;
+    }
     if (!k) {
         int v = (int)tbr.inten + (int)tba_accel(&knob_acc[0], e, 127, fm1_ms);
         tbr.inten = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
@@ -1372,7 +1388,9 @@ static int tbr_oct(uint32_t b)
 __attribute__((noinline, minsize)) static int tbr_title(char *b)          /* "RADIO 3 DROP 5/16" */
 {
     if (!tbr.on) return 0;
-    s_cpy(b, "RADIO "); u2s(b + s_len(b), tbr.track); s_cat(b, " "); s_cat(b, TBR_SEC_NAME[tbr.sec]); s_cat(b, " ");
+    if (tbr_mix) s_cpy(b, "RADIO MIX ");                 /* v2.2.8: "RADIO MIX DROP 5/16" (the track number gives way) */
+    else { s_cpy(b, "RADIO "); u2s(b + s_len(b), tbr.track); s_cat(b, " "); }
+    s_cat(b, TBR_SEC_NAME[tbr.sec]); s_cat(b, " ");
     u2s(b + s_len(b), tbr.bar - tbr.sbar + 1); s_cat(b, "/"); u2s(b + s_len(b), tbr.slen);
     return 1;
 }

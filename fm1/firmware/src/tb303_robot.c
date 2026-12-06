@@ -621,7 +621,7 @@ static int rb_draw(void)
 {
     uint32_t b = 0, c = 0;
     if (ui_page != rba.pg || ui_sec != rba.sec) { rba.pg = ui_page; rba.sec = ui_sec; rba.yield = fm1_ms + 4000u; }   /* the user's page: LARGE for 4 s */
-    if (!tbrv.on || (int32_t)(rba.yield - fm1_ms) > 0) { if (rba.on) rb_leave(); return 0; }
+    if (!tbrv.on || tbr_mix || (int32_t)(rba.yield - fm1_ms) > 0) { if (rba.on) rb_leave(); return 0; }   /* (v2.2.8: RADIO MIX is a LARGE page) */
     if (!rba.on) rb_enter();
     while (b < RB_MAXB && c < RB_MAXC) {
         if (rb.ci >= rb.nq) {

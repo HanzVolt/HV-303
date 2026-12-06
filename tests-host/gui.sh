@@ -11,7 +11,7 @@ NAMES_smk37="400:home 2300:devilfish-home 3600:devilfish-3-playing 4200:devilfis
 for b in fm1 smk37; do
   T=../$b
   if [ $b = smk37 ]; then D="-DBOARD_SMK37=1"; NAMES=$NAMES_smk37; else D=""; NAMES=$NAMES_fm1; fi
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.7-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o ${TMPDIR:-/workspace/hv303-src-v226/tmp-work}/tb303_gui_$b $T/firmware/src/volt.c
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.8-3030\" $D -I$T/firmware/hal -I$T/firmware/src -I$T/firmware/gen -o ${TMPDIR:-/workspace/hv303-src-v226/tmp-work}/tb303_gui_$b $T/firmware/src/volt.c
   rm -f /tmp/gui_st.bin; HOST_STORE=/tmp/gui_st.bin ${TMPDIR:-/workspace/hv303-src-v226/tmp-work}/tb303_gui_$b "$OUT/$b" gui22_$b.txt > "$OUT/$b-gui.log"
   for nm in $NAMES; do
     t=${nm%%:*}; n=${nm#*:}

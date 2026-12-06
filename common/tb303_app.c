@@ -178,7 +178,8 @@ _Static_assert(PG_GEN1 == PG_PANEL_A + 5 && PG_STEP == PG_GEN1 + 3 && PG_DRUMS =
 #ifdef DINGHY_HOST
 static void tb_padcfg(const char *tag);
 #endif
-#define TB_SAVE_VER 8u                           /* v2.1: the ver 7 layout with the GHOST record in the pad's place + scene B at the end */
+#define TB_SAVE_VER 9u                           /* v2.2.8: the ver 8 record + RADIO MIX (4 B at the end) */
+#define TB_SAVE_VER8 8u                          /* v2.1: the ver 7 layout with the GHOST record in the pad's place + scene B at the end */
 #define TB_SAVE_VER7 7u                          /* v2.0: the ver 6 record + tbfx_set (delay, reverb, EQ; a ver 6 save loads them at their defaults = v1.9 sound) */
 #define TB_SAVE_VER6 6u
 #define TB_SAVE_VER5 5u
@@ -275,7 +276,9 @@ typedef struct {
     uint16_t pseed[16];
     tbfx_set_t fx;                               /* v2.0: delay, reverb, 303 EQ (20 B) */
     tbp_set_t padb;                              /* v2.1: GHOST scene B (ver 7 ends before it) */
+    uint8_t rmix[4];                             /* v2.2.8 RADIO MIX: DRUMS, 303, PAD (64 = 0 dB), KICK (0 = AUTO) (ver 8 ends before it) */
 } tb_save_t;
+_Static_assert(__builtin_offsetof(tb_save_t, rmix) == 1800u && sizeof(tb_save_t) == 1804u, "v2.2.8: ver 9 = the 1800 B ver 8 record + 4 B");
 _Static_assert(sizeof(tbfx_set_t) == 20u && TBX_NONE < 255 && __builtin_offsetof(tb_save_t, pad) == __builtin_offsetof(tb_save_v6_t, pad), "v2.0: the ver 7 FX record is 20 B; param ids are bytes");
 _Static_assert(TBK_BASS == TBK_N_V1 && TBK_N == TBK_N_V1 + 1u, "v1 -> v2 migration: BASS is the one new knob, last");
 
@@ -331,6 +334,7 @@ static struct { uint8_t sec0, pg0, thr, ease, frz, glo_dn, sv[3], set[3]; uint32
  * the section (sec: INTRO BUILD DROP BREAK OUTRO); cnt: the 16th counter (tbd.cnt); df: the model RADIO plays. */
 typedef struct { volatile uint8_t seq; uint8_t on, inten, skip, sec, energy, genre, df; uint16_t bar, sbar, slen, cnt; } tbr_vis_t;
 static tbr_vis_t tbrv V22_BSS;
+static uint8_t tbr_mix V22_BSS, tbr_mixdirty V22_BSS;   /* v2.2.8 RADIO MIX: the page is up (FX in RADIO); a level changed since it was stored */
 #ifndef TB_ROBOT
 #define TB_ROBOT 1                               /* v2.2 robot DJ: RADIO's screen, both boards (-DTB_ROBOT=0 builds without it) */
 #endif
@@ -984,6 +988,16 @@ __attribute__((noinline, minsize)) static void sk_build(void)
         }
     } else sk_low.keyled = (uint16_t)(1u << SK_WHITE_SEMI[ui_edit_pat() & 7u]);
 }
+/* v2.2.8 RADIO MIX: a level as text: "MUTE", "-3", "+0" (64), "+6"; db: " DB" after it. KICK: "AUTO" or 1..127 */
+__attribute__((noinline, minsize)) static void tbr_mixt(char *b, uint32_t i, uint32_t v, int db)
+{
+    int t;
+    if (!v) { s_cpy(b, i == TBR_MX_KICK ? "AUTO" : "MUTE"); return; }
+    if (i == TBR_MX_KICK) { u2s(b, (int)v); return; }
+    t = v <= 64u ? (240 * (64 - (int)v) + 31) / 63 : (60 * ((int)v - 64) + 31) / 63;   /* tenths of a dB */
+    b[0] = v < 64u ? '-' : '+'; u2s(b + 1, (t + 5) / 10);
+    if (db) s_cat(b, " DB");
+}
 #include "tb303_large.c"         /* v1.6: the LARGE skin */
 #if BOARD_SMK37
 __attribute__((minsize)) static void pads_update(void)       /* SMK-37 pads: the 16 steps, as before */
@@ -1093,18 +1107,29 @@ __attribute__((minsize)) static int tb_load_drums(void)                  /* v2: 
     tbd.reload = 1;
     return 0;
 }
+static const uint8_t TBR_MIXDEF[4] = {64, 64, 64, 0};
 __attribute__((minsize)) static int tb_load(void)
 {
+    static uint8_t mixok;
+    uint32_t mi;
     tbfx_defaults();                            /* v2.0: every older record loads with delay, reverb and EQ off */
     {
         tb_save_v3_t v3;
         uint32_t old = 0;                       /* v2.0 / v2.1: ver 6 and ver 7 records are the front of ver 8: read them into tb_sv */
-        if ((blob_load(TB_BLOB, &tb_sv, sizeof tb_sv) == 0 && tb_sv.ver == TB_SAVE_VER) ||
+        mixok = 0;
+        if ((blob_load(TB_BLOB, &tb_sv, sizeof tb_sv) == 0 && tb_sv.ver == TB_SAVE_VER && (mixok = 1u) != 0u) ||
+            (blob_load(TB_BLOB, &tb_sv, __builtin_offsetof(tb_save_t, rmix)) == 0 && tb_sv.ver == TB_SAVE_VER8 && (old = 8u) != 0u) ||   /* v2.2.8: ver 8 = ver 9 without RADIO MIX */
             (blob_load(TB_BLOB, &tb_sv, __builtin_offsetof(tb_save_t, padb)) == 0 && tb_sv.ver == TB_SAVE_VER7 && (old = 7u) != 0u) ||
             (blob_load(TB_BLOB, &tb_sv, sizeof(tb_save_v6_t)) == 0 && tb_sv.ver == TB_SAVE_VER6 && (old = 6u) != 0u)) {
             if (old != 6u) { tbfx_set = tb_sv.fx; tbfx_clamp(); }   /* (a v1.9 save: delay, reverb, EQ stay at their defaults, off) */
             tb_load_drums();
-            if (old) {                          /* v2.1: the v1.9 SCENES record -> GHOST (tbp_from6); a pad-off save stays off */
+            if (old == 8u) {
+#ifdef DINGHY_HOST
+                printf("save: v2.2.7 record (ver 8, %u B) migrated to ver %u (%u B), RADIO MIX at its defaults\n", (unsigned)__builtin_offsetof(tb_save_t, rmix), (unsigned)TB_SAVE_VER, (unsigned)sizeof tb_sv);
+#endif
+                tb_sv.ver = TB_SAVE_VER;
+            }
+            if (old == 6u || old == 7u) {       /* v2.1: the v1.9 SCENES record -> GHOST (tbp_from6); a pad-off save stays off */
                 tbp_set6_t o;
                 memcpy(&o, &tb_sv.pad, sizeof o);
                 tbp_defaults();
@@ -1200,7 +1225,28 @@ __attribute__((minsize)) static int tb_load(void)
     tb_evo_auto = tb_sv.evo_auto > 3u ? 0u : tb_sv.evo_auto;
     tb_evo_pad = tb_sv.evo_pad & 1u;
     tb_evo_have_undo = 0; tb_evo_ready = 0; tb_evo_applied = 0; tb_evo_wraps = 0;
+    for (mi = 0; mi < 4u; mi++) tbr_mixv[mi] = mixok && tb_sv.rmix[mi] <= 127u ? tb_sv.rmix[mi] : TBR_MIXDEF[mi];   /* v2.2.8 (an older record: 64 64 64 AUTO) */
+#ifdef DINGHY_HOST
+    printf("load: RADIO MIX %u %u %u %u\n", (unsigned)tbr_mixv[0], (unsigned)tbr_mixv[1], (unsigned)tbr_mixv[2], (unsigned)tbr_mixv[3]);
+#endif
     return 0;
+}
+__attribute__((noinline, minsize)) static int tb_blob_write(void)   /* tb_sv -> blob 2, the output silent while flash is written */
+{
+    int r;
+#ifndef DINGHY_HOST
+    {   /* silence first (out_mute.h), as P-Vox does around a flash write */
+        uint32_t t0 = fm1_ms;
+        out_mute_req = 1u;
+        while (out_mute_g != 0 && fm1_ms - t0 < 20u) fm1_wdt_feed();
+    }
+#endif
+    fm1_wdt_feed();
+    r = blob_save(TB_BLOB, &tb_sv, sizeof tb_sv);
+#ifndef DINGHY_HOST
+    out_mute_req = 0u;
+#endif
+    return r;
 }
 __attribute__((minsize)) static int tb_save(void)
 {
@@ -1222,25 +1268,29 @@ __attribute__((minsize)) static int tb_save(void)
     memcpy(tb_sv.pseed, tbp_pseed, sizeof tbp_pseed);
     tb_sv.evo = tb_evo_on; tb_sv.evo_notes = tb_evo_notes; tb_sv.evo_auto = tb_evo_auto; tb_sv.evo_pad = tb_evo_pad;
     tb_sv.fx = tbfx_set;
+    memcpy(tb_sv.rmix, tbr_mixv, sizeof tb_sv.rmix);   /* v2.2.8 */
 #ifdef DINGHY_HOST
     tb_padcfg("save");
     tbfx_cfg("save");
     printf("save: ver %u %u B evo %u notes %u auto %u\n", (unsigned)tb_sv.ver, (unsigned)sizeof tb_sv, (unsigned)tb_sv.evo, (unsigned)tb_sv.evo_notes, (unsigned)tb_sv.evo_auto);
     printf("save knobs: CUTOFF %u RESONANCE %u ENVMOD %u DECAY %u\n", (unsigned)kn[TBK_CUTOFF], (unsigned)kn[TBK_RESO], (unsigned)kn[TBK_ENVMOD], (unsigned)kn[TBK_DECAY]);   /* host only (v22_checks: the RADIO hand-back keeps the user's knob) */
 #endif
-#ifndef DINGHY_HOST
-    {   /* silence first (out_mute.h), as P-Vox does around a flash write */
-        uint32_t t0 = fm1_ms;
-        out_mute_req = 1u;
-        while (out_mute_g != 0 && fm1_ms - t0 < 20u) fm1_wdt_feed();
-    }
-#endif
-    fm1_wdt_feed();
-    r = blob_save(TB_BLOB, &tb_sv, sizeof tb_sv);
-#ifndef DINGHY_HOST
-    out_mute_req = 0u;
-#endif
+    r = tb_blob_write();
+    if (r == 0) tbr_mixdirty = 0;
     return r;
+}
+/* v2.2.8: RADIO MIX alone, after RADIO's 2-bar hand-back (tb303_radio.c; never while RADIO plays): the stored record (ver 9, or the ver 8 it extends) with only
+ * its 4 RADIO MIX bytes new; the patterns and knobs in flash stay as they were saved. 1: no ver 8 / 9 record (the next SAVE keeps the mix). */
+__attribute__((minsize)) static int tb_save_mix(void)
+{
+    if (blob_load(TB_BLOB, &tb_sv, sizeof tb_sv) == 0 && tb_sv.ver == TB_SAVE_VER) {}
+    else if (blob_load(TB_BLOB, &tb_sv, __builtin_offsetof(tb_save_t, rmix)) == 0 && tb_sv.ver == TB_SAVE_VER8) tb_sv.ver = TB_SAVE_VER;
+    else return 1;
+    memcpy(tb_sv.rmix, tbr_mixv, sizeof tb_sv.rmix);
+#ifdef DINGHY_HOST
+    printf("save: RADIO MIX %u %u %u %u (ver %u %u B, the rest as stored)\n", (unsigned)tbr_mixv[0], (unsigned)tbr_mixv[1], (unsigned)tbr_mixv[2], (unsigned)tbr_mixv[3], (unsigned)tb_sv.ver, (unsigned)sizeof tb_sv);
+#endif
+    return tb_blob_write();
 }
 _Static_assert(sizeof(tb_save_t) <= 4096u - 12u, "save fits one blob");
 
@@ -1750,7 +1800,7 @@ __attribute__((minsize)) static void leds(void)
     if (ui_sec == SEC_LIVE) {                   /* v2.2 LIVE: lit = playing; FX = a throw; SEQ = a break / build; LFO = layer B; GLO blinks (RADIO: fast) */
         fm1_led_key(BTN_HOME, !(tbl_mute & 1u));
         fm1_led_key(BTN_ARP, !(tbl_mute & 4u) && tbp_set.on);
-        fm1_led_key(BTN_FX, tbl.thr);
+        fm1_led_key(BTN_FX, tbl.thr || tbr_mix);   /* (v2.2.8: lit while RADIO MIX is up) */
         fm1_led_key(BTN_SEQ, tbd.brk != 0 || tbrv.skip);
         fm1_led_key(BTN_LFO, ui_page == PG_LIVE_B);
         fm1_led_key(BTN_ENV, 0);

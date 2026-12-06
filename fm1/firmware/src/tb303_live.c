@@ -79,8 +79,9 @@ __attribute__((minsize)) static uint32_t tbl_buttons(uint32_t b, uint32_t rel)
 #if BOARD_SMK37
     take |= 1u << BTN_KNOB_BANK;
 #endif
-    if (tbrv.on) {                                /* RADIO: only SEQ (SKIP) acts; the rest says how to stop */
+    if (tbrv.on) {                                /* RADIO: only SEQ (SKIP) and FX (v2.2.8: RADIO MIX on / off) act; the rest says how to stop */
         if (b & (1u << BTN_SEQ)) tbr_skip();
+        else if (b & (1u << BTN_FX)) { tbr_mix ^= 1u; ui_message(tbr_mix ? "RADIO MIX: FX = BACK" : "RADIO"); ui_dirty |= 7; }
         else if (b & take) ui_message("RADIO: OCT- OCT+ = STOP");
         return take;
     }

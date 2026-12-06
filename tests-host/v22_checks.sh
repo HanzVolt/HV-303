@@ -20,6 +20,8 @@
 #  13. v2.2.7 RADIO pad play styles (the v2.2.2 pad engine and voice, 8 styles from the genre bags, EARLY 15..45 %, each style shaped as designed, no pad-free
 #     plan, the pad behind the 303 per style, the 303 never over the drums): v22/pads.py.
 #  16. v2.2.7 KICK DRIVE (DRUMS 3/8 K4; 0 = v2.2.7 bit for bit; saved) and RADIO's per-song kick (4 flavors, never twice in a row, genre weights): v22/kick.py.
+#  17. v2.2.8 RADIO MIX (FX while RADIO plays: DRUMS / 303 / PAD 0 = mute .. 64 = 0 dB .. 127 = +6 dB, KICK DRIVE 0 = AUTO; untouched = v2.2.7 sample for sample; mutes exact,
+#     ramped; +6 dB within the ceilings; stored ver 9 only after the hand-back, never while RADIO plays; v2.2.7 saves migrate): v22/mix.py.
 #  7. page titles <= 23 characters and the LARGE layout fits (TB_TITLE_CHECK, TB_FIT_CHECK).
 #  9. the robot DJ (RADIO visualizer, both boards; v2.2.4 pose frames: each pose his picture plus its sprite exactly, crossfaded whole-pose moves on 16ths,
 #     knob poses and home held >= 2 beats, knob poses follow the knob RADIO turns) and the lossless kit (sample for sample the shared kit): v22/robot.py.
@@ -36,11 +38,12 @@ bad() { echo "FAIL $*"; fail=1; }
 if [ -n "$V211_SRC" ]; then cp -r $V211_SRC/. $W/base/; else git -C $REPO archive da29b6e | tar -x -C $W/base; fi
 git -C $REPO archive 5560d26 | tar -x -C $W/base22   # the v2.2 release commit: COMP OFF must sound exactly like it
 mkdir -p $W/base227; git -C $REPO archive 2e33694 | tar -x -C $W/base227   # v2.2.7 drum mix, before G2: KICK DRIVE 0 must sound exactly like it
+mkdir -p $W/base228; git -C $REPO archive cd85698 | tar -x -C $W/base228   # v2.2.7 as released: RADIO MIX untouched must sound exactly like it
 for b in fm1 smk37; do mkdir -p $W/tree/$b; cp -r $REPO/$b/firmware $REPO/$b/tests $W/tree/$b/; done
 (cd $W && python3 $REPO/tools/agc/tap_patch.py)          # taps (TAP303 / TAPMIX) and TB_KN / TB_BASSON / TB_DRUMS in a scratch copy only
 hb() {   # hb <tree> <board> <out> [cflags]
   R=$1; bd=$2; O=$3; shift 3; D=""; [ $bd = smk37 ] && D="-DBOARD_SMK37=1"
-  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.7-3030\" $D "$@" -I$R/$bd/firmware/hal -I$R/$bd/firmware/src -I$R/$bd/firmware/gen -o $O $R/$bd/firmware/src/volt.c -lm
+  cc -O2 -w -DDINGHY_HOST -DAPP_VER=\"2.2.8-3030\" $D "$@" -I$R/$bd/firmware/hal -I$R/$bd/firmware/src -I$R/$bd/firmware/gen -o $O $R/$bd/firmware/src/volt.c -lm
 }
 for b in fm1 smk37; do
   hb $W/base $b $W/v211_$b
@@ -51,6 +54,7 @@ for b in fm1 smk37; do
   hb $REPO $b $W/f_$b                          # as shipped (title / fit checks)
   hb $W/base22 $b $W/b22_$b                    # v2.2 (5560d26), for the COMP OFF = v2.2 comparison
   hb $W/base227 $b $W/b227_$b                  # v2.2.7 (2e33694): clean kick, for the KICK DRIVE 0 = v2.2.7 comparison
+  hb $W/base228 $b $W/b228_$b                  # v2.2.7 as released (cd85698): RADIO MIX untouched = v2.2.7, and its ver 8 saves
 done
 
 # ---- 1. translated-navigation equivalence against v2.1.1
@@ -79,6 +83,8 @@ python3 v22/goa.py $W $REPO || fail=1
 python3 v22/genre.py $W $REPO || fail=1
 # ---- 16. v2.2.7: KICK DRIVE and RADIO's per-song kick
 python3 v22/kick.py $W $REPO || fail=1
+# ---- 17. v2.2.8: RADIO MIX (FX in RADIO: DRUMS / 303 / PAD / KICK DRIVE, saved after the hand-back)
+python3 v22/mix.py $W $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt

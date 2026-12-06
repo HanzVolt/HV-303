@@ -667,6 +667,14 @@ __attribute__((noinline, minsize)) static void lg_build(void)
         c[3].led = (uint8_t)(k >= 0 && (q & TBP_SLD) ? LGL_RED_ON : LGL_RED_OFF);
         sk_cpy(c[2].val, k < 0 ? "-" : (q & TBP_ACC) ? "ON" : "OFF", 16);
         sk_cpy(c[3].val, k < 0 ? "-" : (q & TBP_SLD) ? "ON" : "OFF", 16);
+    } else if (tbrv.on && tbr_mix) {            /* v2.2.8 RADIO MIX (FX in RADIO): DRUMS, 303, PAD, KICK DRIVE */
+        static const char *const NM[4] = {"DRUMS", "303", "PAD", "KICK DRIVE"};
+        for (i = 0; i < 4; i++) {
+            lg_cell_t *c = &lg_c.c[i];
+            c->kind = LGK_KNOB; sk_cpy(c->lab, NM[i], 16);
+            c->ang = (int16_t)sk_angle(tbr_mixv[i], 0, 127);
+            tbr_mixt(b, (uint32_t)i, tbr_mixv[i], 1); sk_cpy(c->val, b, 16);
+        }
     } else
         for (i = 0; i < 4; i++) {
             lg_cell_t *c = &lg_c.c[i];
