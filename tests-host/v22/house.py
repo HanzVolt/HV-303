@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """v22_checks 12 (v2.2.3 HOUSE): RADIO's house structure. usage: house.py WORKDIR REPO. Binaries in WORKDIR: f_<board> (as shipped).
-A 60-minute RADIO render per board (RADIO_LOG, TB_RFLOG): fills only on the last bar of a 4-bar phrase or of a section, the tier matches the phrase
-(4 / 8 / 16 bars / the section's end), 14+ of the 16 fills used, never the same fill twice in a row, every planned fill is played by the drums in its bar,
-no fill bar has more than 8 snare hits, STAB AND STOP / ROLL INTO GAP are silent at their ends; the 303 rests only where HOUSE puts them (an intro's first 8 bars, a break's first half, a drop phrase's last beat; v2.2.6: no outro rest) and always comes back; the switch-ups happen (OCTAVE, BEAT OUT,
-SPARSE, SHORTEN, NEW RIFF); the same seed gives the same show."""
+A 60-minute RADIO render per board (RADIO_LOG, TB_RFLOG). v2.2.7 (Hans: fills only where a drop ends): a fill only on the last bar of a drop, from the
+section-end tier (KICK OUT BAR, TOMS BAR, STAB AND STOP, ROLL INTO GAP: all four used), never the same fill twice in a row, every planned fill is played by the
+drums in its bar, no fill bar has more than 8 snare hits, STAB AND STOP / ROLL INTO GAP are silent at their ends; the 303 rests only where HOUSE puts them (an
+intro's first 8 bars, a break's first half, a drop phrase's last beat; v2.2.6: no outro rest) or where the song's transition move takes it out (v2.2.7 DROPOUT /
+CUT / ECHO: the last bar of a build or a drop) and always comes back; the switch-ups happen (OCTAVE, BEAT OUT, SPARSE, NEW RIFF; SHORTEN when the song drew STUTTER); the same seed gives
+the same show."""
 import sys, os, subprocess, collections
 W = sys.argv[1]
 ok = True
@@ -50,17 +52,13 @@ for b in B:
         w = where(bar)
         if not w: bad.append((bar, 'no section')); continue
         sb, sn, n = w; p = bar - sb; L = p + 1
-        want = 3 if L == n else 2 if L % 16 == 0 else 1 if L % 8 == 0 else 0 if L % 4 == 0 else None
-        if want is None: bad.append((bar, sn, p, 'not a phrase end')); continue
-        if sn == 'BUILD': want = min(want, 1)
-        elif sn != 'DROP': want = 2 if want == 3 else min(want, 1)
-        if tier != want or FN.index(nm) // 4 != tier: bad.append((bar, sn, p, n, tier, want, nm))
-    chk(len(fills) >= 100 and not bad, f'{b} {MIN} min: {len(fills)} fills, each on the last bar of a 4-bar phrase or a section, the tier by the phrase ({bad[:3]})')
+        if sn != 'DROP' or L != n: bad.append((bar, sn, p, n, 'not the last bar of a drop')); continue
+        if tier != 3 or FN.index(nm) // 4 != 3: bad.append((bar, sn, p, n, tier, nm))
+    ndrop = sum(1 for _, nm, n in secs if nm == 'DROP')
+    chk(len(fills) >= 25 and not bad, f'{b} {MIN} min: {len(fills)} fills ({ndrop} drops), each on the last bar of a drop, from the section-end tier ({bad[:3]})')
     cnt = collections.Counter(n for _, _, n in fills)
-    chk(len(cnt) >= 14, f'{b} {len(cnt)} of the 16 fills used ({", ".join(f"{k} {cnt[k]}" for k in FN)})')
+    chk(set(cnt) == set(FN[12:]), f'{b} the four section-end fills used, no other ({", ".join(f"{k} {cnt[k]}" for k in FN if cnt[k])})')
     chk(all(fills[i][2] != fills[i - 1][2] for i in range(1, len(fills))), f'{b} never the same fill twice in a row')
-    tiers = collections.Counter(t for _, t, _ in fills)
-    chk(all(tiers[t] > 0 for t in range(4)), f'{b} fills of every size: last beat {tiers[0]}, one beat {tiers[1]}, half bar {tiers[2]}, section end {tiers[3]}')
     played = collections.defaultdict(list)
     for r in rf: played[r[0]].append(r)
     last = max(played) if played else 0
@@ -72,11 +70,15 @@ for b in B:
     chk(gapok, f'{b} STAB AND STOP and ROLL INTO GAP are silent at their ends')
     okr = []
     for bar, st, nm, p, n in rests:
-        okr.append((nm == 'INTRO' and p < 8) or (nm == 'BREAK' and p == 0) or (nm == 'DROP' and p % 8 == 7 and st >= 12) or nm == 'NEXT')   # v2.2.6: first 8 of the intro only; no outro rest
+        okr.append((nm == 'INTRO' and p < 8) or (nm == 'BREAK' and p == 0) or (nm == 'DROP' and p % 8 == 7 and st >= 12) or nm == 'NEXT'   # v2.2.6: first 8 of the intro only; no outro rest
+                   or (nm in ('BUILD', 'DROP') and p == n - 1))                                                                   # v2.2.7: the transition move's last bar
     chk(rests and all(okr) and backs >= len(rests) - 1, f'{b} the 303 rests only where HOUSE puts them ({len(rests)} rests, {backs} back; {[r for r, o in zip(rests, okr) if not o][:3]})')
     ev = collections.Counter(t.split()[0] if not t.startswith('SWITCH') else t for _, t in E)
     sw = {k: ev[k] for k in ('SWITCH OCTAVE', 'SWITCH BEAT OUT', 'SWITCH SPARSE', 'OCTAVE', 'SHORTEN', 'NEW')}
-    chk(all(sw.values()), f'{b} the 303 switch-ups happen: {sw}')
+    # SHORTEN only on the STUTTER track move (weight 1 of 17, never the last track's): a 60 min seed can miss it (this FM-1 seed: 0 STUTTER; SMK: 10 SHORTEN). When STUTTER is drawn, SHORTEN must fire.
+    nst = sum(1 for _, t in E if t.startswith('TMOVE 8') or 'STUTTER' in t)
+    chk(all(sw[k] for k in sw if k != 'SHORTEN'), f'{b} the 303 switch-ups happen: {sw}')
+    chk((nst == 0 and sw['SHORTEN'] == 0) or (nst > 0 and sw['SHORTEN'] > 0), f'{b} SHORTEN only on STUTTER tracks (STUTTER TMOVE {nst}, SHORTEN {sw["SHORTEN"]})')
     E2, rf2 = run(b, f'house2_{b}')
     chk(E2 == E and rf2 == rf, f'{b} the same seed gives the same show ({len(E2)} events again)')
 sys.exit(0 if ok else 1)

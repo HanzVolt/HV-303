@@ -1,94 +1,106 @@
 #!/usr/bin/env python3
-"""v22_checks 13 (v2.2.4 calm pad): RADIO's pad density, voices, register against the 303, and its pad-free moments. usage: pads.py WORKDIR REPO.
-Binaries in WORKDIR: f_<board> (as shipped; host PAD_LOG and RADIO_LOG). A 40-minute RADIO render per board: while the pad is in, chord changes
-<= 12 / min, LINE plucks <= 8 / min, PULSE stabs <= 20 / min, all pad onsets <= 40 / min; 3..5 voices (<= 4 on a drop); the lowest pad voice G3 (MIDI 55)
-or higher and the median voice over the 303's median note by a fifth or more; <= 45 % of the 303's notes with a pad voice within 2 semitones (unison or a
-second in the same octave); the pad out for 25..55 % of the show, in 15..45 % of the tracks for the whole track, its fades only on 8-bar phrase lines
-(a section's start or every 8 bars in it), never out in a break the 303 sits out; a K8 reroll while it is out brings it back (within 1 s) for the rest
-of the track (and the show otherwise goes on the same: the same sections)."""
-import sys, os, subprocess, statistics
+"""v22_checks 13 (v2.2.7 G2 pad; was the v2.2.4 calm pad): RADIO plays the v2.2.2 pad engine and voice, and every song draws a PAD PLAY STYLE from its genre's
+bag. usage: pads.py WORKDIR REPO. Binaries in WORKDIR: t_<board> (taps; host PAD_LOG and RADIO_LOG). A 60-minute RADIO show per board:
+ 1. every song logs one style (EARLY HELD SWELL DRONE STABS ANSWER ARP HUSH), never the same twice in a row, EARLY on 15..45 % of the songs (3 in its 10-slot
+    bag), at least 6 of the 8 styles in the hour; the same seed plays the same styles;
+ 2. the styles play as designed (from 8 s into the song, after the lanes settle): EARLY is v2.2.2's busy pad (plucks and stabs, the most onsets); HELD, SWELL,
+    DRONE and HUSH hold chords (no plucks, no stabs); DRONE one chord for 16 bars (<= 2.5 changes a minute) on 3 voices; HUSH 3 voices; HELD / SWELL 5..6;
+    STABS, ANSWER and ARP stab the chord on 4 voices, ARP the most (dotted 8ths); no LINE plucks outside EARLY; the lowest voice never under F2 (MIDI 41,
+    v2.2.2's own floor: the DRONE pedal stays over it);
+ 3. no v2.2.4 pad-free plan (no PAD OUT / IN fades): GHOST is on at every drop;
+ 4. the pad sits behind the 303 in every style (median short-term pad - 303 on the drops <= -5 LU, the v2.2.1 rule; EARLY <= -8 LU) and the 303 is never over the drums
+    (drums - 303 on the drops >= -2 LU in every genre)."""
+import sys, os, re, subprocess, statistics, collections, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ebu import series
 W = sys.argv[1]
 ok = True
 def chk(c, msg):
     global ok
     print(('PASS ' if c else 'FAIL ') + msg); ok = ok and bool(c)
-B = {'fm1': dict(OD=0, OU=1, GLO=7, PLAY=12, K8=5), 'smk37': dict(OD=4, OU=5, GLO=10, PLAY=16, K8=7)}
-MIN = int(os.environ.get('V22_PADS_MIN', '40'))
-def run(b, tag, extra=(), mins=MIN):
-    ev = [(300, f'btn {B[b]["PLAY"]}'), (2000, f'btndown {B[b]["GLO"]}'), (2600, f'btnup {B[b]["GLO"]}'), (3000, f'btn {B[b]["OD"]}'), (3200, f'btn {B[b]["OU"]}')] + list(extra) + [(mins * 60000, 'end')]
-    sc = f'{W}/o/{tag}.txt'; open(sc, 'w').write('\n'.join(f'{t} {e}' for t, e in sorted(ev)) + '\n')
+B = {'fm1': dict(OD=0, OU=1, GLO=7, PLAY=12), 'smk37': dict(OD=4, OU=5, GLO=10, PLAY=16)}
+MIN = int(os.environ.get('V22_PADS_MIN', '60'))
+GR = 8000                                                         # ms into a song before its style's lanes are judged
+def run(b, tag, mins, taps=True):
+    ev = [(300, f'btn {B[b]["PLAY"]}'), (2000, f'btndown {B[b]["GLO"]}'), (2600, f'btnup {B[b]["GLO"]}'), (3000, f'btn {B[b]["OD"]}'), (3200, f'btn {B[b]["OU"]}'), (mins * 60000, 'end')]
+    sc = f'{W}/o/{tag}.txt'; open(sc, 'w').write('\n'.join(f'{t} {e}' for t, e in ev) + '\n')
     e = dict(os.environ, HOST_STORE='', RADIO_LOG=f'{W}/o/{tag}.log', PAD_LOG=f'{W}/o/{tag}.plog')
-    subprocess.run([f'{W}/f_{b}', f'{W}/o/{tag}', sc], env=e, capture_output=True, check=True)
+    if taps: e.update(TAP303=f'{W}/o/{tag}.303', TAPPAD=f'{W}/o/{tag}.pad', TAPDRUM=f'{W}/o/{tag}.drum')
+    subprocess.run([f'{W}/t_{b}', f'{W}/o/{tag}', sc], env=e, capture_output=True, check=True)
     os.remove(f'{W}/o/{tag}.wav')
-    E = [(int(v[1]), int(v[2]), v[3:]) for v in (l.split() for l in open(f'{W}/o/{tag}.log') if l[0] == 'E')]
+    E = [(int(v[1]), ' '.join(v[3:])) for v in (l.split() for l in open(f'{W}/o/{tag}.log') if l[0] == 'E')]
     P = [l.split() for l in open(f'{W}/o/{tag}.plog')]
     return E, P
-def gate(E):                                                     # [(ms, out)] from RADIO ON
-    g = []
-    for ms, cnt, w in E:
-        if w[0] == 'RADIO' and w[1] == 'ON': g.append((ms, False))
-        if w[0] == 'PAD' and w[1] in ('OUT', 'IN'): g.append((ms, w[1] == 'OUT'))
-    return g
-def out_at(g, ms):
-    o = True
-    for t, v in g:
-        if t > ms: break
-        o = v
-    return o
 for b in B:
-    E, P = run(b, f'pads_{b}')
-    g = gate(E); t0 = g[0][0]; tend = E[-1][0]
-    secs = []; tracks = []
-    for ms, cnt, w in E:
-        if w[0] == 'SECTION': secs.append((ms, (cnt - 1) >> 4, w[1], int(w[3])))
-        if w[0] == 'TRACK': tracks.append(ms)
-    # the pad's time in, its events while in
-    inms = sum((g[i + 1][0] if i + 1 < len(g) else tend) - g[i][0] for i in range(len(g)) if not g[i][1])
-    inmin = inms / 60000
-    last = None; ch = L = Pn = 0; vo_all = []; lows = []; cur = None; notes = []; bad_v = []
-    secat = lambda ms: next((s for s in reversed(secs) if s[0] <= ms), None)
-    for v in P:
-        ms = int(v[0])
-        if ms < t0: continue
-        if v[1] == 'C':
-            nv = int(v[2]); vo = tuple(int(x) for x in v[3:3 + nv]); cur = vo
-            if out_at(g, ms): last = vo; continue
-            if vo != last: ch += 1; last = vo
-            vo_all += list(vo); lows.append(min(vo))
-            s = secat(ms)
-            if nv > 5 or nv < 3 or (s and s[2] == 'DROP' and nv > 4 and ms - s[0] > 4000): bad_v.append((ms, nv, s[2] if s else '?'))
-        elif v[1] == 'L' and not out_at(g, ms): L += 1
-        elif v[1] == 'P' and not out_at(g, ms): Pn += 1
-        elif v[1] == 'N' and cur and not out_at(g, ms): notes.append((int(v[2]), cur))
-    r = lambda n: n / max(inmin, 1e-9)
-    chk(r(ch) <= 12 and r(L) <= 8 and r(Pn) <= 20 and r(ch + L + Pn) <= 40,
-        f'{b} pad density while in ({inmin:.1f} min): chords {r(ch):.1f} / min, plucks {r(L):.1f} / min, stabs {r(Pn):.1f} / min, onsets {r(ch + L + Pn):.1f} / min')
-    chk(not bad_v, f'{b} pad voices 3..5 (<= 4 on a drop): mean {statistics.mean(int(v[2]) for v in P if v[1] == "C"):.2f} ({bad_v[:3]})')
-    m303 = statistics.median(m for m, _ in notes) if notes else 0; mpad = statistics.median(vo_all) if vo_all else 0
-    chk(lows and min(lows) >= 55 and mpad - m303 >= 7, f'{b} register: lowest pad voice MIDI {min(lows) if lows else None} (>= 55 G3), pad median {mpad} over the 303 median {m303} by {mpad - m303}')
-    cl = sum(1 for m, vo in notes if any(abs(x - m) <= 2 for x in vo))
-    chk(notes and cl / len(notes) <= 0.45, f'{b} {100 * cl / max(len(notes), 1):.1f} % of the 303 notes with a pad voice within 2 semitones (<= 45 %; {len(notes)} notes)')
-    share = 1 - inms / (tend - t0)
-    tr = [(tracks[i], tracks[i + 1] if i + 1 < len(tracks) else tend) for i in range(len(tracks))]
-    full = [(a, z) for a, z in tr[:-1] if all(out_at(g, t) for t in range(a + 2000, z - 2000, 1000) if not any(s[2] == 'BREAK' and s[0] <= t < s[0] + s[3] * 2000 for s in secs))]
-    chk(0.25 <= share <= 0.55 and 0.15 <= len(full) / max(len(tr) - 1, 1) <= 0.45, f'{b} pad out {100 * share:.1f} % of the show (25..55 %); {len(full)} of {len(tr) - 1} whole tracks pad-free (15..45 %; breaks the 303 sits out aside)')
-    badf = []
-    for ms, cnt, w in E:
-        if w[0] == 'PAD' and w[1] in ('OUT', 'IN') and w[-1] != 'K':
-            bar, st = (cnt - 1) >> 4, (cnt - 1) & 15
-            s = next((s for s in reversed(secs) if s[1] <= bar), None)
-            if st != 0 or not s or (bar - s[1]) % 8: badf.append((ms, cnt, w))
-    rest_out = [ms for ms, cnt, w in E if w[:2] == ['303', 'REST'] and (lambda s: s and s[2] == 'BREAK')(secat(ms + 1)) and out_at(g, ms + 1)]
-    chk(not badf and not rest_out, f'{b} pad fades only on 8-bar phrase lines ({sum(1 for _, _, w in E if w[0] == "PAD" and w[1] in ("OUT", "IN"))} fades; off {badf[:2]}), never out in a break the 303 sits out ({rest_out[:2]})')
-    # K8 while out: back within 1 s, in to the track's end
-    o = next(((g[i][0], g[i + 1][0] if i + 1 < len(g) else tend) for i in range(len(g)) if g[i][1] and (g[i + 1][0] if i + 1 < len(g) else tend) - g[i][0] > 20000), None)
-    if o:
-        tk = o[0] + 8000
-        E2, _ = run(b, f'pads_k_{b}', [(tk, f'enc {B[b]["K8"]} 1')], mins=int(tk / 60000) + 4)
-        g2 = gate(E2); nxt = next((ms for ms in tracks if ms > tk), None)
-        back = next((t for t, v in g2 if t >= tk and not v), None)
-        stay = back is not None and not any(v for t, v in g2 if back < t < (nxt or 1e12) - 100)
-        same = [w for _, _, w in E2 if w[0] == 'SECTION'] == [w for ms, _, w in E if w[0] == 'SECTION' and ms <= E2[-1][0]]
-        chk(back is not None and back - tk <= 1000 and stay and same, f'{b} K8 at {tk / 1000:.1f} s (pad out): back after {(back - tk) if back else None} ms, in to the track end ({stay}); the same sections ({same})')
-    else: chk(False, f'{b} no long pad-free stretch to test K8 on')
+    E, P = run(b, f'pads_{b}', MIN)
+    tend = E[-1][0]
+    tr = []                                                       # [ms, genre, style]
+    drops = []; ghost = None; gh_drop = []
+    for ms, t in E:
+        if t.startswith('TRACK '): tr.append([ms, t.split()[3], None])
+        elif t.startswith('PADSTYLE ') and tr and tr[-1][2] is None: tr[-1][2] = t.split()[1]
+        elif t == 'GHOST ON': ghost = True
+        elif t == 'GHOST OFF': ghost = False
+        elif t.startswith('SECTION DROP'): drops.append((ms, int(t.split()[3]))); gh_drop.append(ghost)
+    sty = [s for _, _, s in tr]
+    cnt = collections.Counter(sty)
+    rep = sum(1 for i in range(1, len(sty)) if sty[i] == sty[i - 1])
+    chk(len(tr) >= 12 and None not in sty and rep == 0 and 0.15 <= cnt['EARLY'] / len(tr) <= 0.45 and len(cnt) >= 6,
+        f'{b} {MIN} min: {len(tr)} songs, one style each {dict(cnt)}, {rep} repeats in a row, EARLY {100 * cnt["EARLY"] / max(len(tr), 1):.0f} % (15..45 %), {len(cnt)} of 8 styles (>= 6)')
+    # 2. the styles' shapes
+    ends = [x[0] for x in tr[1:]] + [tend]
+    st = collections.defaultdict(lambda: dict(min=0.0, C=0, L=0, P=0, nv=collections.Counter(), low=99))
+    for (ms, g, s), z in zip(tr, ends):
+        d = st[s]; d['min'] += max(0, z - ms - GR) / 60000; last = None
+        for v in P:
+            t = int(v[0])
+            if t < ms + GR or t >= z: continue
+            if v[1] == 'C':
+                nv = int(v[2]); vo = tuple(int(x) for x in v[3:3 + nv])
+                if vo != last: d['C'] += 1; last = vo
+                d['nv'][nv] += 1; d['low'] = min(d['low'], min(vo))
+            elif v[1] == 'L': d['L'] += 1
+            elif v[1] == 'P': d['P'] += 1
+    r = lambda s, k: st[s][k] / max(st[s]['min'], 1e-9)
+    on = lambda s: r(s, 'C') + r(s, 'L') + r(s, 'P')
+    def nvs(s): return set(st[s]['nv'])
+    bad = []
+    for s, d in st.items():
+        if d['min'] < 0.5: continue
+        if s != 'EARLY' and d['L']: bad.append((s, 'LINE plucks', d['L']))
+        if s in ('HELD', 'SWELL', 'DRONE', 'HUSH') and d['P']: bad.append((s, 'stabs', d['P']))
+        if s in ('STABS', 'ANSWER', 'ARP') and r(s, 'P') < 10: bad.append((s, 'too few stabs', round(r(s, 'P'), 1)))
+        if s == 'DRONE' and (r(s, 'C') > 2.5 or nvs(s) != {3}): bad.append((s, 'chords / voices', round(r(s, 'C'), 1), sorted(nvs(s))))
+        if s == 'HUSH' and nvs(s) != {3}: bad.append((s, 'voices', sorted(nvs(s))))
+        if s in ('HELD', 'SWELL') and not nvs(s) <= {5, 6}: bad.append((s, 'voices', sorted(nvs(s))))
+        if s in ('STABS', 'ANSWER', 'ARP') and nvs(s) != {4}: bad.append((s, 'voices', sorted(nvs(s))))
+        if d['low'] < 41: bad.append((s, 'under F2', d['low']))
+    if 'EARLY' in st and st['EARLY']['min'] >= 0.5:
+        if not (st['EARLY']['L'] and st['EARLY']['P'] and all(on('EARLY') > on(s) for s in st if s not in ('EARLY', 'ARP') and st[s]['min'] >= 0.5)): bad.append(('EARLY', 'not the busiest', round(on('EARLY'), 1)))
+    if 'ARP' in st and st['ARP']['min'] >= 0.5 and not all(r('ARP', 'P') >= r(s, 'P') for s in ('STABS', 'ANSWER') if st[s]['min'] >= 0.5): bad.append(('ARP', 'not the most stabs'))
+    chk(not bad, f'{b} the styles play as designed: ' + ', '.join(f'{s} {r(s, "C"):.1f} chords / {r(s, "L"):.0f} plucks / {r(s, "P"):.0f} stabs a min, voices {sorted(nvs(s))}, low {st[s]["low"]}' for s in sorted(st)) + (f' ({bad[:3]})' if bad else ''))
+    # 3. no pad-free plan
+    fades = [t for _, t in E if t.startswith(('PAD OUT', 'PAD IN'))]
+    chk(not fades and drops and all(gh_drop), f'{b} no pad-free plan: {len(fades)} PAD OUT / IN fades; GHOST on at {sum(1 for g in gh_drop if g)} of {len(drops)} drops')
+    # 4. levels on the drops: pad behind the 303, the 303 never over the drums
+    t3, s3, _, _ = series(f'{W}/o/pads_{b}.303'); tp, sp, _, _ = series(f'{W}/o/pads_{b}.pad'); td, sd, _, _ = series(f'{W}/o/pads_{b}.drum')
+    n = min(len(s3), len(sp), len(sd)); t3, s3, sp, sd = t3[:n], s3[:n], sp[:n], sd[:n]
+    secs = [(ms, int(t.split()[3])) for ms, t in E if t.startswith('SECTION DROP')]
+    per = collections.defaultdict(list); perg = collections.defaultdict(list)
+    for ms, bars in secs:
+        k = max(i for i in range(len(tr)) if tr[i][0] <= ms); g, s = tr[k][1], tr[k][2]
+        bpm = next((int(re.search(r'bpm (\d+)', t).group(1)) for m2, t in E if t.startswith('TRACK ') and m2 == tr[k][0]), 128)
+        a, z = ms / 1000 + 3.0, ms / 1000 + bars * 240 / bpm
+        m = (t3 >= a) & (t3 < z) & (s3 > -50) & (sp > -70) & (sd > -50)
+        per[s] += list(sp[m] - s3[m]); perg[g] += list(sd[m] - s3[m])
+    lv = {s: float(np.median(v)) for s, v in per.items() if len(v) > 20}
+    dg = {g: float(np.median(v)) for g, v in perg.items() if len(v) > 20}
+    chk(lv and all(v <= -5.0 for v in lv.values()) and lv.get('EARLY', -99) <= -8.0, f'{b} the pad behind the 303 on the drops (median short-term pad - 303, limit -5 LU, EARLY -8): ' + ', '.join(f'{s} {v:+.1f}' for s, v in sorted(lv.items())))
+    chk(dg and all(v >= -2.0 for v in dg.values()), f'{b} the 303 never over the drums on the drops (median drums - 303, limit -2 LU): ' + ', '.join(f'{g} {v:+.1f}' for g, v in sorted(dg.items())))
+    for e in ('303', 'pad', 'drum'):
+        if os.path.exists(f'{W}/o/pads_{b}.{e}'): os.remove(f'{W}/o/pads_{b}.{e}')
+    # 1b. the same seed: the same styles
+    E2, _ = run(b, f'pads2_{b}', 15, taps=False)
+    s2 = [t.split()[1] for _, t in E2 if t.startswith('PADSTYLE ')]
+    chk(len(s2) >= 3 and s2 == [t.split()[1] for _, t in E if t.startswith('PADSTYLE ')][:len(s2)], f'{b} the same seed plays the same styles ({s2})')
 sys.exit(0 if ok else 1)

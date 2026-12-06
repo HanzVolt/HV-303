@@ -12,14 +12,14 @@
 #  6. RADIO (full 5-minute show, with its TWEAK moves): user patterns INTACT, RESONANCE <= 70 outside excursions and <= 59 on the drop downbeats,
 #     excursions happen, the TWEAK events happen; stopping hands back (a RESONANCE turned during the hand-back stays); -DTBR_TWEAK=0 still runs.
 #  8. v2.2.1 COMP (the 303 compressor; OFF = the v2.2 output sample for sample, ON: true peak <= -1 dBTP at the worst knobs, the drums = the drum bus exactly, saved), RADIO (comp forced on, 303 within +-3 LU, drops hold the level,
-#     pad -10.5..-5 LU from the 303, true peak <= -1 dBTP, drums exact), RADIO from 15 screens and back, single / slow / reversed OCT never start it.
+#     pad -20..-6 LU from the 303 (v2.2.7 G2), true peak <= -1 dBTP, drums exact), RADIO from 15 screens and back, single / slow / reversed OCT never start it.
 #  10. v2.2.2 RADIO's BUILD variants: 8 of them, none twice in a row, the full 16th snare roll in a minority, the SHORT build's gap, same seed same builds.
 #  11. v2.2.3 RADIO K2 KEY / K3 SCALE (re-key keeps the line's rhythm, accents, slides; in key; AUTO = no change; restart AUTO) and K4 pad roll (8 feels, no repeats, 303 bit-identical, faded: no click, level within 1.2 LU).
-#  12. v2.2.3 RADIO HOUSE: fills only on phrase / section ends with the tier of the phrase, 14+ of 16 used, never twice in a row, played by the drums, no 16-hit roll,
-#     the gaps silent; the 303 rests only at the HOUSE places and comes back; the switch-ups happen; same seed same show.
-#  13. v2.2.4 RADIO's calm pad: density while in (chords <= 12 / min, onsets <= 40 / min), 3..5 voices (<= 4 on drops), lowest voice >= G3 and over the 303,
-#     <= 45 % of the 303 notes with a pad voice within 2 semitones, pad out 25..55 % of the show and 15..45 % of the tracks, fades on 8-bar lines only, never
-#     out in a break the 303 sits out, K8 brings it back: v22/pads.py.
+#  12. v2.2.3 RADIO HOUSE (v2.2.7: fills only on the last bar of a drop, the four section-end fills; the 303 also rests for the transition moves): never twice in a row,
+#     played by the drums, no 16-hit roll, the gaps silent; the 303 rests only at the HOUSE places and comes back; the switch-ups happen; same seed same show.
+#  13. v2.2.7 RADIO pad play styles (the v2.2.2 pad engine and voice, 8 styles from the genre bags, EARLY 15..45 %, each style shaped as designed, no pad-free
+#     plan, the pad behind the 303 per style, the 303 never over the drums): v22/pads.py.
+#  16. v2.2.7 KICK DRIVE (DRUMS 3/8 K4; 0 = v2.2.7 bit for bit; saved) and RADIO's per-song kick (4 flavors, never twice in a row, genre weights): v22/kick.py.
 #  7. page titles <= 23 characters and the LARGE layout fits (TB_TITLE_CHECK, TB_FIT_CHECK).
 #  9. the robot DJ (RADIO visualizer, both boards; v2.2.4 pose frames: each pose his picture plus its sprite exactly, crossfaded whole-pose moves on 16ths,
 #     knob poses and home held >= 2 beats, knob poses follow the knob RADIO turns) and the lossless kit (sample for sample the shared kit): v22/robot.py.
@@ -35,6 +35,7 @@ pass() { echo "PASS $*"; }
 bad() { echo "FAIL $*"; fail=1; }
 if [ -n "$V211_SRC" ]; then cp -r $V211_SRC/. $W/base/; else git -C $REPO archive da29b6e | tar -x -C $W/base; fi
 git -C $REPO archive 5560d26 | tar -x -C $W/base22   # the v2.2 release commit: COMP OFF must sound exactly like it
+mkdir -p $W/base227; git -C $REPO archive 2e33694 | tar -x -C $W/base227   # v2.2.7 drum mix, before G2: KICK DRIVE 0 must sound exactly like it
 for b in fm1 smk37; do mkdir -p $W/tree/$b; cp -r $REPO/$b/firmware $REPO/$b/tests $W/tree/$b/; done
 (cd $W && python3 $REPO/tools/agc/tap_patch.py)          # taps (TAP303 / TAPMIX) and TB_KN / TB_BASSON / TB_DRUMS in a scratch copy only
 hb() {   # hb <tree> <board> <out> [cflags]
@@ -49,6 +50,7 @@ for b in fm1 smk37; do
   hb $W/tree $b $W/t0_$b -DTBR_TWEAK=0         # without the RADIO TWEAK
   hb $REPO $b $W/f_$b                          # as shipped (title / fit checks)
   hb $W/base22 $b $W/b22_$b                    # v2.2 (5560d26), for the COMP OFF = v2.2 comparison
+  hb $W/base227 $b $W/b227_$b                  # v2.2.7 (2e33694): clean kick, for the KICK DRIVE 0 = v2.2.7 comparison
 done
 
 # ---- 1. translated-navigation equivalence against v2.1.1
@@ -73,8 +75,10 @@ python3 v22/house.py $W $REPO || fail=1
 python3 v22/pads.py $W $REPO || fail=1
 # ---- 14. v2.2.5: RADIO GOA
 python3 v22/goa.py $W $REPO || fail=1
-# ---- 15. v2.2.6: GENRE lock, PHRYG DOM, auto feel, 8-bar mix
+# ---- 15. v2.2.6: GENRE lock, PHRYG DOM, pad styles, 8-bar mix
 python3 v22/genre.py $W $REPO || fail=1
+# ---- 16. v2.2.7: KICK DRIVE and RADIO's per-song kick
+python3 v22/kick.py $W $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt

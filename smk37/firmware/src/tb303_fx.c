@@ -189,6 +189,8 @@ static inline int32_t tbfx_line(uint32_t k, int32_t in, int32_t *dout)   /* one 
  * the caller). Drums never come here. */
 /* noinline: tb_mix keeps v1.9.1's inline 64-bit duck multiply; the 16-bit line loads stay out of that function
  * (felucca-bsp's reported pi32v2 hazard is the two mixed in one place). One call per sample while an effect runs. */
+#define TBR_PD_LEN 1102u                          /* v2.2.7 25 ms pre-delay on the pad send (int16, p >> 2) */
+static int16_t tbr_pdb[TBR_PD_LEN]; static uint32_t tbr_pdw; static int32_t tbr_plp;
 __attribute__((noinline)) static void tbfx_apply(int32_t *o, int32_t p)
 {
     int32_t dry = *o, y, s = 0, in, d, k;
@@ -205,6 +207,8 @@ __attribute__((noinline)) static void tbfx_apply(int32_t *o, int32_t p)
         tbf.dq = (uint32_t)(tbf.dlp + 3) <= 6u ? tbf.dq + 1u : 0u;
     }
     if (tbf.rlive) {                                              /* the reverb: post-delay 303 x SEND + pad x SEND */
+        if (tb_comp_force) { int32_t pq = tbr_pdb[tbr_pdw]; tbr_pdb[tbr_pdw] = (int16_t)(tbfx_sat18(p) >> 2); if (++tbr_pdw >= TBR_PD_LEN) tbr_pdw = 0;
+          tbr_plp += ((pq - tbr_plp) * 9800) >> 15; p = tbr_plp << 2; }                   /* v2.2.7 RADIO: the pad send, pre-delayed and darkened (normal play: as v2.2.6) */
         in = (tbfx_sat18(dry) * (tbf.s303 >> 4) + tbfx_sat18(p) * (tbf.spad >> 4)) >> 13;   /* -12 dB into the tank (32-bit: |x| < 2^18, send < 2^11) */
         for (k = 0; k < 4; k++) {
             tbf.clp[k] += TBFX_TZ((tbfx_rv[tbf.off[k] + tbf.w[k]] - tbf.clp[k]) * tbf.damp);

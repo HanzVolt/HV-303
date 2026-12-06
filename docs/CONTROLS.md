@@ -61,7 +61,7 @@ research and sources in tb303-research/drum-genre-research.md).
 |---|---|---|---|---|---|---|
 | DRUMS | PATTERN (USER = this 303 pattern's own; ACID 1..TRANCE 12) | LEVEL (default 90 ≈ −6 dB) | TUNE ±12 | DECAY (64 = as set) | drums ON/OFF | FILL while held |
 | BEAT CHANGES | CHANGE (OFF/NEXT/RANDOM/GEN) | EVERY (PATTERN, 4..128 BARS) | MUTATE (OFF/SHIFT/MORPH) | POOL (1-2..1-12 of the genre, ALL 48) | DRIFT ON/OFF | RESTORE (back to the programmed pattern) |
-| SWING+FILL | SWING 50..75 % (odd 16ths, not the kick; not in triplet mode) | HAT BUSY (OFF/HALF/AS IS/8THS/16THS) | FILL (OFF/ROLL/TOMS/AUTO) | — | NEW BEAT (USER) | BREAK, press again: BUILD; hold 0.6 s: DROP at the next bar |
+| SWING+FILL | SWING 50..75 % (odd 16ths, not the kick; not in triplet mode) | HAT BUSY (OFF/HALF/AS IS/8THS/16THS) | FILL (OFF/ROLL/TOMS/AUTO) | **KICK DRIVE** 0..127 (v2.2.7; 0 = the clean kick, default; saved) | NEW BEAT (USER) | BREAK, press again: BUILD; hold 0.6 s: DROP at the next bar |
 | NEW BEAT | STYLE (AUTO = the pattern's genre, or ACID/HOUSE/TECHNO/TRANCE) | DENSITY (SPARSE..FULL) | SURPRISE 0..127 | LOCK | NEW BEAT (USER) | live REC on/off |
 | DRUM PUNCH | DRIVE | DUCK (the 303 under the kick) | GATE (OFF, 1/16, 1/8; while playing) | **PAD DUCK** (v2.2; 0 = off) | — | live REC on/off |
 | MUTE LANES | LANE | STATE (PLAY/MUTE/SOLO) | KEYS (PERFORM KEYS) | — | PERFORM KEYS on/off | FILL while held |

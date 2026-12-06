@@ -6,7 +6,7 @@ A: 60 minutes of GOA tracks: every track 143..146 BPM, PHRYGIAN or ACID, root C 
    and <= 59 on the drop downbeats, the tempo glide at most 2 BPM a bar, the 303 level and the peaks as the TRANCE show.
 B: HOUSE -> GOA -> HOUSE -> GOA -> ACID: the whole jump is taken, the tempo reaches the style's range within 20 bars, a step is at most 2 BPM a bar, and between
    the four old styles the 6 BPM per track rule is unchanged.
-C: a random show draws all five styles (GOA about 1 in 5); a KEY / SCALE lock holds in GOA tracks."""
+C: a random show draws all five styles (v2.2.7: every track makes the style draw, so GOA is about 1 in 5 of the show and never missing; a KEY / SCALE lock holds in GOA tracks)."""
 import sys, os, re, subprocess, collections, numpy as np
 LEVEL_ONLY = bool(os.environ.get("GOA_LEVEL_ONLY"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -141,7 +141,7 @@ for b, c in B.items():
         t1 = T[i + 1]['t'] if i + 1 < len(T) else end
         if x['g'] == 'GOA': goa_t += max(0, t1 - x['t'])
     share = goa_t / max(end - T[0]['t'], 1) if T else 0
-    chk(len(cg) == 5 and 0.08 <= share <= 0.40, f'{b} RANDOM show: {len(T)} tracks, styles {dict(cg)}; GOA {100 * share:.0f} % of the show ({cg["GOA"]} tracks)')
+    chk(len(cg) == 5 and 0.10 <= share <= 0.35 and cg['GOA'] >= 3, f'{b} RANDOM show: {len(T)} tracks, styles {dict(cg)}; GOA {100 * share:.0f} % of the show ({cg["GOA"]} tracks; v2.2.7: every track draws, so all five styles and GOA >= 3)')
     ev = start(c) + [(100000, f'enc {c["K2"]} 8'), (100100, f'enc {c["K3"]} 4'), (2400000, 'end')]
     run('f', b, f'lock_{b}', ev, {'RADIO_GENRE': '4'})
     E, S = parse(f'lock_{b}'); T = [x for x in tracks(E) if x['t'] > 110000]

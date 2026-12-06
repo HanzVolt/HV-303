@@ -758,7 +758,7 @@ Knobs: FM-1 **K1 K2 K3 K4** = SMK-37 **K5 K6 K7 K8**. SEL = SMK **SCALE**. REC =
 |---|---|---|---|---|---|---|
 | **DRUMS** | PATTERN | LEVEL | TUNE | DECAY | drums ON/OFF | FILL while held |
 | **BEAT CHANGES** | CHANGE | EVERY | MUTATE | POOL | DRIFT ON/OFF | RESTORE |
-| **SWING+FILL** | SWING | HAT BUSY | FILL | — | NEW BEAT | BREAK → BUILD; hold = DROP |
+| **SWING+FILL** | SWING | HAT BUSY | FILL | KICK DRIVE | NEW BEAT | BREAK → BUILD; hold = DROP |
 | **NEW BEAT** | STYLE | DENSITY | SURPRISE | LOCK | NEW BEAT | live REC on/off |
 | **DRUM PUNCH** | DRIVE | DUCK | GATE | — | — | live REC on/off |
 | **MUTE LANES** | LANE | STATE | KEYS | — | PERFORM KEYS on/off | FILL while held |
@@ -801,6 +801,7 @@ Drift makes the beat change by itself over time. Press **SEL** to switch drift o
 | K1 / K5 | **SWING** | 50–75 % | 50 % | Delays the in-between 16ths (steps 2, 4, 6 …). 50 % = straight. The kick is never swung. Not in triplet mode. |
 | K2 / K6 | **HAT BUSY** | OFF / HALF / AS IS / 8THS / 16THS | AS IS | Thins out or fills in the closed hat. OFF removes it, HALF keeps the 8ths, 8THS / 16THS fill in more. |
 | K3 / K7 | **FILL** | OFF / ROLL / TOMS / AUTO | AUTO | Which fill drift plays before a change. AUTO picks the genre's own fill. |
+| K4 / K8 | **KICK DRIVE** (v2.2.7) | 0–127 | 0 | A dark drive on the kick only. 0 is the clean kick, exactly as before. Turning up drives the kick's body and click; the sub under about 180 Hz stays clean and the driven part is low-passed at 2.2 kHz, so it gets thicker and louder, not fizzy. 127 is the heaviest setting. Saved with SAVE like the other drum settings. |
 
 - **SEL**: **NEW BEAT**, a new generated USER beat (see NEW BEAT).
 - **REC** (while playing):
@@ -1476,7 +1477,7 @@ A single OCT press, or the two keys more than 0.4 s apart, is the key octave as 
   118 to 146 BPM (GOA is new in v2.2.5, see below). It makes the 303 line with NEW MELODY and EVOLVE, picks drum patterns and sounds, uses the drum BREAK / BUILD / DROP and
   FILL, and moves GHOST, DELAY, REVERB, the 303 EQ and PAD DUCK. Tracks follow one another until you stop it.
 - **GOA (v2.2.5).** The fifth style. RADIO draws it with the other four (a new style on half of the track changes, each of the five equally likely). A GOA track is **143 to 146 BPM**, in **PHRYGIAN or ACID** on **C, E or F**, with a rolling 303 line (density 70 to 85 %, accents 12 to 25 % of the notes, as in Goa and acid-trance records), the TRANCE drum pack (four on the floor, claps on 2 and 4, an open hat on every off-beat), and the filter ride in the drops lasts **16 bars** (the other styles: 8). A KEY or SCALE lock (K2 / K3) still wins: a locked GOA track plays in the locked key and scale. The screen shows "GOA" when the track starts, as it shows the other style names.
-- **v2.2.7.** RADIO's mix puts the drums up front: the drum bus is 6 dB louder with a soft clip at the ceiling, the 303 is 2 dB lower and the pad 3 dB lower, and the ceiling has 4500 of headroom in every style. Only RADIO changes; normal play sounds as before.
+- **v2.2.7.** RADIO's mix puts the drums up front: the drum bus is 6 dB louder with a soft clip at the ceiling, the 303 is 4 dB lower and the pad sits behind it (5 dB lower; the EARLY pad 9 dB lower, darker and wetter; the ARP pad 8 dB lower), and the ceiling has 4500 of headroom in every style. RADIO's pad uses the v2.2.2 pad sound again, with a pad style picked for each genre. **Every song gets its own kick**, kept for the whole song and never the same as the last song's: CLEAN +1 dB, CLEAN +2 dB, LIGHT DRIVE or HEAVY DRIVE (ACID and TECHNO lean to the driven kicks, HOUSE and TRANCE to the clean ones, GOA in between). Outside RADIO the only change is the new **KICK DRIVE** knob (SWING+FILL 3/8, K4 / K8); at 0 normal play sounds exactly as before.
 - **v2.2.6.** **SELECT** in RADIO is **GENRE** (AUTO, ACID, HOUSE, TECHNO, TRANCE, GOA). It is not saved; each start is AUTO. A lock takes effect at the next 4-bar phrase as an **8-bar mix** (kick, hats and clap hold, the tempo glides, the outgoing 303 is filtered down, the new track lands at the end). **SEQ / SKIP** uses the same mix. The footer shows **GEN:**, yellow when locked. GOA drop rides are **16 or 24 bars**, arcs last **5 to 7 minutes**, and Plastikman-style layer dropouts never mute the 303. Locked GOA with SCALE AUTO may draw **PHRYGIAN DOMINANT** (also on the SCALE list as PHRYG DOM). Each track draws an auto pad feel from its own stream and shows it at the start; some padded tracks are lively (a per-style bag). Intros and outros are at least 16 bars, with a drum bed and an energy floor through the join. RADIO's drum LEVEL is a little louder (LEVEL 100–112) with matching limiter headroom; normal play is unchanged.
   **Tempo into and out of GOA.** For the four older styles a new track may change the tempo by at most 6 BPM, and the tempo glides 1 BPM a bar. GOA is 20 to 28 BPM above HOUSE, so for a track that starts or ends a GOA run RADIO takes the whole step, and glides at **2 BPM a bar** while it is more than 8 BPM away and 1 BPM a bar after that. HOUSE (about 120) to GOA (about 145) takes 15 to 17 bars, inside the intro and build; there is no jump. (On external MIDI clock RADIO never moves the tempo, as before.)
 - **K1 (SMK K5) = INTENSITY**, 0–127, default 64: how often things happen, how far the knobs move and how fast.
@@ -1569,7 +1570,7 @@ A single OCT press, or the two keys more than 0.4 s apart, is the key octave as 
 | EVOLVE 3/4 | EVOLVE · NOTES · AUTO · PAD LINK |
 | BEAT 1/8 | PATTERN · LEVEL · TUNE · DECAY |
 | BEAT CHANGES 2/8 | CHANGE · EVERY · MUTATE · POOL |
-| SWING+FILL 3/8 | SWING · HAT BUSY · FILL · — |
+| SWING+FILL 3/8 | SWING · HAT BUSY · FILL · **KICK DRIVE** |
 | NEW BEAT 4/8 | STYLE · DENSITY · SURPRISE · LOCK |
 | DRUM PUNCH 5/8 | DRIVE · DUCK · GATE · **PAD DUCK** |
 | MUTE LANES 6/8 | LANE · STATE · KEYS · — |

@@ -80,6 +80,7 @@ static volatile uint8_t tbp_dip TBP_BSS;         /* v2.2.3 RADIO K8: 1 = the pad
    phrase: the pad fades out (~0.74 s) and stays silent (GHOST stays on); 0: it fades back in. */
 static volatile uint8_t tbp_calm TBP_BSS, tbp_gate TBP_BSS;
 static volatile uint8_t tbp_live TBP_BSS, tbp_sty TBP_BSS;   /* v2.2.6: lively track, RADIO style (0..4) */
+static volatile uint8_t tbp_ps TBP_BSS, tbg_av TBP_BSS;   /* v2.2.7: RADIO's pad play style (0 = EARLY: the v2.2.2 pad as it is), the ARP voice */
 static uint8_t tbp_floor TBP_BSS;
 static int32_t tbp_hp1 TBP_BSS, tbp_hp2 TBP_BSS;
 static uint16_t tbg_reg TBP_BSS;                 /* FATE: the shift register */
@@ -305,6 +306,12 @@ __attribute__((minsize)) static void tbg_set_chord(uint32_t deg)
         b = tbp_inc_of(tbg_note[i]);
         tbgv.tinc[2u * i] = b; tbgv.tinc[2u * i + 1u] = b + (b >> sh);
     }
+    if (tbp_ps == 3u) {                          /* v2.2.7 DRONE: the lowest voice an octave down: a pedal under the chord */
+        uint32_t j = 0, b;
+        for (i = 1; i < tbgv.nv; i++) if (tbg_note[i] < tbg_note[j]) j = i;
+        if (tbg_note[j] >= 53u) tbg_note[j] -= 12u;   /* (never under F2 41: v2.2.2's own lowest voices are 41..46) */
+        b = tbp_inc_of(tbg_note[j]); tbgv.tinc[2u * j] = b; tbgv.tinc[2u * j + 1u] = b + (b >> sh);
+    }
     tbg_have = 1; tbg_chg = 1;
     TBG_MIDI_CHORD();
 #ifdef DINGHY_HOST
@@ -408,7 +415,20 @@ __attribute__((noinline, minsize)) static void tbg_step(uint32_t st)
         if (tbg_mch) { tbg_midi_off(1); tbg_mon[TBG_NV] = (uint8_t)note; tbg_mput(1, note, 90); }
 #endif
     }
-    if (tbgv.pulse && (((st & 15u) + (tbp_cur_seed() & 15u)) * tbgv.pulse) % 16u < tbgv.pulse) {
+    if (tbp_ps >= 4u && tbp_ps <= 6u) {          /* v2.2.7 STABS (off-beat 8ths, ~2 a bar, looping with LENGTH), ANSWER (in the 303's gaps), ARP (dotted 8ths up the chord) */
+        uint32_t L = tb_len(p), s0 = st % L, s1 = (st + L - 1u) % L, s2 = (st + 1u) % L, tr;
+        if (tbp_ps == 4u) tr = (st & 3u) == 2u && ((r >> 3) & 1u);
+        else if (tbp_ps == 5u) tr = p->time[s0] == TB_REST && p->time[s2] == TB_REST && p->time[s1] != TB_REST;
+        else {
+            tr = (tbg_stepn % 3u) == 0u;
+            if (tr) {                            /* the next voice up (by pitch), round */
+                uint32_t i, k = (tbg_stepn / 3u) % tbgv.nv, best = 0, rk;
+                for (i = 0; i < tbgv.nv; i++) { uint32_t j; rk = 0; for (j = 0; j < tbgv.nv; j++) rk += tbg_note[j] < tbg_note[i] || (tbg_note[j] == tbg_note[i] && j < i); if (rk == k) best = i; }
+                tbg_av = (uint8_t)best;
+            }
+        }
+        if (tr) { tbgv.stab = 32767; TBP_HLOG("P"); }
+    } else if (tbgv.pulse && (((st & 15u) + (tbp_cur_seed() & 15u)) * tbgv.pulse) % 16u < tbgv.pulse) {
         tbgv.stab = 32767; TBP_HLOG("P");
         if ((r & 16u) && (!tbp_calm || tbp_live)) tbg_rat = (tbs.per_q16 >> 16) * 6u;   /* (calm: no ratchet; lively may) */
     }
@@ -457,6 +477,7 @@ __attribute__((noinline, minsize)) static void tbp_plan(uint32_t n)   /* (contro
             tbg_acc = first ? 0u : tbg_acc + 12u;
             if (!first && tbg_acc >= tbp_u12(len)) { tbg_acc -= tbp_u12(len); fire = 1; }
         } else if (!first) fire = e < TBP_EV_BAR ? (st % unit) == 0u : (st == 0u && (tbg_cyc % BARS[e]) == 0u);
+        if (tbp_ps == 3u && !first && st == 0u) fire = (tbg_cyc % 16u) == 0u;   /* v2.2.7 DRONE: one chord for 16 bars */
         if (tbp_live && !first && st == 0u) {    /* v2.2.6 style movement: acid holds 16-32 bars, house/trance 4/8, GOA a drone (upper voices still move) */
             static const uint8_t HOLD[5] = {16, 8, 8, 4, 32};   /* ACID HOUSE TECHNO TRANCE GOA */
             uint32_t h = HOLD[tbp_sty < 5u ? tbp_sty : 0];
@@ -517,7 +538,7 @@ static inline int32_t tbg_tap(uint32_t dq)       /* the ENSEMBLE line dq / 256 s
 /* core 1 (tbd_job): the cloud, the line, the filter; SMK: GRAIN, ENSEMBLE */
 __attribute__((noinline)) static void tbp_mix(int32_t *bus, uint32_t n)
 {
-    uint32_t i, v, sh = tbgv.shape, nv = tbgv.nv, calm = tbp_calm;
+    uint32_t i, v, sh = tbgv.shape, nv = tbgv.nv, calm = tbp_calm, arp = tbp_ps == 6u, av = tbg_av;
     int32_t lp = tbgv.lp, lp2 = tbgv.lp2, k = tbgv.k, g = tbgv.g, lenv = tbgv.lenv;
     int32_t amp[TBG_NV];
 #if TBG_FULL
@@ -531,6 +552,9 @@ __attribute__((noinline)) static void tbp_mix(int32_t *bus, uint32_t n)
             tbgv.env += (tbgv.envt - tbgv.env) >> (tbp_dip && tbgv.envt < tbgv.env ? 6 : tbp_calm ? 10 : tbgv.envt > tbgv.env ? 5 : 8);   /* (calm: 0.74 s both ways) */
             if (tbgv.pulse) tbgv.stab = (tbgv.stab * 32610) >> 15;
             m = ((tbgv.env * (tbgv.pulse ? (tbp_calm ? 19661 + ((tbgv.stab * 13107) >> 15) : tbgv.stab) : 32767)) >> 15) * tbgv.norm >> 8;   /* (calm PULSE: 60 %..100 %, a 4.4 dB pump) */
+            if (arp) { int32_t m0 = (tbgv.env * tbgv.norm) >> 8;   /* v2.2.7 ARP */
+                for (v = 0; v < TBG_NV; v++) { amp[v] = v < nv ? (tbp_breath(tbgv.bph[v]) * (v == av ? m << 1 : m0 >> 3)) >> 16 : 0; tbgv.bph[v] += tbgv.binc[v] * 32u; }
+            } else
             for (v = 0; v < TBG_NV; v++) {
                 amp[v] = v < nv ? (tbp_breath(tbgv.bph[v]) * m) >> 16 : 0;   /* Q14 */
                 tbgv.bph[v] += tbgv.binc[v] * 32u;

@@ -81,6 +81,7 @@ enum { TBX_TEMPO = 64, TBX_STEPS, TBX_TRIP, TBX_PAT, TBX_GSCALE, TBX_GROOT, TBX_
        TBX_EQ0, TBX_EQ9 = TBX_EQ0 + 9, TBX_EQON,
        TBX_LSWEEP,                               /* v2.2 LIVE B: SWEEP, a cutoff offset (64 = none; not saved) */
        TBX_COMP,                                 /* v2.2 FX 3/3: COMP, the 303 compressor (tbfx_set.comp, saved) */
+       TBX_DKDRV,                                /* v2.2.7 DRUMS 3/8 (SWING+FILL) K4: KICK DRIVE (tbd_set.kdrv, saved) */
        TBX_NONE };
 enum { FMT_NUM, FMT_WAVE, FMT_OFFON, FMT_MUF, FMT_SWEEP, FMT_ACCSW, FMT_SCALE, FMT_ROOT, FMT_PCT, FMT_BPM, FMT_TUNE,
        FMT_MODEL, FMT_PAT, FMT_SOCT, FMT_PAL, FMT_CH, FMT_BLANK,
@@ -138,7 +139,7 @@ static const tb_param_t PG_PARAM[PG_N][4] = {
     /* DRUMS (EDIT / SMK PARA), v1.4 (P-Vox's controls; tb303_drums.c) */
     {{"PATTERN", TBX_DPAT, 0, TBD_NPAT - 1, FMT_DPAT}, {"LEVEL", TBX_DLEVEL, 0, 127, FMT_NUM}, {"TUNE", TBX_DTUNE, 0, 24, FMT_SEMI}, {"DECAY", TBX_DDECAY, 0, 127, FMT_DDEC}},
     {{"CHANGE", TBX_DCHANGE, 0, 3, FMT_CHANGE}, {"EVERY", TBX_DEVERY, 0, 5, FMT_EVERY}, {"MUTATE", TBX_DMUTATE, 0, 2, FMT_MUTATE}, {"POOL", TBX_DPOOL, 0, 11, FMT_POOL}},
-    {{"SWING", TBX_DSWING, 50, 75, FMT_PCT}, {"HAT BUSY", TBX_DBUSY, 0, 4, FMT_BUSY}, {"FILL", TBX_DFILL, 0, 3, FMT_FILL}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
+    {{"SWING", TBX_DSWING, 50, 75, FMT_PCT}, {"HAT BUSY", TBX_DBUSY, 0, 4, FMT_BUSY}, {"FILL", TBX_DFILL, 0, 3, FMT_FILL}, {"KICK DRIVE", TBX_DKDRV, 0, 127, FMT_NUM}},
     {{"STYLE", TBX_DSTYLE, 0, 4, FMT_STYLE}, {"DENSITY", TBX_DDENS, 0, 4, FMT_DENS}, {"SURPRISE", TBX_DSURP, 0, 127, FMT_NUM}, {"LOCK", TBX_DLOCK, 0, 1, FMT_OFFON}},
     {{"DRIVE", TBX_DDRIVE, 0, 127, FMT_NUM}, {"DUCK", TBX_DDUCK, 0, 127, FMT_NUM}, {"GATE", TBX_DGATE, 0, 2, FMT_GATE}, {"PAD DUCK", TBX_DPDUCK, 0, 127, FMT_NUM}},
     {{"LANE", TBX_DLANE, 0, 7, FMT_LANE}, {"STATE", TBX_DLST, 0, 2, FMT_LST}, {"KEYS", TBX_DKEYS, 0, 1, FMT_OFFON}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
@@ -543,6 +544,7 @@ __attribute__((minsize)) static int param_get(uint8_t id)
     case TBX_DDRIVE: return tbd_set.drive;
     case TBX_DDUCK: return tbd_set.duck;
     case TBX_DPDUCK: return tbd_set.pduck;
+    case TBX_DKDRV: return tbd_set.kdrv;
     case TBX_DGATE: return tbd_set.gate;
     case TBX_DLANE: return ui_dlane;
     case TBX_DLST: return tbd_set.lst[ui_dlane & 7u];
@@ -620,6 +622,7 @@ __attribute__((minsize)) static void param_set(const tb_param_t *pp, int v)
     case TBX_DDRIVE: tbd_set.drive = (uint8_t)v; break;
     case TBX_DDUCK: tbd_set.duck = (uint8_t)v; break;
     case TBX_DPDUCK: tbd_set.pduck = (uint8_t)v; break;
+    case TBX_DKDRV: tbd_set.kdrv = (uint8_t)v; break;
     case TBX_DGATE: tbd_set.gate = (uint8_t)v; break;
     case TBX_DLANE: ui_dlane = (uint8_t)v; break;
     case TBX_DLST: tbd_set.lst[ui_dlane & 7u] = (uint8_t)v; break;
@@ -1076,6 +1079,7 @@ __attribute__((minsize)) static int tb_load_drums(void)                  /* v2: 
     if (tbd_set.dens > 4u) tbd_set.dens = 2;
     if (tbd_set.gate > 2u) tbd_set.gate = 0;
     if (tbd_set.pduck > 127u) tbd_set.pduck = 0;   /* v2.2 PAD DUCK (a spare byte before: 0) */
+    if (tbd_set.kdrv > 127u) tbd_set.kdrv = 0;     /* v2.2.7 KICK DRIVE (the padding byte before: 0) */
     tbd_set.onplay = 0; tbd_set.perf = 0;       /* (not kept, as P-Vox) */
     for (l = 0; l < TBD_NL; l++) {
         if (tbd_set.lane[l].smp > TBD_NSMP) tbd_set.lane[l].smp = 0;   /* (SOUND AUTO) */

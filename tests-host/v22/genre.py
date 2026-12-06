@@ -5,8 +5,8 @@ SELECT is encoder 0 on the FM-1 and encoder 1 on the SMK-37 Elite. AUTO..GOA is 
 A lock takes effect at the next 4-bar phrase as an 8-bar mix. Locking the style already
 playing does not queue a new track. Landing bar lines are phrase-aligned: (cnt-1)%64==0.
 Locked GOA with SCALE AUTO draws PHRYGIAN, ACID or PHRYG DOM (PHRYG DOM is not required
-in a short run). A SCALE PHRYG DOM lock holds. FEEL events are logged; the GOA lively bag
-includes PLUCKY."""
+in a short run). A SCALE PHRYG DOM lock holds. v2.2.7: every song logs its PAD PLAY STYLE (no auto feel any more);
+a GOA song's style is from the GOA bag (EARLY HELD SWELL DRONE ARP HUSH: no STABS / ANSWER)."""
 import sys, os, re, collections, subprocess
 W, REPO = sys.argv[1], sys.argv[2]
 ok = True
@@ -19,7 +19,7 @@ B = {
 }
 GNAME = ['ACID', 'HOUSE', 'TECHNO', 'TRANCE', 'GOA']
 GOA_OK = {'PHRYGIAN', 'ACID', 'PHRYG DOM'}
-GOA_BAG = {'CALM BED', 'DARK SWELL', 'WIDE DREAM', 'PLUCKY', 'SOFT SLOW', 'SPARSE', 'HARD HITS', 'BRIGHT STAB'}
+GOA_BAG = {'EARLY', 'HELD', 'SWELL', 'DRONE', 'ARP', 'HUSH'}   # v2.2.7: TBR_PSW GOA row
 def start(c):
     return [(300, f'btn {c["PLAY"]}'), (2000, f'btndown {c["GLO"]}'), (2600, f'btnup {c["GLO"]}'),
             (3000, f'btn {c["OD"]}'), (3200, f'btn {c["OU"]}')]
@@ -86,12 +86,14 @@ for b, c in B.items():
     mix = [e for _, _, e in E if e.startswith('MIX ')]
     chk(any(e.startswith('MIX plan') or e.startswith('MIX begin') for _, _, e in E) or (playing and playing[-1]['g'] == 'GOA' and not after),
         f'{b} 8-bar MIX plan/begin logged ({mix[:4]}) or the lock dropped a queue onto the playing GOA')
-    # FEEL events; GOA bag may include PLUCKY
-    feels = [e for _, _, e in E if e.startswith('FEEL ')]
-    chk(len(feels) >= 1, f'{b} FEEL events are logged ({len(feels)}): {feels[:6]}')
-    goa_feels = [e for e in feels if 'PLUCKY' in e or True]
-    names = [re.search(r'FEEL (.+) energy', e).group(1) for e in feels if re.search(r'FEEL (.+) energy', e)]
-    chk(all(n in GOA_BAG for n in names), f'{b} feel names {collections.Counter(names)} are known (GOA bag includes PLUCKY)')
+    # v2.2.7: PAD PLAY STYLE events (one per song); GOA songs draw from the GOA bag
+    sty = []; g = None; ntr = 0
+    for _, _, e in E:
+        if e.startswith('TRACK '): g = e.split()[3]; ntr += 1
+        elif e.startswith('PADSTYLE '): sty.append((g, e.split()[1]))
+    chk(ntr >= 1 and len(sty) == ntr and not any(e.startswith('FEEL ') for _, _, e in E), f'{b} PAD STYLE events are logged, one per song ({len(sty)} of {ntr}; no auto FEEL): {sty[:6]}')
+    gs = [s_ for g_, s_ in sty if g_ == 'GOA']
+    chk(all(s_ in GOA_BAG for s_ in gs), f'{b} GOA songs\' styles {collections.Counter(gs)} are in the GOA bag {sorted(GOA_BAG)}')
 
     # SCALE PHRYG DOM lock + GENRE GOA
     ev = start(c) + [(15000, f'enc {c["K3"]} 7'), (18000, f'enc {c["SEL"]} 5'), (180000, 'end')]

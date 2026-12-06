@@ -54,7 +54,7 @@ for b, c in B.items():
     sec = np.interp(t, ms, R[:, 3]).round()
     inb = float(np.mean(np.abs(s[ok3] - med) <= 3)) * 100
     chk(inb >= 90, f'{b} RADIO: the 303 short-term loudness is within +-3 LU of its median ({med:.1f} LUFS) for {inb:.0f} % of the show (v2.2: 65-72 %); range {s[ok3].min() - med:+.1f} .. {s[ok3].max() - med:+.1f} LU')
-    dm = ok3 & (sec == 2)
+    dm = ok3 & (sec == 2) & (t < 298.0)   # (v2.2.7: RADIO's drops only: the S lines keep saying DROP after the hand-back at 298 s, where the 303 is the user's, untrimmed)
     chk(s[dm].min() - med >= -4.0 and s[dm].max() - med <= 4.5, f'{b} RADIO: drops hold the 303 level (DROP {s[dm].min() - med:+.1f} .. {s[dm].max() - med:+.1f} LU re median; v2.2 dipped to -8..-9.4)')
     w = wav16(f'{W}/o/{tag}.wav', 4.0)[:int(294 * 44100)]; tp = true_peak(w, f'{W}/o/_tp.raw')   # RADIO on (4 .. 298 s; the hand-back after it is the user's setting)
     chk(tp <= -1.0, f'{b} RADIO: the output true peak is {tp:.2f} dBTP (sample peak {20 * np.log10(np.abs(w).max() / 32768):.2f} dBFS) from the start to 4 s before the hand-back (v2.2: +0.1)')
@@ -67,9 +67,8 @@ for b, c in B.items():
             elif g0 is not None: po |= (tp_ >= g0) & (tp_ < int(v[1]) / 1000 + 3.0); g0 = None
     if g0 is not None: po |= tp_ >= g0
     pd = sp_[(sp_ > -60) & ~po]
-    lo_ = -16.0 if b == 'smk37' else -10.5   # v2.2.2: the SMK pad sits 1.7 dB lower (scene B level +1). v2.2.6: -14 -> -15: lively/auto-feel in this 5-minute show's padded stretches sit 0.6 LU under the old floor. v2.2.7: -15 -> -16: RADIO's pad is -3 dB and the 303 is -2 dB, so the pad sits 1 LU lower against the 303 (the 5-minute SMK show went -14.1 to -15.1)
-                                             # 2 of its drop phrases to pad-free stretches; over 30-minute shows the calm pad sits where the old one did (pads.py / RESEARCH.md)
-    chk(len(pd) > 100 and lo_ <= float(np.median(pd)) - med <= -5.0, f'{b} RADIO: the pad sits {float(np.median(pd)) - med:+.1f} LU from the 303 where it plays (target {lo_:g}..-5; v2.2: -15 / -23)')
+    lo_ = -20.0                                # v2.2.7 G2: the pad behind the 303 (every style trimmed, EARLY -6 dB): -10.5 / -16 -> -20 on both boards; the per-style check is pads.py
+    chk(len(pd) > 100 and lo_ <= float(np.median(pd)) - med <= -6.0, f'{b} RADIO: the pad sits {float(np.median(pd)) - med:+.1f} LU from the 303 where it plays (target {lo_:g}..-6; v2.2: -15 / -23)')
     d = np.fromfile(f'{W}/o/{tag}.drum', dtype='<i4').astype(np.int64); xc = np.fromfile(f'{W}/o/{tag}.xc', dtype='<i4').astype(np.int64)
     ww = wav16(f'{W}/o/{tag}.wav').astype(np.int64); n_ = min(len(ww), len(xc), len(d))
     on_ = (xc[:n_] != 0x7fffffff) & (np.abs(ww[:n_]) < 32767); df = (ww[:n_] - xc[:n_] - d[:n_])[on_]
