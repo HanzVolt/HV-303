@@ -731,7 +731,11 @@ __attribute__((noinline, minsize)) static void tbr_track(void)             /* th
     tb_gen.len = 16;
     tbr.df = (uint8_t)(tbr_p(20u) ? 2u : tbr_p(45u) ? 1u : 0u);   /* 2: DEVILFISH all track, 1: on the drops, 0: ORIGINAL */
     tbd_set.style = 0; tbd_set.lock = 0; tbd_set.drift = 0;
-    tbr_set(PG_DRUMS, 0, 1 + (int)((g == TBR_GOA ? 3u : g) * TBD_NFAC + tbr_n(TBD_NFAC)));   /* (GOA plays the TRANCE pack) */
+    {   /* v2.2.8 snare cap: the track's first groove is never a factory ROLL pattern (the same draw, folded onto pack steps 1-8) */
+        uint32_t pk = (g == TBR_GOA ? 3u : g) * TBD_NFAC, pn = tbr_n(TBD_NFAC);
+        if (TBD_FAC[pk + pn].fill) pn &= 7u;
+        tbr_set(PG_DRUMS, 0, 1 + (int)(pk + pn));   /* (GOA plays the TRANCE pack) */
+    }
     for (l = 0; l < 4u; l++) tbd_set.lane[TBR_KIT[l][0]].smp = (uint8_t)(tbr_n(2) ? 0u : TBR_KIT[l][1] + tbr_n(TBR_KIT[l][2] - TBR_KIT[l][1] + 1u));
     tbp_seed_roll(tbr_slot());
     tbr_new_line(1);

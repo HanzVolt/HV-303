@@ -119,6 +119,7 @@ __attribute__((noinline)) static int tbd_style(void)
     return s ? s - 1 : tbd.wgenre & 3;
 }
 /* the Drift's pool: POOL 0..10 = the first 2..12 of the playing genre's pack, 11 = ALL 48 */
+static uint8_t tbd_bv_en;                        /* RADIO: varied builds on (declared early: tbd_change and tbd_step are RADIO-aware) */
 static void tbd_change(void)
 {
     uint32_t lo, hi, c = tbd_set.pat, n;
@@ -127,6 +128,10 @@ static void tbd_change(void)
     else { lo = 1u + (uint32_t)g * TBD_NFAC; hi = lo + 1u + tbd_set.pool; }
     if (tbd_set.change == 1u) n = (c >= lo && c < hi) ? c + 1u : lo;                  /* NEXT */
     else { n = lo + tbd_rndn(hi - lo); if (n >= c && c >= lo && c <= hi) n++; if (n > hi) n = lo; }   /* RANDOM: not the same */
+    if (tbd_bv_en && TBD_FAC[n - 1u].fill) {   /* v2.2.8 snare cap (RADIO only): the factory ROLL patterns (fill flag: ACID 12, TECHNO 12, TRANCE 9-12; 16th snare rolls) never play as a groove, which held them for 8 bars to a whole section; the same draw, folded onto pack steps 1-8 */
+        n = lo + ((n - lo) & 7u);
+        if (n == c) n = lo + ((n - lo + 1u) & 7u);
+    }
     tbd_set.pat = (uint8_t)n;
     tbd.changes++;
 }
@@ -218,7 +223,7 @@ static const uint16_t TBD_BV[TBD_NBV][4][6] = {
     {{0, 0, 0, 0, 0, 0x1111}, {0x1010, 0, 0, 0, 0, 0x5555}, {0x5555, 0, 0, 0, 0, 0x5555}, {0x07FF, 0, 0x0800, 0, 0, 0x0555}},          /* SHORT: the roll stops on the 12th 16th: a beat of silence into the drop */
 };
 static const uint8_t TBD_BV_W[TBD_NBV] = {3, 4, 3, 4, 3, 3, 3, 3};   /* weights: the full roll 3 of 26, and never twice within 4 builds; no variant twice in a row */
-static uint8_t tbd_bv_en, tbd_bv, tbd_bv_last = 0xFFu, tbd_bv_cool;   /* RADIO: varied builds on; this build; the last; builds left before the full roll may come back */
+static uint8_t tbd_bv, tbd_bv_last = 0xFFu, tbd_bv_cool;   /* RADIO: varied builds on; this build; the last; builds left before the full roll may come back */
 static uint32_t tbd_bv_seed;
 #ifdef DINGHY_HOST
 static uint8_t tbd_bv_new; static uint32_t tbd_bv_cnt[TBD_NBV];
@@ -428,6 +433,25 @@ static void tbd_step(uint32_t off)
     tbd_step_vel(st, v, semi);
     tbd_chance(st, v);
     aud = tbd_audible();
+    if (tbd_bv_en) {   /* v2.2.8 snare cap (RADIO only; the safety net behind the ROLL-pattern fix): a snare / clap / tom roll (hits at most two 16ths apart) plays 4 bars at most (64 16ths = the 4-bar BUILD, the longest legitimate roll; the longest in the code today is 3 bars). Past that only the backbeat (beats 2 and 4) plays until the groove itself leaves the roll, whatever path made it. */
+        static uint32_t rl_last, rl_0;
+        uint32_t n = tbd.cnt;
+        if (((v[TBD_SNARE] | v[TBD_CLAP] | v[TBD_TOM]) != 0u) && (((aud >> TBD_SNARE) | (aud >> TBD_CLAP) | (aud >> TBD_TOM)) & 1u)) {
+            if (n - rl_last > 2u) rl_0 = n;   /* a new roll: this hit is more than two 16ths after the last one */
+            rl_last = n;
+            if (n - rl_0 >= 64u && (st & 7u) != 4u) {
+#ifdef DINGHY_HOST
+                { static FILE *ll; static int ol; if (!ol) { ol = 1; if (getenv("TB_LIMLOG")) ll = fopen(getenv("TB_LIMLOG"), "w"); } if (ll) { fprintf(ll, "L %u %u\n", (unsigned)n, (unsigned)tbd.brk); fflush(ll); } }   /* host test log: the net caught something */
+#endif
+                v[TBD_SNARE] = v[TBD_CLAP] = v[TBD_TOM] = 0;
+            }
+        }
+    }
+#ifdef DINGHY_HOST
+    { static FILE *dl; static int od; if (!od) { od = 1; if (getenv("TB_DRUMLOG")) dl = fopen(getenv("TB_DRUMLOG"), "w"); }   /* host test log (v22/snare.py): the snare / clap / tom / kick hits of each 16th, after the cap */
+      if (dl) fprintf(dl, "D %u %u %u %u %u %u %u %u\n", (unsigned)(tbd.cnt - 1u), (unsigned)tbd.brk, (unsigned)((tbd.fill_hold || (tbd.fill_on && st >= 8u)) ? 1u : 0u), (unsigned)tbd.fill_on,
+          (unsigned)(v[TBD_SNARE] * ((aud >> TBD_SNARE) & 1u)), (unsigned)(v[TBD_CLAP] * ((aud >> TBD_CLAP) & 1u)), (unsigned)(v[TBD_TOM] * ((aud >> TBD_TOM) & 1u)), (unsigned)(v[TBD_KICK] * ((aud >> TBD_KICK) & 1u))); }
+#endif
     for (l = 0; l < TBD_NL; l++) {
         int32_t o = (int32_t)off;
         if (!v[l] || !((aud >> l) & 1u)) continue;

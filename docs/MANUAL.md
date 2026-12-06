@@ -57,6 +57,7 @@ out the track, (v1.8) EVOLVE, a slow change to the melody, (v1.9) SCENES, a pad 
 - **Eight snare builds (v2.2.2):** RADIO's BUILD is one of eight variants, not always a snare on every 16th.
 - **SMK pad level (v2.2.2):** on the SMK-37 Elite, GHOST scene B is only a little louder than scene A, so the pad sits lower under the 303.
 - **RADIO MIX (v2.2.8):** in RADIO press FX: the four knobs set DRUMS, 303, PAD and KICK DRIVE (section 14.2); FX again goes back.
+- **RADIO snare rolls (v2.2.8):** in RADIO a snare roll only comes as the build into a drop or as a short fill at the end of a phrase or section, never as the beat of a whole section, and never longer than 4 bars.
 - **RADIO knobs (v2.2.3):** K2 / K6 = KEY, K3 / K7 = SCALE, K4 / K8 = pad reroll (a new pad sound and feel on every click).
 
 There are two builds, one for each keyboard. They work the same way. Only some button names and knob numbers differ.

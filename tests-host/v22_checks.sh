@@ -22,6 +22,7 @@
 #  16. v2.2.7 KICK DRIVE (DRUMS 3/8 K4; 0 = v2.2.7 bit for bit; saved) and RADIO's per-song kick (4 flavors, never twice in a row, genre weights): v22/kick.py.
 #  17. v2.2.8 RADIO MIX (FX while RADIO plays: DRUMS / 303 / PAD 0 = mute .. 64 = 0 dB .. 127 = +6 dB, KICK DRIVE 0 = AUTO; untouched = v2.2.7 sample for sample; mutes exact,
 #     ramped; +6 dB within the ceilings; stored ver 9 only after the hand-back, never while RADIO plays; v2.2.7 saves migrate): v22/mix.py.
+#  18. v2.2.8 RADIO snare rolls only as the build into a drop and as a phrase / section-end fill (never in a groove, never over 4 bars; the factory ROLL patterns stay out of RADIO): v22/snare.py.
 #  7. page titles <= 23 characters and the LARGE layout fits (TB_TITLE_CHECK, TB_FIT_CHECK).
 #  9. the robot DJ (RADIO visualizer, both boards; v2.2.4 pose frames: each pose his picture plus its sprite exactly, crossfaded whole-pose moves on 16ths,
 #     knob poses and home held >= 2 beats, knob poses follow the knob RADIO turns) and the lossless kit (sample for sample the shared kit): v22/robot.py.
@@ -39,6 +40,9 @@ if [ -n "$V211_SRC" ]; then cp -r $V211_SRC/. $W/base/; else git -C $REPO archiv
 git -C $REPO archive 5560d26 | tar -x -C $W/base22   # the v2.2 release commit: COMP OFF must sound exactly like it
 mkdir -p $W/base227; git -C $REPO archive 2e33694 | tar -x -C $W/base227   # v2.2.7 drum mix, before G2: KICK DRIVE 0 must sound exactly like it
 mkdir -p $W/base228; git -C $REPO archive cd85698 | tar -x -C $W/base228   # v2.2.7 as released: RADIO MIX untouched must sound exactly like it
+# v2.2.8 snare rule: RADIO's snare rolls changed on purpose, so the RADIO MIX reference is v2.2.7 plus that one change (the commit "RADIO snare rolls only as builds ...")
+SNC=$(git -C $REPO log --format=%H -1 --grep='RADIO snare rolls only as builds')
+[ -n "$SNC" ] && git -C $REPO diff $SNC^ $SNC -- common fm1/firmware smk37/firmware | (cd $W/base228 && patch -p1 -s)
 for b in fm1 smk37; do mkdir -p $W/tree/$b; cp -r $REPO/$b/firmware $REPO/$b/tests $W/tree/$b/; done
 (cd $W && python3 $REPO/tools/agc/tap_patch.py)          # taps (TAP303 / TAPMIX) and TB_KN / TB_BASSON / TB_DRUMS in a scratch copy only
 hb() {   # hb <tree> <board> <out> [cflags]
@@ -54,7 +58,7 @@ for b in fm1 smk37; do
   hb $REPO $b $W/f_$b                          # as shipped (title / fit checks)
   hb $W/base22 $b $W/b22_$b                    # v2.2 (5560d26), for the COMP OFF = v2.2 comparison
   hb $W/base227 $b $W/b227_$b                  # v2.2.7 (2e33694): clean kick, for the KICK DRIVE 0 = v2.2.7 comparison
-  hb $W/base228 $b $W/b228_$b                  # v2.2.7 as released (cd85698): RADIO MIX untouched = v2.2.7, and its ver 8 saves
+  hb $W/base228 $b $W/b228_$b                  # v2.2.7 as released (cd85698) + the v2.2.8 snare rule: RADIO MIX untouched = it, and its ver 8 saves
 done
 
 # ---- 1. translated-navigation equivalence against v2.1.1
@@ -85,6 +89,8 @@ python3 v22/genre.py $W $REPO || fail=1
 python3 v22/kick.py $W $REPO || fail=1
 # ---- 17. v2.2.8: RADIO MIX (FX in RADIO: DRUMS / 303 / PAD / KICK DRIVE, saved after the hand-back)
 python3 v22/mix.py $W $REPO || fail=1
+# ---- 18. v2.2.8: RADIO's snare rolls
+python3 v22/snare.py $W $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt
