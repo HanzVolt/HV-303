@@ -1644,3 +1644,10 @@ MUTE LANES = keys · DRUM STEPS = cycle step · DRUM SOUND = next lane · PAD PL
 </div>
 
 </div>
+
+## KEYS 303 / 101 (v2.2.13, FM-1)
+
+Press **OCT+ then OCT−** within 0.4 s to switch the keys between the 303 and the HV-101. The screen says KEYS: 101 (or KEYS: 303) and, while the keys are on the 101, the hint line shows KEYS 101.
+On the 101 the keys and incoming MIDI notes play the HV-101 live, one note at a time, playing or stopped, even with 101 ON off. Hold one key and press another to glide (PORTA MODE: AUTO glides between held keys, ON always, OFF never). While PLAY runs, a held key takes the 101 over; let go and its own line comes back.
+The switch opens the HV-101 pages: K1–K4 edit the four settings on the screen and SELECT turns through the nine pages (all 34 settings). Switching back returns to the 303 page you came from.
+A single OCT+ now moves the octave after 0.4 s. In RADIO the switch does nothing. The switch is not saved: the FM-1 always starts with the keys on the 303. The SMK-37 Elite is unchanged.

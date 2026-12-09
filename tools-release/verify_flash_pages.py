@@ -10,11 +10,11 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 import os
 R = Path(os.environ.get('HV_RELEASE', str(Path(__file__).resolve().parent.parent / 'release')))
-V = os.environ.get('HV_V', 'v2.1'); D = os.environ.get('HV_D', ''); SH = R / 'flash-shots'; SH.mkdir(exist_ok=True)
+V = os.environ.get('HV_V', 'v2.1'); VS = os.environ.get('HV_VS', V); D = os.environ.get('HV_D', ''); SH = R / 'flash-shots'; SH.mkdir(exist_ok=True)
 BOARDS = {
  'fm1': dict(page=R/f'fm1/HV-303-Flash-FM1-3030-{V}.html', old=R/f'fm1/TB303-Flash-FM1-3030-{V}-{D}.html', fwsc=R/f'fm1/TB303-FM1-3030-{V}-{D}.fwsc',
              port='FM-1', pre='FM-1_015', ident='FM-1_3030', loader='ota-FM-1_900'),
- 'smk37': dict(page=R/f'smk37/HV-303-Flash-SMK37-Elite-3030-{V}.html', old=R/f'smk37/TB303-Flash-SMK37-Elite-3030-{V}-{D}.html', fwsc=R/f'smk37/TB303-SMK37-Elite-3030-{V}-{D}.fwsc',
+ 'smk37': dict(page=R/f'smk37/HV-303-Flash-SMK37-Elite-3030-{VS}.html', old=R/f'smk37/TB303-Flash-SMK37-Elite-3030-{VS}-{D}.html', fwsc=R/f'smk37/TB303-SMK37-Elite-3030-{VS}-{D}.fwsc',
              port='SMK-37 Elite', pre='SMK-37 Elite_900', ident='SMK-37 Elite_3030', loader='ota-FM-1_900'),
 }
 def logical(fwsc):   # same as PKG.logicalImage in the page

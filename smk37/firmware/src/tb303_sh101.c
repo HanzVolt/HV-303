@@ -68,6 +68,27 @@ typedef struct { int32_t off; uint8_t kind, trig, glide; int8_t note; } t101_ev_
 enum { T101_E_ON = 1, T101_E_OFF, T101_E_PITCH };
 static t101_ev_t t101_ev[8];
 static uint32_t t101_nev;
+#ifndef TB_KEYS101
+#define TB_KEYS101 0                            /* (tb303_app.c sets it: 1 on the FM-1 from v2.2.13; the SMK-37 Elite and test_sh101 build without it) */
+#endif
+#if TB_KEYS101
+/* v2.2.13 FM-1: the keys (and MIDI notes) play the 101 (OCT+ then OCT-, tb303_app.c). Main loop -> audio as the 303's live ring (tb_live_put):
+ * kind 1 = a key (leg: another key was held = legato), 0 = the last key up. t101_begin takes them at the block start (core 0); t101_lv = a key
+ * holds the voice: the voice runs (t101_active) whatever 101 ON says, playing or stopped, and the 101's own line rests until the key goes up. */
+typedef struct { uint8_t kind, leg; int8_t note, pad; } t101_lq_t;
+#define T101_LQ 16u
+static t101_lq_t t101_lq[T101_LQ];
+static volatile uint32_t t101_lq_w, t101_lq_r;
+static uint8_t t101_lv;
+__attribute__((minsize)) static void t101_live_put(uint8_t kind, int note, int leg)
+{
+    t101_lq_t *q = &t101_lq[t101_lq_w % T101_LQ];
+    if (t101_lq_w - t101_lq_r >= T101_LQ) return;
+    q->kind = kind; q->note = (int8_t)note; q->leg = (uint8_t)(leg != 0);
+    RING_PUBLISH();
+    t101_lq_w = t101_lq_w + 1u;
+}
+#endif
 
 static inline __attribute__((always_inline)) int32_t t101_m24(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 24); }
 /* polyBLEP correction at an edge, Q15 (x H/2): p = phase past the edge (mod 2^32). Post-edge sample: 2x - x^2 - 1; the sample before: x'^2 */
@@ -266,6 +287,18 @@ static void t101_push(int32_t off, uint8_t kind, int note, uint8_t trig, uint8_t
 }
 static void t101_begin(void)
 {
+#if TB_KEYS101
+    while (t101_lq_r != t101_lq_w) {
+        const t101_lq_t *q = &t101_lq[t101_lq_r % T101_LQ];
+        if (q->kind) {
+            if (!t101_lv) { t101_nev = 0; t101s.sgate = 0; }   /* the key takes the voice: the line's carried-over events go, its next note starts fresh */
+            if (q->leg && t101_lv) t101_push(0, T101_E_PITCH, q->note, t101_p[T101_GATE] == 1u, t101_p[T101_PORTM] != 0u);   /* legato, as the line's ties: GATE TRIG retriggers, AUTO glides */
+            else t101_push(0, T101_E_ON, q->note, 1, t101_p[T101_PORTM] == 1u);
+            t101_lv = 1;
+        } else if (t101_lv) { t101_push(0, T101_E_OFF, 0, 0, 0); t101_lv = 0; }
+        t101_lq_r = t101_lq_r + 1u;
+    }
+#endif
     if (t101s.sgate && (!tbs.running || !t101_p[T101_ON] || T101_MUTE)) { t101_push(0, T101_E_OFF, 0, 0, 0); t101s.sgate = 0; }
 }
 static void t101_start(void) { t101s.cnt = 0; }
@@ -277,6 +310,9 @@ static void t101_step(uint32_t off)
     uint8_t d, tie;
     int note;
     if (!t101_p[T101_ON] || T101_MUTE || !len) return;
+#if TB_KEYS101
+    if (t101_lv) return;                        /* v2.2.13: a held key has the voice; the line keeps its place (cnt) and comes back at its next note */
+#endif
     s = c % len;
 #if TBR_101
     if (t101_rad) { s = (tbd.cnt - 1u) & 31u; len = 32u; }   /* (RADIO: the bar's half of the 2-bar line, from the drum clock: bar-aligned whenever RADIO started) */
@@ -302,6 +338,9 @@ static void t101_step(uint32_t off)
 static int t101_active(void)
 {
     uint32_t tail = t101v.es != 0 || t101v.vca > 4096;
+#if TB_KEYS101
+    tail |= t101_lv;                            /* v2.2.13: a held key runs the voice (101 ON or not, playing or stopped) */
+#endif
     return (t101_p[T101_ON] && !T101_MUTE && tbs.running) || tail;
 }
 static void t101_end(uint32_t n)

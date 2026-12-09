@@ -20,6 +20,9 @@
  *   SMK-37      faders: CUTOFF RESO ENVMOD DECAY (FADER BANK: ACCENT TUNE TEMPO VOLUME); pads = the 16 steps;
  *               velocity >= 100 = accent (live and step record); KNOB BANK = HOME */
 #include "tb303_dsp.c"
+#ifndef TB_KEYS101
+#define TB_KEYS101 (!BOARD_SMK37)               /* v2.2.13: the FM-1's keys play the 303 or the 101 (OCT+ then OCT-); the SMK-37 Elite stays v2.2.12 */
+#endif
 #ifndef RING_PUBLISH
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #endif
@@ -316,6 +319,9 @@ static uint8_t ui_dirty = 7;                    /* 1 header, 2 body, 4 steps */
 #define V22_BSS __attribute__((section(".bss.v22")))   /* v2.2 main-loop state in its own section (as SK_BSS): the audio globals keep their layout and code */
 static uint8_t ui_unsaved V22_BSS;                    /* v2.2 (UX5): edits since boot / the last SAVE: the title's P1* */
 static char ui_tbuf[16] V22_BSS;                     /* v2.2 (UX4): "TRANSPOSE +3" */
+#if TB_KEYS101
+static uint8_t ui_keys101 V22_BSS;              /* v2.2.13 FM-1: 1 = the keys and MIDI notes play the 101 (not saved: boots on the 303) */
+#endif
 static const char *ui_msg;
 static uint32_t ui_msg_until, ui_save_armed_until, ui_rec_t0;
 static uint8_t ui_shown_step = 0xFF, ui_shown_run;
@@ -893,6 +899,10 @@ __attribute__((minsize)) static void tb_hint(char *b)
     const char *h = PG_HINT[ui_page];
     b[0] = 0;
     if (ui_sec == SEC_LIVE || tbrv.on) return;  /* (LIVE and RADIO draw the band themselves) */
+#if TB_KEYS101
+    if (ui_keys101) h = ui_page == PG_SH1 ? "KEYS 101 ~ ON OFF" : ui_page == PG_SH2 ? "KEYS 101 ~ NEW" : "KEYS 101";   /* v2.2.13: always shown while the keys play the 101 */
+    else
+#endif
     if (ui_page == PG_DF1 || ui_page == PG_DF2) h = kn[TBK_MODEL] ? "~ ORIGINAL" : "~ DEVILFISH ON";
     else if (ui_page == PG_GEN3) h = tb_evo_on ? (BOARD_SMK37 ? "~ EVOLVE" : "~ EVOLVE  REC UNDO") : "~ NEW  REC UNDO";   /* (SMK-37: SCALE is wider) */
     else if (ui_page == PG_STEP) h = ui_rec ? (BOARD_SMK37 ? "~ REST SEQ TIE" : "KEYS ~ REST SEQ TIE") : "SEQ PAGE REC RECORD";
@@ -1622,10 +1632,60 @@ static void tbr_genre(int32_t e);
 #if TB_ROBOT
 #include "tb303_robot.c"         /* v2.2 robot DJ (SMK-37 Elite) */
 #endif
+#if TB_KEYS101
+/* v2.2.13 FM-1: KEYS 303 / 101. OCT+ then OCT- within 0.4 s switches; not saved (every boot starts on the 303). On the 101 the keys and
+ * MIDI notes play it live (mono, last key: back to the highest key still held, legato as its PORTA MODE says), playing or stopped. */
+static uint8_t k101_on V22_BSS, k101_cur V22_BSS, k303_sec V22_BSS, k303_page V22_BSS;
+static uint8_t k101_kn[32] V22_BSS;             /* the note each FM-1 key started (an OCT change while held cannot strand it) */
+static uint32_t k101_held[4] V22_BSS;           /* notes held, keys and MIDI (MIDI number: 48 = middle C) */
+static uint32_t k_up_t V22_BSS;                 /* a lone OCT+ waiting its 0.4 s */
+__attribute__((minsize)) static void k101_press(int n)
+{
+    if (n < 0) n = 0;
+    if (n > 127) n = 127;
+    k101_held[n >> 5] |= 1u << (n & 31);
+    t101_live_put(1, n - 48, k101_on);          /* (101 note 0 = C3 at 8 FT: middle C plays the 101's own C, CHOICE) */
+    k101_on = 1; k101_cur = (uint8_t)n;
+}
+__attribute__((minsize)) static void k101_release(int n)
+{
+    int h;
+    if (n < 0) n = 0;
+    if (n > 127) n = 127;
+    k101_held[n >> 5] &= ~(1u << (n & 31));
+    if (!k101_on || n != k101_cur) return;
+    for (h = 127; h >= 0 && !((k101_held[h >> 5] >> (h & 31)) & 1u); h--) {}
+    if (h < 0) { t101_live_put(0, 0, 0); k101_on = 0; }
+    else { t101_live_put(1, h - 48, 1); k101_cur = (uint8_t)h; }
+}
+__attribute__((minsize)) static void k101_all_off(void)
+{
+    memset(k101_held, 0, sizeof k101_held);
+    if (k101_on) t101_live_put(0, 0, 0);
+    k101_on = 0;
+}
+__attribute__((minsize)) static void keys_toggle(void)
+{
+    if (tbr.on) return;                         /* (RADIO: the keys rest, RADIO plays the 101) */
+    k101_all_off();
+    if (!tbs.running && key_prev) { tb_live_put(0, 0, 0, 0); key_last = -100; }   /* (a 303 key held: its note ends) */
+    ui_keys101 ^= 1u;
+    ui_message(ui_keys101 ? "KEYS: 101" : "KEYS: 303");
+    ui_dirty |= 7;
+    if (ui_sec == SEC_LIVE || drum_keys_active()) return;   /* LIVE and the drum keys keep their page (drum pages: the keys stay the drums until you leave) */
+    if (ui_keys101) {
+        ui_rec = 0;
+        if (ui_sec != SEC_101) { k303_sec = ui_sec; k303_page = ui_page; ui_sec = SEC_101; ui_page = PG_SH1; }
+    } else if (ui_sec == SEC_101) { ui_sec = k303_sec; ui_page = k303_page; }   /* back to the 303 page it came from (PANEL at first) */
+}
+#endif
 __attribute__((minsize)) static void keys_service(uint64_t now)
 {
     uint64_t on = now & ~key_prev, off = key_prev & ~now;
     uint32_t k;
+#if TB_KEYS101
+    if (k101_on && (tbr.on || drum_keys_active())) k101_all_off();
+#endif
     if (tbr.on) { key_prev = now; return; }     /* v2.2 RADIO: the keys rest */
     if (drum_keys_active() || ((key_prev >> 24) & 1u)) {
         for (k = 0; k < 27u; k++) if ((on >> k) & 1u) drum_key(k, key_accent(k));
@@ -1633,6 +1693,16 @@ __attribute__((minsize)) static void keys_service(uint64_t now)
         key_prev = now;
         return;
     }
+#if TB_KEYS101
+    if (ui_keys101 && !ui_rec) {                /* v2.2.13: the keys play the 101 (REC still writes the 303's steps) */
+        for (k = 0; k < 32u; k++) {
+            if ((on >> k) & 1u) { int n = key_semis(k) + 48; k101_kn[k] = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n); k101_press(k101_kn[k]); }
+        }
+        for (k = 0; k < 32u; k++) if ((off >> k) & 1u) k101_release(k101_kn[k]);
+        key_prev = now;
+        return;
+    }
+#endif
     for (k = 0; k < 64u; k++) {
         if (!((on >> k) & 1u)) continue;
         if (ui_rec) { rec_write(TB_NOTE, key_semis(k), key_accent(k)); ui_dirty |= 7; continue; }
@@ -1672,6 +1742,9 @@ __attribute__((minsize)) static void midi_service(void)
         if (tbc_mode == TBC_INT && st == 0xFCu) { tb_stop_req = 1; ui_dirty |= 7; continue; }
         if (st >= 0xF0u) { if (st == 0xFAu || st == 0xFBu || st == 0xFCu) ui_dirty |= 7; continue; }
         if (ui_midich && (st & 15u) + 1u != ui_midich) continue;
+#if TB_KEYS101
+        if (ui_keys101 && !tbr.on && (ty == 0x90u || ty == 0x80u)) { if (ty == 0x90u && d2) k101_press(d1 & 127u); else k101_release(d1 & 127u); continue; }   /* v2.2.13 */
+#endif
         if (ty == 0x90u && d2) {
             int32_t s = (int32_t)d1 - 48;               /* MIDI C3 (48) = middle C */
             if (tbs.running) { while (s > 12) s -= 12; while (s < -12) s += 12; tb_bank.transpose = (int8_t)s; continue; }
@@ -1717,7 +1790,15 @@ __attribute__((minsize)) static void controls(void)
         if ((int32_t)(ui_save_armed_until - fm1_ms) > 0) { ui_save_armed_until = fm1_ms; tbl_swap(); if (tbr.rest) tbr_swap(); r = tb_save(); if (tbr.rest) tbr_swap(); tbl_swap(); if (r == 0) { ui_unsaved = 0; ui_message("SAVED"); } else ui_message("SAVE FAILED"); }
         else { ui_save_armed_until = fm1_ms + 3000u; ui_message("SAVE: PRESS SAVE AGAIN"); ui_msg_until = ui_save_armed_until; }   /* v2.2 (UX5): the prompt stays the 3 s SAVE waits */
     }
+#if TB_KEYS101
+    /* v2.2.13: OCT+ then OCT- within 0.4 s = KEYS 303 / 101 (taken before RADIO's OCT- then OCT+ can see the OCT-) */
+    if (k_up_t && (b & (1u << BTN_OCT_DOWN)) && !(b & (1u << BTN_OCT_UP)) && fm1_ms - k_up_t <= 400u) { k_up_t = 0; keys_toggle(); b &= ~(1u << BTN_OCT_DOWN); }
+#endif
     if (tbr_oct(b)) b &= ~((1u << BTN_OCT_DOWN) | (1u << BTN_OCT_UP));   /* v2.2 RADIO on / off (LIVE: OCT- then OCT+) */
+#if TB_KEYS101
+    if (k_up_t && fm1_ms - k_up_t > 400u) { k_up_t = 0; b |= 1u << BTN_OCT_UP; }   /* a lone OCT+: the octave, 0.4 s late */
+    else if (!tbr.on && (b & (1u << BTN_OCT_UP)) && !(b & (1u << BTN_OCT_DOWN))) { if (k_up_t) { if (ui_kboct < 2) ui_kboct++; } k_up_t = fm1_ms | 1u; b &= ~(1u << BTN_OCT_UP); }
+#endif
     tbl_glo(b, rel);                            /* v2.2 GLO: short = the model (on release), held = LIVE */
     b &= ~(1u << BTN_GLO);
     if (ui_sec == SEC_LIVE) b &= ~tbl_buttons(b, rel);

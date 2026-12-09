@@ -881,10 +881,14 @@ __attribute__((minsize)) static void lg_fit_check(void)
     }
     {   /* v2.2.5: every hint line (both models, REC, EVOLVE, scene) is whole glyphs and fits the Devil Fish plate (116 px) */
         char h[40];
-        uint32_t mo, rc, ev, ed, hmax = 0;
+        uint32_t mo, rc, ev, ed, kk, hmax = 0;
         char hw[40] = "";
+        for (kk = 0; kk < 1u + TB_KEYS101; kk++)   /* (v2.2.13 FM-1: also with the keys on the 101) */
         for (pg = 0; pg < PG_N; pg++) for (mo = 0; mo < 2; mo++) for (rc = 0; rc < 2; rc++) for (ev = 0; ev < 2; ev++) for (ed = 0; ed < 2; ed++) {
             int32_t w;
+#if TB_KEYS101
+            ui_keys101 = (uint8_t)kk;
+#endif
             ui_page = (uint8_t)pg; kn[TBK_MODEL] = (uint8_t)mo; ui_rec = (uint8_t)rc; tb_evo_on = (uint8_t)ev; tbp_set.edit = (uint8_t)ed; ui_sec = SEC_PAT;
             tb_hint(h); n++;
             if (!h[0]) continue;
@@ -894,6 +898,9 @@ __attribute__((minsize)) static void lg_fit_check(void)
         }
         printf("fit: widest hint line: %u px, \"%s\" (the plate takes 116)\n", hmax, hw);
         ui_rec = 0; tb_evo_on = 0; tbp_set.edit = 0; kn[TBK_MODEL] = 0; ui_sec = 0;
+#if TB_KEYS101
+        ui_keys101 = 0;
+#endif
     }
     {   /* the STEP EDIT plate with the cursor: the widest (16/16, REC, P16, EXT) */
         tb_pat_t *p = ui_pat();
