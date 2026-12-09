@@ -46,7 +46,7 @@ for b, c in B.items():
     R = radio(300)
     # ---- A: default = 2dc66cf
     ev = R + fx(8000) + fx(20000) + fx(30000) + [(40000, f'btn {c["SEQ"]}')] + fx(50000) + fx(56000) + stop(90000) + [(100000, 'end')]
-    run('f', b, f'la1_{b}', ev); run('b2dc', b, f'la2_{b}', ev)
+    run('fq', b, f'la1_{b}', ev); run('b2dc', b, f'la2_{b}', ev)   # (v2.2.14: fq_ = without the FM-1's 101 tiers, which change RADIO's 101 on purpose; v22/tier101.py: fq_ = v2.2.13)
     x, y = wav16(f'{W}/o/la1_{b}.wav'), wav16(f'{W}/o/la2_{b}.wav')
     chk(len(x) == len(y) and np.array_equal(x, y) and np.abs(x).max() > 1000, f'{b} 101 LEVEL untouched (64): RADIO 100 s with the MIX page opened and closed, SEQ and the stop is 2dc66cf (v2.2.11) sample for sample ({len(x)} samples, peak {np.abs(x).max()})')
     rm(f'la1_{b}.wav', f'la2_{b}.wav')

@@ -29,6 +29,7 @@ if not os.path.isdir(vdir):
     os.makedirs(vdir); subprocess.run(f'git -C {REPO} archive 8fa4065 | tar -x -C {vdir} && sh {vdir}/common/sync.sh > /dev/null', shell=True, check=True)
 def build(root, b, out, *fl):
     D = ['-DBOARD_SMK37=1'] if b == 'smk37' else []
+    D += ['-DTBR_TIER=0']   # (v2.2.14: the part as v2.2.11-v2.2.13 wrote it; the FM-1's tiers change it on purpose and are checked by v22/tier101.py, which proves this build = v2.2.13)
     return subprocess.Popen(['cc', '-O2', '-w', '-DDINGHY_HOST', '-DAPP_VER="2.2.12-3030"'] + D + list(fl) + [f'-I{root}/{b}/firmware/hal', f'-I{root}/{b}/firmware/src', f'-I{root}/{b}/firmware/gen', '-o', out, f'{root}/{b}/firmware/src/volt.c', '-lm'])
 ps = []
 for b in B:

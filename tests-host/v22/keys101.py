@@ -52,7 +52,7 @@ o = ui(run('f', 'ka6', RADIO + TOG(8000) + [(10000, 'end')]))
 chk('KEYS: 101' not in o, f'A in RADIO OCT+ then OCT- does not switch')
 # ---- B
 ev = RADIO + [(30000, f'btn {OD}'), (30200, f'btn {OU}'), (36000, 'end')]
-run('f', 'kb1', ev); run('b2212', 'kb2', ev)
+run('fq', 'kb1', ev); run('b2212', 'kb2', ev)   # (v2.2.14: fq_ = without the 101 tiers (= v2.2.13, v22/tier101.py B): this checks the OCT combo, not RADIO's 101)
 x, y = wav16(f'{W}/o/kb1.wav'), wav16(f'{W}/o/kb2.wav')
 chk(len(x) == len(y) and np.array_equal(x, y) and np.abs(x).max() > 1000, f'B RADIO by OCT- then OCT+ (start, 30 s, stop): v2.2.12 sample for sample')
 # ---- C

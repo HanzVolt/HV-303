@@ -11,9 +11,9 @@ mkdir -p logs images
 mkdir -p "$TMPDIR" "$V22C_DIR"
 export TMPDIR V22C_DIR
 R=release; D=$(TZ=America/New_York date +%Y%m%d); DT=$(TZ=America/New_York date "+%-d %b %Y")
-export TB303_VER=2.2.13-3030
-TB303_VER_SMK=2.2.12-3030; VS=v2.2.12   # v2.2.13 is FM-1 only (KEYS 303 / 101): the SMK-37 Elite is built as v2.2.12, byte for byte the v2.2.12 image
-V=v2.2.13   # (v2.2.13 FM-1: OCT+ then OCT- = KEYS 303 / 101, the keys and MIDI notes play the HV-101 live) (v2.2.12: RADIO MIX's 4th knob is 101 LEVEL in place of KICK DRIVE (RADIO's kick stays AUTO); v2.2.11: RADIO writes and plays an HV-101 part in every song; the SMK font data packed 1 bit a pixel as the FM-1's; the LARGE fonts as one 2-bit stream a glyph (-2,187 B, the same pixels); the loader-window gates below. v2.2.10: the SH-101 pages as a dark slider panel with the real panel names and the HV-101 wordmark, FM-1 font data packed 1 bit a pixel (-6,128 B, text pixels identical); v2.2.9: the SH-101 voice, off by default; v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
+export TB303_VER=2.2.14-3030
+TB303_VER_SMK=2.2.12-3030; VS=v2.2.12   # v2.2.13 and v2.2.14 are FM-1 only (KEYS 303 / 101; RADIO's 101 tiers): the SMK-37 Elite is built as v2.2.12, byte for byte the v2.2.12 image (the tiers need ~2.2 KB, the SMK has 132 B over its 4,096 B window margin)
+V=v2.2.14   # (v2.2.14 FM-1: RADIO's 101 in three tiers a song (QUIET / SUPPORT / FEATURED, never FEATURED twice in a row), the genre's main movement, FEATURED windows that hand back on the drop with the 303 a little back, half-time and triplet runs) (v2.2.13 FM-1: OCT+ then OCT- = KEYS 303 / 101, the keys and MIDI notes play the HV-101 live) (v2.2.12: RADIO MIX's 4th knob is 101 LEVEL in place of KICK DRIVE (RADIO's kick stays AUTO); v2.2.11: RADIO writes and plays an HV-101 part in every song; the SMK font data packed 1 bit a pixel as the FM-1's; the LARGE fonts as one 2-bit stream a glyph (-2,187 B, the same pixels); the loader-window gates below. v2.2.10: the SH-101 pages as a dark slider panel with the real panel names and the HV-101 wordmark, FM-1 font data packed 1 bit a pixel (-6,128 B, text pixels identical); v2.2.9: the SH-101 voice, off by default; v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
 FM1_ID=FM-1_3030; SMK_ID="SMK-37 Elite_3030"
 case "$(cd $R 2>/dev/null && pwd -P)" in /workspace/hv303-v2/*) echo "refusing to write into the v2.0 tree"; exit 1;; esac   # (v2.1 / v2.1.1: this worktree's own release/ only)
 rm -rf $R/fm1 $R/smk37 $R/logs; mkdir -p $R/fm1 $R/smk37 $R/logs renders/dsp
@@ -89,9 +89,11 @@ done
 HV_RELEASE=$PWD/$R HV_V=$V HV_VS=$VS HV_D=$D timeout 600 python3 tools-release/verify_flash_pages.py > $R/logs/flashpage-flow-mock.txt 2>&1   # offline: a mock device, nothing real is touched
 # v2.2.11: each page refuses an image past the window itself (an offline simulation that keeps FLASH disabled, and the click, before MIDI permission).
 # The four pages must pass it. Negative controls, packed as build.py packs (tools-release/make_oversize_control.py, never published): the SMK-37 Elite
-# image + 8,192 B (past the window) and the FM-1 image + 4,700 B (inside the window and its app slot, under 4,096 B to spare): both pages must refuse, and both gates above too.
+# image + 8,192 B (past the window) and the FM-1 image + (its margin - 4,096 + 128) B (inside the window and its app slot, 3,968 B to spare, under the 4,096 B): both pages must refuse, and both gates above too.
+# (v2.2.14: was a fixed 4,700 B, which no longer fits the FM-1 app slot since v2.2.13; computed from the image, and checked to stay inside the slot.)
+FX=$((WF - F - 4096 + 128)); [ $((F + FX)) -le 581564 ]
 python3 tools-release/make_oversize_control.py smk37 $R/smk37/volt.bin smk37/build/loader/ota.bin 8192 "$SMK_ID" $TMPDIR/control-smk.fwsc $TMPDIR/control-smk.bin > $R/logs/controls.txt
-python3 tools-release/make_oversize_control.py fm1 $R/fm1/volt.bin fm1/build/loader/ota.bin 4700 "$FM1_ID" $TMPDIR/control-fm1.fwsc $TMPDIR/control-fm1.bin >> $R/logs/controls.txt
+python3 tools-release/make_oversize_control.py fm1 $R/fm1/volt.bin fm1/build/loader/ota.bin $FX "$FM1_ID" $TMPDIR/control-fm1.fwsc $TMPDIR/control-fm1.bin >> $R/logs/controls.txt
 if python3 tools-release/loader_window_check.py smk37 $TMPDIR/control-smk.bin $TMPDIR/control-smk.fwsc 4096 >> $R/logs/controls.txt; then echo "FAIL: a negative control passed: loader_window_check.py smk37"; exit 1; fi
 if python3 tools-release/loader_window_check.py fm1 $TMPDIR/control-fm1.bin $TMPDIR/control-fm1.fwsc 4096 >> $R/logs/controls.txt; then echo "FAIL: a negative control passed: loader_window_check.py fm1"; exit 1; fi
 if python3 tools-release/flash_powercut_sim.py smk37 $TMPDIR/control-smk.fwsc $TMPDIR/control-smk.bin $OLD228/TB303-SMK37-Elite-3030-v2.2.8-20261206.fwsc $OLDB228/smk37/volt.bin quick >> $R/logs/controls.txt; then echo "FAIL: a negative control passed: flash_powercut_sim.py smk37"; exit 1; fi

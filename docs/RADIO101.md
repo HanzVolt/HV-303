@@ -46,6 +46,25 @@ TECHNO stabs: 0 % under 160 Hz (41–55 dB under the 303 there). True peak with 
 same law as DRUMS, 303 and PAD: 64 (the default) = the level in the table above, bit for bit; 1..63 = -24..0 dB; 65..127 = 0..+6 dB; 0 = RADIO's 101 muted (it glides over one audio block, no click). DRUMS / 303 / PAD do not move the 101.
 It is held across songs and stored like the other three after the hand-back (bit 7 of the stored byte marks the new meaning; a v2.2.8-v2.2.11 record loads with 64). The user's own 101 is not affected.
 
+## v2.2.14 (FM-1): three tiers, movement, half-time, triplets
+
+Approved by Hans on Dec 8, 2026 (the plan: /var/tmp/sh101-research/report.md). Code: tb303_radio.c t1r_plan / t1r_tick (`TBR_TIER`, on for the FM-1; `-DTBR_TIER=0` = v2.2.13's RADIO sample for sample), tb303_sh101.c (triplet bars), tb303_drums.c (the two levels).
+
+- Tier per song from the 101's own stream (t1r.rt), never FEATURED twice in a row. FEATURED is drawn with p / (1 - p) when the last song was not FEATURED, so the share is p:
+  ACID 20 / 55 / 25, HOUSE 40 / 50 / 10, TECHNO 25 / 55 / 20, TRANCE 25 / 60 / 15, GOA 10 / 55 / 35 (QUIET / SUPPORT / FEATURED, %).
+- QUIET: x0.562 (-5.0 dB) on the 101 bus, CUTOFF -8, 60 % of the notes, no movement, no triplets.
+- SUPPORT: the v2.2.11 part; CUTOFF layers held a section: INTRO (silent), BUILD -24 -> 0 as before, first DROP +2, later drops +5, BREAK -18, OUTRO -8. Movement in drops only, an 8-bar triangle peaking on bar 4 (the 303's ride peaks on the phrase line):
+  ACID PW +20, HOUSE PW +24, TECHNO CUTOFF -5 .. +5 / RESONANCE -4 .. +4 (both ways round the layer, so its level stays), TRANCE CUTOFF +4 .. -3 against the 303's ride, DECAY +4 on alternate phrases, GOA PW +20.
+  Outside a FEATURED window the 101's CUTOFF is never more than +6 over the song's own.
+- FEATURED window: the BREAK (>= 8 bars, after a drop) and the BUILD after it, landing on the DROP (at most 24 bars where the break allows: it starts later in the break, keeping >= 8 of it), or the middle 8 bars of the second drop (>= 16 bars). Half and half where both exist.
+  In it: 101 x1.334 (+2.5 dB), CUTOFF +10, RESONANCE +6 (<= 85), ENV +8, >= 75 % of the notes; movement: ACID PW +56 / CUTOFF +4 / RES +4, HOUSE PW +64 / CUTOFF +4, TECHNO CUTOFF +16 / RES +12, TRANCE CUTOFF +10 .. -7 / DECAY +10, GOA PW +56 / CUTOFF +6.
+  The 303: x0.866 (-1.25 dB) after the COMP and its CUTOFF lane 5 lower. The window's last bar hands back: every value glides so that it lands on the next downbeat.
+- Glides: one unit a 16th for the 101's CUTOFF, RESONANCE, PW, DECAY, ENV (the hand-back bar: whatever lands on the downbeat); the levels 48 / 4096 a 16th. Frozen in a bar where the 303 snaps (drop ride line, not falling) or twists (T3).
+- Half-time (ACID 15, HOUSE 25, TECHNO 10, TRANCE 20, GOA 5 % of songs): BREAK (HOUSE / TRANCE also OUTRO): a note every 2nd step, tied over the next, GATE mode (no retrigger), twice the density cut.
+- Triplets (ACID 10, TECHNO 16, TRANCE 7, GOA 29 % of non-QUIET songs; about 10 % of all songs): 8T for one bar on the last bar of every 16-bar line and of each drop; GOA the 8T roll (kick, bass, bass) for bars 8..15 of its second drop;
+  TECHNO / GOA FEATURED: one 16T bar two bars before the hand-back. The beat's first lane note on the triplet grid by sample offset (tbc_step_q8), gate = GLEN % of the triplet step; at most 5 events a 16th in the 8-event queue.
+- Checks: tests-host/v22/tier101.py (A draws, B tiers off = v2.2.13, C the show, windows, hand-backs, triplets, half-time, queue, levels, true peak).
+
 ## Sources
 
 - Sound On Sound, Classic Tracks: 808 State 'Pacific State', Richard Buskin, April 2014.

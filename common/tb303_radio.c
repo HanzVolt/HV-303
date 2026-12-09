@@ -547,6 +547,9 @@ __attribute__((noinline, minsize)) static void tbr_lanes(uint32_t st, int bar_li
         if (big && mx) mx = big == 2 ? 36u : 127u; }
 #endif
         want = ln->lo + (int)(((uint32_t)(ln->hi - ln->lo) * f + 63u) / 127u);
+#if TBR_TIER
+        if (l == TBR_L_CUT) want -= tbr_dk303;                    /* v2.2.14: the 303 a little darker while the 101 has its FEATURED window (0 otherwise) */
+#endif
         if (l == 31u) { want += 12; if (want > 127) want = 127; }   /* v2.2.7 G2: the pad's reverb send +12 (behind the 303) */
         if (tbr.pf && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_feel(ln->pid, want);   /* v2.2.3 K8 */
         if (tbr.on && (uint32_t)ln->pid - PG_PAD1 * 4u < 16u) want = tbr_style(ln->pid, want);   /* v2.2.7 (was the v2.2.4 calm / v2.2.6 lively shaping) */
@@ -727,7 +730,13 @@ static const uint8_t T1R_PV[5][21] = {   /* LEVEL RANGE PULSE SAW SUB SUBM PW PW
     {118, 0, 90,  60,  80, 0, 20, 0, 30, 46, 52, 64, 0, 26,  0, 14, 1,  0, 40,  0, 0},   /* TRANCE OFFBEAT BASS */
     {50, 0, 120,   0,  60, 0, 10, 0, 32, 26, 50, 64, 0, 20,  0, 12, 1,  0, 60,  0, 0},   /* GOA ROLLING BASS: square, low resonance */
 };
-static struct { uint32_t rng; uint8_t role, cut, env, ud, lb, cb, nc, ne; uint8_t ln[32], rk[32]; } t1r V22_BSS;
+static struct { uint32_t rng; uint8_t role, cut, env, ud, lb, cb, nc, ne; uint8_t ln[32], rk[32];
+#if TBR_TIER
+    uint32_t rt, sb;                             /* v2.2.14: the tiers' own random stream; the song's first bar */
+    uint16_t w0, w1, d2;                         /* the FEATURED window (song bars), the second drop's first bar */
+    uint8_t tier, pf, half, trip, res, pw, dd, gt, w, nw, fz, ntr, nh, tg[5], nt[5];
+#endif
+} t1r V22_BSS;
 static uint32_t t1r_n(uint32_t n) { uint32_t x = t1r.rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; t1r.rng = x ? x : 0x101u; return n ? x % n : 0u; }
 static uint32_t t1r_deg(uint32_t semi)            /* the scale degree at or under a semitone (in key whatever the scale) */
 {
@@ -737,10 +746,85 @@ static uint32_t t1r_deg(uint32_t semi)            /* the scale degree at or unde
     return d;
 }
 static void t1r_put(uint32_t i, uint32_t deg, uint32_t oct, uint32_t rk, uint32_t tie) { t1r.ln[i] = (uint8_t)((tie ? 0x80u : 0u) | (1u + oct * 8u + deg)); t1r.rk[i] = (uint8_t)rk; }
+#if TBR_TIER
+/* ---- v2.2.14 the 101's three tiers (Hans approved the plan, Dec 8 2026; research: /var/tmp/sh101-research/report.md, docs/RADIO101.md). Drawn once a song from the
+   101's own stream (t1r.rt: the 303, drums, pad and every RADIO draw are the show without it), never FEATURED twice in a row:
+   QUIET    -5 dB, CUTOFF 8 down, 60 % of the notes, no movement
+   SUPPORT  the v2.2.13 part; its CUTOFF a layer per section, held (INTRO closed, the first drop +2, later drops +5, BREAK -18 as before) and the genre's main
+            movement, gentle, in the drops only (CUTOFF / RESONANCE within +-6)
+   FEATURED one window: the BREAK and the BUILD after it (at most 24 bars where the break allows), landing on the drop, or the middle 8 bars of the second drop.
+            The 101 +2.5 dB, CUTOFF +10, RESONANCE +6 (<= 85), ENV +8, 75 % of the notes or more, the movement bold; the 303 -1.25 dB and its CUTOFF 5 down.
+            The last bar of the window hands back: every value glides to SUPPORT and lands on the next downbeat.
+   Main movement per genre (an 8-bar triangle, its peak 4 bars off the 303's ride): ACID PW (the LFO's PWM) sweep; HOUSE PW breathing; TECHNO CUTOFF + RESONANCE
+   ride; TRANCE CUTOFF counter to the 303's ride (open at the phrase start, closing as the 303 opens) + DECAY swells on alternate phrases; GOA PW (a filtered square).
+   The 101 holds still (no glide) in a bar where the 303 snaps or twists (except the hand-back bar).
+   HALF-TIME (some songs, BREAK; HOUSE / TRANCE also OUTRO): a note every 2nd step tied over the next, GATE (no retrigger).
+   TRIPLETS (some songs, never QUIET): 1-bar 8T runs on the last bar of 16-bar lines / of the drop; GOA: the 8T roll (kick, bass, bass) for 8 bars of its second drop;
+   TECHNO / GOA FEATURED: a 16T bar 2 bars before the hand-back. Whole bars, so every run lands on the bar line. */
+static const uint16_t T1R_TF[TBR_NG] = {333, 111, 250, 176, 538}, T1R_TQ[TBR_NG] = {267, 444, 313, 294, 154};   /* per mille: FEATURED (never twice: p / (1 - p) gives p), QUIET of the rest */
+static const uint16_t T1R_TH[TBR_NG] = {150, 250, 100, 200, 50}, T1R_TT[TBR_NG] = {100, 0, 160, 70, 290};      /* half-time, triplets (of the non-QUIET songs) */
+static const int8_t T1R_MV[2][TBR_NG][4] = {   /* PW, CUTOFF, RESONANCE, DECAY swing: SUPPORT (drops), FEATURED (the window) */
+    {{20, 0, 0, 0}, {24, 0, 0, 0}, {0, 5, 4, 0}, {0, 4, 0, 4}, {20, 0, 0, 0}},
+    {{56, 4, 4, 0}, {64, 4, 0, 0}, {0, 16, 12, 0}, {0, 10, 0, 10}, {56, 6, 0, 0}}};
+static uint32_t t1r_n(uint32_t n);
+static uint32_t t1r_t(uint32_t n) { uint32_t s = t1r.rng, r; t1r.rng = t1r.rt; r = t1r_n(n); t1r.rt = t1r.rng; t1r.rng = s; return r; }
+__attribute__((noinline, minsize)) static void t1r_plan(void)   /* t1r_song: the tier, the window, half-time, triplets */
+{
+    uint32_t i, o = 0, nd = 0, c, s, L, bs = 0xFFFFu, bl = 0, b0 = 0, b1 = 0, m0 = 0, g = tbr.genre % TBR_NG, tr;
+    t1r.sb = tbr.bar; t1r.d2 = 0xFFFFu;
+    for (i = 0; (c = TBR_ARC[tbr.arc][i]) != 0xFFu; i++) {
+        s = c >> 2; L = 4u << (c & 3u);
+        if ((s == TBR_INTRO || s == TBR_OUTRO) && L < 16u) L = 16u;
+        if (s == TBR_BREAK) { bs = nd && L >= 8u ? o : 0xFFFFu; bl = L; }
+        else if (s == TBR_DROP) {
+            if (bs != 0xFFFFu && !b1) { b0 = bs; b1 = o; if (b1 - b0 > 24u) { uint32_t x = b1 - b0 - 24u; b0 += x > bl - 8u ? bl - 8u : x; } }
+            bs = 0xFFFFu;
+            if (++nd == 2u) { t1r.d2 = (uint16_t)o; if (L >= 16u) m0 = o + (L - 8u) / 2u; }
+        } else if (s != TBR_BUILD) bs = 0xFFFFu;
+        o += L;
+    }
+    tr = !t1r.pf && t1r_t(1000) < T1R_TF[g] ? 2u : t1r_t(1000) < T1R_TQ[g] ? 0u : 1u;
+    t1r.w0 = t1r.w1 = 0;
+    if (tr == 2u) {
+        uint32_t a = b1 != 0u;
+        if (a && m0) a = t1r_t(2);
+        if (a) { t1r.w0 = (uint16_t)b0; t1r.w1 = (uint16_t)b1; } else if (m0) { t1r.w0 = (uint16_t)m0; t1r.w1 = (uint16_t)(m0 + 8u); } else tr = 1u;
+    }
+    t1r.tier = (uint8_t)tr; t1r.pf = tr == 2u;
+    t1r.half = t1r_t(1000) < T1R_TH[g];
+    t1r.trip = tr && t1r_t(1000) < T1R_TT[g];
+    t1r.res = t101_p[T101_RES]; t1r.pw = t101_p[T101_PW]; t1r.dd = t101_p[T101_D]; t1r.gt = t101_p[T101_GATE];
+    TBR_EV("101 TIER %u window %u..%u half %u trip %u", (unsigned)tr, (unsigned)t1r.w0, (unsigned)t1r.w1, (unsigned)t1r.half, (unsigned)t1r.trip);
+}
+#ifdef DINGHY_HOST
+static void t1r_drawtest(void)                   /* (host, T1R_DRAWS=n: n songs a genre through the real t1r_plan, many seeds and arcs; tests-host/v22/tier101.py) */
+{
+    uint32_t n = (uint32_t)atoi(getenv("T1R_DRAWS")), g, i, sg = tbr.genre, sa = tbr.arc, sr = tbr.rng, st = tbr.track; FILE *lg = tbr_log;
+    tbr_log = 0;
+    for (g = 0; g < TBR_NG; g++) {
+        uint32_t c[3] = {0, 0, 0}, ff = 0, hf = 0, tp = 0, pv = 0, wl = 0, wb = 0;
+        t1r.pf = 0; tbr.genre = (uint8_t)g;
+        for (i = 0; i < n; i++) {
+            tbr.rng = 0x9E3779B9u * (i / 7u + 1u) ^ (g << 20); tbr.track = (uint8_t)(i % 7u + 1u);
+            tbr.arc = (uint8_t)(g == TBR_GOA ? TBR_GOA_ARC + i % TBR_NGOA_ARC : i % TBR_NARC_SHORT);
+            t1r.rt = ((tbr.rng ^ ((uint32_t)tbr.track * 0x9E3779B1u) ^ 0x101F00Du) | 1u) ^ 0x7E1E5A3Bu;
+            t1r_plan();
+            c[t1r.tier]++; ff += pv && t1r.tier == 2u; pv = t1r.tier == 2u; hf += t1r.half; tp += t1r.trip;
+            if (t1r.tier == 2u) { wl += t1r.w1 - t1r.w0; wb += t1r.w1 - t1r.w0 != 8u; }
+        }
+        printf("t1r draws %s n %u quiet %u support %u featured %u ff %u half %u trip %u winbars %u breakwin %u\n", TBR_GNAME[g], (unsigned)n, (unsigned)c[0], (unsigned)c[1], (unsigned)c[2], (unsigned)ff, (unsigned)hf, (unsigned)tp, (unsigned)wl, (unsigned)wb);
+    }
+    tbr.genre = (uint8_t)sg; tbr.arc = (uint8_t)sa; tbr.rng = sr; tbr.track = (uint8_t)st; t1r.pf = 0; tbr_log = lg;
+}
+#endif
+#endif
 __attribute__((noinline, minsize)) static void t1r_song(void)   /* tbr_track: this song's patch and 2-bar line */
 {
     uint32_t i, k, r, b, fifth, third, m;
     t1r.rng = (tbr.rng ^ ((uint32_t)tbr.track * 0x9E3779B1u) ^ 0x101F00Du) | 1u;
+#if TBR_TIER
+    t1r.rt = t1r.rng ^ 0x7E1E5A3Bu;
+#endif
     t1r_n(1); t1r_n(1);
     r = t1r.role = (uint8_t)(tbr.genre == TBR_GOA ? T1R_ROLL : tbr.genre == 1u ? T1R_DEEP : tbr.genre == 2u ? T1R_STAB : tbr.genre == 3u ? T1R_OFF : T1R_OCT);
     for (k = 0; k < sizeof T1R_PK; k++) t101_p[T1R_PK[k]] = T1R_PV[r][k];
@@ -786,7 +870,91 @@ __attribute__((noinline, minsize)) static void t1r_song(void)   /* tbr_track: th
         }
     }
     TBR_EV("101 SONG role %u cut %u res %u", (unsigned)r, (unsigned)t1r.cut, (unsigned)t101_p[T101_RES]);
+#if TBR_TIER
+    t1r_plan();
+#endif
 }
+#if TBR_TIER
+static int t1r_sl(int c, int g, int m) { int d = g - c; return c + (d > m ? m : d < -m ? -m : d); }
+__attribute__((noinline, minsize)) static void t1r_tick(uint32_t st)   /* tbr_service, each 16th of a running section (v2.2.14: with the tiers) */
+{
+    static const uint8_t P[5] = {T101_CUT, T101_RES, T101_PW, T101_D, T101_ENVD};
+    uint32_t nb, pos, s, len, i, h, sbn, g = tbr.genre % TBR_NG, w, hb, wv, k, p, tri;
+    int keep, co, e, v[5], hf, r = 16 - (int)(st & 15u);
+    const int8_t *mv;
+    uint8_t *L = t101_lane[t101_li];
+    if (t1r.cb != (uint8_t)tbr.bar) {             /* the bar line: the bar's plan (made a half bar ago) */
+        t1r.cb = (uint8_t)tbr.bar;
+        memcpy(t1r.tg, t1r.nt, 5); t1r.w = t1r.nw; t101_p[T101_GATE] = t1r.nh ? 0u : t1r.gt;
+        t1r.fz = 0;
+#if TBR_TWEAK
+        t1r.fz = !(t1r.w & 2u) && (tbt.tw_left || (tbr.sec == TBR_DROP && !tbt.fall && (tbr.bar - tbr.sbar) % tbt_rlen() == 0u));   /* the 303 snaps or twists: the 101 holds */
+#endif
+    }
+    hb = t1r.w & 2u;                              /* the hand-back bar: land on the next downbeat */
+    if (!t1r.fz) for (k = 0; k < 5u; k++) { int c = t101_p[P[k]], d = (int)t1r.tg[k] - c; t101_p[P[k]] = (uint8_t)t1r_sl(c, t1r.tg[k], hb ? ((d < 0 ? -d : d) + r - 1) / r : 1); }
+    {   int a = t1r.w == 1u, m = hb ? 0 : 48, d;
+#ifdef DINGHY_HOST
+        int32_t o1 = tbr_g101, o3 = tbr_g303; uint8_t ok = tbr_dk303;
+#endif
+        d = (a ? 5464 : t1r.tier ? 4096 : 2303) - tbr_g101; tbr_g101 = t1r_sl(tbr_g101, tbr_g101 + d, m ? m : ((d < 0 ? -d : d) + r - 1) / r);   /* the 101: FEATURED +2.5 dB, QUIET -5 dB */
+        d = (a ? 3547 : 4096) - tbr_g303; tbr_g303 = t1r_sl(tbr_g303, tbr_g303 + d, m ? m : ((d < 0 ? -d : d) + r - 1) / r);                      /* the 303 -1.25 dB in the window */
+        d = (a ? 5 : 0) - (int)tbr_dk303; tbr_dk303 = (uint8_t)t1r_sl(tbr_dk303, tbr_dk303 + d, hb ? ((d < 0 ? -d : d) + r - 1) / r : 1);     /* and 5 darker */
+#ifdef DINGHY_HOST
+        if (o1 != tbr_g101 || o3 != tbr_g303 || ok != tbr_dk303) TBR_EV("101 LV %d %d %u", (int)tbr_g101, (int)tbr_g303, (unsigned)tbr_dk303);
+#endif
+    }
+    if (st < 8u || t1r.lb == (uint8_t)tbr.bar) return;
+    t1r.lb = (uint8_t)tbr.bar;
+    nb = tbr.bar + 1u; pos = nb - tbr.sbar; s = tbr.sec; len = tbr.slen;   /* the next bar: its section and place */
+    if (pos >= len) { uint8_t c = TBR_ARC[tbr.arc][tbr.ai]; if (c == 0xFF) { s = TBR_INTRO; len = 16; } else { s = c >> 2; len = 4u << (c & 3u); } pos = 0; }
+    sbn = nb - t1r.sb;
+    w = t1r.tier == 2u && sbn >= t1r.w0 && sbn < t1r.w1 && !(tbr.skip == 3u && tbr.mix);
+    hb = w && sbn + 1u == t1r.w1; wv = w && !hb;
+    keep = s == TBR_BUILD ? 20 + (int)(80u * pos / len) : s == TBR_DROP ? 100 : s == TBR_BREAK ? 25 : s == TBR_OUTRO ? (len - pos > 8u ? 60 : 0) : 0;
+    co = s == TBR_BUILD ? -24 + (int)(24u * pos / len) : s == TBR_BREAK ? -18 : s == TBR_OUTRO ? -8 : s == TBR_DROP ? (sbn >= t1r.d2 ? 5 : 2) : 0;   /* the layers, held a section */
+    if (!t1r.tier) { keep = keep * 3 / 5; co -= 8; }
+    if (w && keep < 75) keep = 75;
+    if (tbr.skip == 3u && tbr.mix) { int m = (int)tbr.mix - 1; keep = keep * m / 8; co -= (8 - m) * 3; }   /* the mix: thinner and duller to the land (out on it) */
+    keep = keep * (int)tbr_s() / 64;
+    h = (nb & 1u) * 16u;
+    hf = t1r.half && (s == TBR_BREAK || (s == TBR_OUTRO && (g == 1u || g == 3u)));
+    if (hf) {                                     /* half-time: a note every 2nd step, tied over the next (twice the density: half the steps) */
+        for (i = 0; i < 16u; i += 2u) {
+            uint32_t j = h + i + (t1r.ln[h + i] ? 0u : 1u);
+            uint8_t n = (int)t1r.rk[j] < keep * 2 ? (uint8_t)(t1r.ln[j] & 0x7Fu) : 0u;
+            L[h + i] = n; L[h + i + 1u] = n ? (uint8_t)(n | 0x80u) : 0u;
+        }
+    } else for (i = 0; i < 16u; i++) L[h + i] = (int)t1r.rk[h + i] < keep ? t1r.ln[h + i] : 0u;
+    p = pos & 7u; tri = p < 4u ? p : 8u - p;      /* the 8-bar triangle, its peak on bar 4 (the 303's ride peaks on the phrase line) */
+    mv = wv ? T1R_MV[1][g] : (t1r.tier == 1u && s == TBR_DROP) ? T1R_MV[0][g] : 0;
+    v[0] = (int)t1r.cut + co; v[1] = t1r.res; v[2] = t1r.pw; v[3] = t1r.dd;
+    e = (int)t1r.env + ((int)tbr.inten - 64) / 4;
+    if (mv) {                                     /* (SUPPORT: CUTOFF / RESONANCE swing both ways round the layer, so the level stays; FEATURED: up) */
+        int c2 = wv ? (int)tri : 2 * (int)tri - 4;
+        v[2] += mv[0] * (int)tri / 4;
+        v[0] += g == 3u ? mv[1] * (4 - (int)p) / 4 : mv[1] * c2 / 4;   /* TRANCE: against the 303's ride */
+        v[1] += mv[2] * c2 / 4;
+        if (!(g == 3u && (pos & 8u))) v[3] += mv[3] * (int)tri / 4;
+    }
+    if (wv) { v[0] += 10; v[1] += 6; e += 8; }
+    else if (v[0] > (int)t1r.cut + 6) v[0] = (int)t1r.cut + 6;   /* outside a window: at most +6 on the song's CUTOFF */
+    if (v[1] > 85) v[1] = 85;
+    v[4] = e;
+    for (k = 0; k < 5u; k++) t1r.nt[k] = (uint8_t)(v[k] < 0 ? 0 : v[k] > 127 ? 127 : v[k]);
+    t1r.nc = t1r.nt[0]; t1r.ne = t1r.nt[4];
+    t1r.nw = (uint8_t)(w | hb << 1);
+    k = 0;                                        /* the bar's triplets */
+    if (t1r.trip && t1r.tier) {
+        if (g == TBR_GOA) { if (s == TBR_DROP && sbn >= t1r.d2 + 8u && sbn < t1r.d2 + 16u) k = 3; }
+        else if (s == TBR_DROP && ((pos & 15u) == 15u || pos + 1u == len)) k = 1;
+        if (w && (g == 2u || g == TBR_GOA) && sbn + 2u == t1r.w1) k = 2;
+    }
+    if (tbr.skip == 3u && tbr.mix) k = 0;
+    if (k != t1r.ntr || t1r.nw != t1r.w || (uint32_t)hf != t1r.nh) TBR_EV("101 BAR %u win %u trip %u half %u", (unsigned)sbn, (unsigned)t1r.nw, (unsigned)k, (unsigned)hf);
+    t1r.ntr = (uint8_t)k; t1r.nh = (uint8_t)hf; t101_tr[h >> 4] = (uint8_t)k;   /* (with the lane half: the drum clock picks it, sample-exact on the bar line) */
+}
+#else
 __attribute__((noinline, minsize)) static void t1r_tick(uint32_t st)   /* tbr_service, each 16th of a running section */
 {
     uint32_t nb, pos, s, len, i, h;
@@ -806,18 +974,30 @@ __attribute__((noinline, minsize)) static void t1r_tick(uint32_t st)   /* tbr_se
     co += t1r.cut; t1r.nc = (uint8_t)(co < 0 ? 0 : co > 127 ? 127 : co);
     e = (int)t1r.env + ((int)tbr.inten - 64) / 4; t1r.ne = (uint8_t)(e < 0 ? 0 : e > 127 ? 127 : e);
 }
+#endif
 static void t1r_start(void)                      /* tbr_start: RADIO takes the voice (the user's settings kept) */
 {
     memcpy(t101_usr, t101_p, T101_NP); t1r.ud = t101_dirty;
     memcpy(t101_p, T101_DEF, T101_NP); t101_p[T101_ON] = 1;
     memset(t101_lane[t101_li], 0, 32);
     t1r.lb = t1r.cb = 0xFF; t1r.nc = t101_p[T101_CUT]; t1r.ne = t101_p[T101_ENVD];
+#if TBR_TIER
+    t1r.pf = 0; t1r.tier = 1; t1r.w = t1r.nw = t1r.ntr = t1r.nh = t1r.fz = 0; t101_tr[0] = t101_tr[1] = 0; tbr_dk303 = 0; tbr_g101 = tbr_g303 = 4096;
+    t1r.gt = t101_p[T101_GATE]; t1r.tg[0] = t1r.nt[0] = t1r.nc; t1r.tg[1] = t1r.nt[1] = t101_p[T101_RES]; t1r.tg[2] = t1r.nt[2] = t101_p[T101_PW];
+    t1r.tg[3] = t1r.nt[3] = t101_p[T101_D]; t1r.tg[4] = t1r.nt[4] = t1r.ne;
+#ifdef DINGHY_HOST
+    if (getenv("T1R_DRAWS")) t1r_drawtest();
+#endif
+#endif
     t101_rad = 1;
 }
 static void t1r_stop(void)                       /* tbr_stop: the user's 101 back as it was (OFF: its note releases) */
 {
     t101_rad = 0;
     memset(t101_lane[t101_li], 0, 32);
+#if TBR_TIER
+    t101_tr[0] = t101_tr[1] = 0; tbr_dk303 = 0; tbr_g101 = tbr_g303 = 4096;
+#endif
     memcpy(t101_p, t101_usr, T101_NP); t101_dirty = t1r.ud; t101_sig = 0;
 }
 #endif

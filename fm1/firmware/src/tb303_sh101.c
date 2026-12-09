@@ -53,6 +53,14 @@ static int32_t t101_bus[256];
 #else
 #define T101_LOG(...) ((void)0)
 #endif
+#if TBR_TIER
+static uint8_t t101_tr[2];                      /* v2.2.14 RADIO: each bar half's triplet run (0 none, 1 8T, 2 16T, 3 the 8T roll: kick, bass, bass), written by t1r with the lane half (never the half that plays) */
+#ifdef DINGHY_HOST
+#define T1T_LOG(...) do { static FILE *l; static int o; if (!o) { o = 1; if (getenv("T101_TLOG")) l = fopen(getenv("T101_TLOG"), "w"); } if (l) { fprintf(l, __VA_ARGS__); fputc('\n', l); fflush(l); } } while (0)
+#else
+#define T1T_LOG(...) ((void)0)
+#endif
+#endif
 
 /* ---------------------------------------------------------------- the voice (core 1) */
 typedef struct {
@@ -281,7 +289,11 @@ static struct { uint32_t cnt; uint8_t sgate; } t101s;
 static void t101_push(int32_t off, uint8_t kind, int note, uint8_t trig, uint8_t glide)
 {
     t101_ev_t *e;
+#if TBR_TIER
+    if (t101_nev >= 8u) { T1T_LOG("drop %u", (unsigned)tbd.cnt); return; }   /* (host: tests-host/v22/tier101.py counts these: none) */
+#else
     if (t101_nev >= 8u) return;
+#endif
     e = &t101_ev[t101_nev++];
     e->off = off; e->kind = kind; e->note = (int8_t)note; e->trig = trig; e->glide = glide;
 }
@@ -316,6 +328,24 @@ static void t101_step(uint32_t off)
     s = c % len;
 #if TBR_101
     if (t101_rad) { s = (tbd.cnt - 1u) & 31u; len = 32u; }   /* (RADIO: the bar's half of the 2-bar line, from the drum clock: bar-aligned whenever RADIO started) */
+#endif
+#if TBR_TIER
+    if (t101_rad && t101_tr[s >> 4]) {                  /* v2.2.14: a triplet bar: the beat's note on the triplet grid, by sample offset from this 16th (8T meets the 16ths each beat, 16T each 8th: back on the grid at the bar line) */
+        static const uint8_t ON[3][4] = {{1, 2, 4, 0}, {5, 2, 5, 2}, {0, 2, 4, 0}};   /* onsets in this 16th at 0 / 4 / 8 twelfths (bits 0 1 2): 8T, 16T, the roll */
+        uint32_t tr = t101_tr[s >> 4], m = ON[(tr - 1u) % 3u][s & 3u], b = s & ~3u, k, ql = tbc_step_q8() >> 8, gl = ql * (tr == 2u ? 8u : 16u) / 12u * t101_p[T101_GLEN] / 100u;
+        if (t101s.sgate) { t101_push((int32_t)off, T101_E_OFF, 0, 0, 0); t101s.sgate = 0; }   /* (a tie into the run ends here) */
+        for (k = 0, d = 0; k < 4u && !d; k++) d = L[b + k];
+        if (!d || !m) return;
+        { const uint8_t *sc = TB_SCALES[tb_gen.scale < TBS_N ? tb_gen.scale : 0]; uint32_t dd = (uint32_t)(d & 0x7Fu) - 1u;
+          note = (int)(((int)tb_gen.root + tb_bank.transpose + 120) % 12) + sc[1u + (dd & 7u) % sc[0]] + 12 * (int)(dd >> 3); }
+        for (k = 0; k < 3u; k++) if (m >> k & 1u) {
+            int32_t o = (int32_t)off + (int32_t)(ql * 4u * k / 12u);
+            T1T_LOG("t %u %d %u %u %u", (unsigned)tbd.cnt - 1u, note, (unsigned)k * 4u, (unsigned)tr, (unsigned)tb_gen.root);
+            t101_push(o, T101_E_ON, note, 1, t101_p[T101_PORTM] == 1u);
+            t101_push(o + (int32_t)gl, T101_E_OFF, 0, 0, 0);
+        }
+        return;
+    }
 #endif
     d = L[s];
     if (!d) return;

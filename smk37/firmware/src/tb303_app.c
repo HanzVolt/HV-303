@@ -23,6 +23,13 @@
 #ifndef TB_KEYS101
 #define TB_KEYS101 (!BOARD_SMK37)               /* v2.2.13: the FM-1's keys play the 303 or the 101 (OCT+ then OCT-); the SMK-37 Elite stays v2.2.12 */
 #endif
+#ifndef TBR_TIER
+#if defined(TBR_101) && !TBR_101
+#define TBR_TIER 0
+#else
+#define TBR_TIER (!BOARD_SMK37)                 /* v2.2.14: RADIO's 101 tiers (QUIET / SUPPORT / FEATURED), half-time, triplets (tb303_radio.c t1r); 0 = v2.2.13's RADIO; the SMK-37 Elite stays v2.2.12 */
+#endif
+#endif
 #ifndef RING_PUBLISH
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #endif

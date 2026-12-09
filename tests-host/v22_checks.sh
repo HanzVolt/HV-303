@@ -24,6 +24,7 @@
 #     ramped; +6 dB within the ceilings; stored ver 9 only after the hand-back, never while RADIO plays; v2.2.7 saves migrate): v22/mix.py.
 #  20. v2.2.11 RADIO's HV-101 part (one role per genre, sections, locks, levels by measurement; RADIO off = v2.2.10): v22/radio101.py.
 #  22. v2.2.13 FM-1 KEYS 303 / 101: v22/keys101.py.
+#  23. v2.2.14 FM-1 RADIO's 101 tiers (the draw per genre, never FEATURED twice, tiers off = v2.2.13, the show unchanged, windows and hand-backs, triplets, half-time, no dropped events, levels, true peak): v22/tier101.py.
 #  21. v2.2.12 RADIO MIX 101 LEVEL (4th knob, was KICK DRIVE): untouched = 2dc66cf sample for sample, the kick fixed, scales / mutes the 101, stop restores, v2.2.11 records load: v22/lvl101.py.
 #  19. v2.2.9 the SH-101 voice (OFF = v2.2.8 (688988c) sample for sample, ON plays under the clip, RADIO unchanged, its own save in blob 3, the nine pages draw): v22/sh101.py.
 #  18. v2.2.8 RADIO snare rolls only as the build into a drop and as a phrase / section-end fill (never in a groove, never over 4 bars; the factory ROLL patterns stay out of RADIO): v22/snare.py.
@@ -61,6 +62,7 @@ for b in fm1 smk37; do
   hb $W/tree $b $W/t0_$b -DTBR_TWEAK=0         # without the RADIO TWEAK
   hb $REPO $b $W/f_$b                          # as shipped (title / fit checks)
   hb $REPO $b $W/fz_$b -DTBR_101=0             # v2.2.11: as shipped without RADIO's own 101 part (the checks of RADIO as it was)
+  hb $REPO $b $W/fq_$b -DTBR_TIER=0            # v2.2.14: as shipped without the 101 tiers (= v2.2.13: v22/tier101.py B)
   hb $W/base22 $b $W/b22_$b                    # v2.2 (5560d26), for the COMP OFF = v2.2 comparison
   hb $W/base227 $b $W/b227_$b                  # v2.2.7 (2e33694): clean kick, for the KICK DRIVE 0 = v2.2.7 comparison
   hb $W/base228 $b $W/b228_$b                  # v2.2.7 as released (cd85698) + the v2.2.8 snare rule: RADIO MIX untouched = it, and its ver 8 saves
@@ -108,6 +110,7 @@ python3 v22/lvl101.py $W $REPO || fail=1
 mkdir -p $W/b2212; git -C $REPO archive 5c1b7ec | tar -x -C $W/b2212
 for b in fm1 smk37; do hb $W/b2212 $b $W/b2212_$b; done
 python3 v22/keys101.py $W $REPO || fail=1
+mkdir -p $W/t101; python3 v22/tier101.py $W $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt

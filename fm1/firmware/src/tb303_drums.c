@@ -515,6 +515,10 @@ static const uint16_t TBR_MXG[128] = {   /* Q12: 0 = mute, 1..64 = -24..0 dB, 64
 /* a level change ramps over one audio block (5.8 ms, linear, Q8 under Q12): no zipper, no click. At rest st = 0 and g = cur (64: the old value exactly). */
 typedef struct { int32_t cur, acc, st; } tbr_ramp_t;
 static tbr_ramp_t tbr_rdr = {8192, 8192 << 8, 0}, tbr_r303 = {2584, 2584 << 8, 0}, tbr_rpad = {4096, 4096 << 8, 0}, tbr_r101 = {4096, 4096 << 8, 0};
+#if TBR_TIER
+static int32_t tbr_g101 = 4096, tbr_g303 = 4096;  /* v2.2.14 RADIO's 101 tier (tb303_radio.c t1r): the 101 and the 303 level on top of RADIO MIX, Q12 (4096 = v2.2.13 exactly) */
+static uint8_t tbr_dk303;                         /* and the 303's CUTOFF lane darkened by this many units (FEATURED windows only) */
+#endif
 static inline __attribute__((always_inline)) void tbr_rbeg(tbr_ramp_t *r, int32_t tgt, uint32_t n)
 {
     r->acc = r->cur << 8; r->st = tgt == r->cur ? 0 : (int32_t)(((tgt - r->cur) << 8) / (int32_t)n); r->cur = tgt;
@@ -786,7 +790,11 @@ static inline __attribute__((always_inline)) int32_t tbc_cap(int32_t x, int32_t 
 __attribute__((noinline)) static void tb_comp(int32_t *out, uint32_t n, int ride)
 {
     uint32_t i;
+#if TBR_TIER
+    if (ride) tbr_rbeg(&tbr_r303, (((TBR_T303 * (int32_t)TBR_MXG[tbr_mixv[TBR_MX_303] & 127u]) >> 12) * tbr_g303) >> 12, n);   /* v2.2.14: x the tier's 303 level (4096: as v2.2.13) */
+#else
     if (ride) tbr_rbeg(&tbr_r303, (TBR_T303 * (int32_t)TBR_MXG[tbr_mixv[TBR_MX_303] & 127u]) >> 12, n);   /* v2.2.8 (64: TBR_T303) */
+#endif
     for (i = 0; i < n; i++) {
         int32_t x = out[2u * i], a, gt;
         if (ride) x = (int32_t)(((int64_t)x * tbc_s.gl) >> 12);
@@ -831,7 +839,11 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
         t = m > 64 ? 1500 * (m - 64) / 63 - tbr_mxh : -tbr_mxh;
         tbr_mxh += t > 32 ? 32 : t < -32 ? -32 : t;
     } else tbr_mxh = 0;
+#if TBR_TIER
+    if (tb_comp_force) { tbr_rbeg(&tbr_rpad, TBR_MXG[tbr_mixv[TBR_MX_PAD] & 127u], n); tbr_rbeg(&tbr_r101, ((int32_t)TBR_MXG[tbr_mixv[TBR_MX_101] & 127u] * tbr_g101) >> 12, n); }   /* v2.2.14: x the tier's 101 level */
+#else
     if (tb_comp_force) { tbr_rbeg(&tbr_rpad, TBR_MXG[tbr_mixv[TBR_MX_PAD] & 127u], n); tbr_rbeg(&tbr_r101, TBR_MXG[tbr_mixv[TBR_MX_101] & 127u], n); }   /* (v2.2.12: and RADIO's 101 LEVEL; 64 = 4096, not applied) */   /* v2.2.8 RADIO MIX PAD, after the style's trim (64: 4096, not applied) */
+#endif
     if (!pdr) tbx.pe = 0;
     tbfx_block(n);                                   /* v2.0: coefficients on change, tails, the delay time */
     if (tbeq_on) tbeq_run(out, n);                   /* v2.0: the 303 EQ, right after the voice (flat: not run) */
