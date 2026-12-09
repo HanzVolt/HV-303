@@ -20,13 +20,14 @@ FONTS = [  # key, file, px size, characters (upper-only fonts: tb303_large.c fol
            # character never "fits" a string with it, so the narrow restricted sets only serve the strings they are for
     ("LB15", LB, 15, UPPER), ("LB14", LB, 14, PLATE), ("LB28", LB, 28, VAL), ("LB11", LB, 11, " ABCDEFGHIJKLMNOPQRSTUVWXYZ/"),
     ("LB22", LB, 22, " +OFNHIRES"), ("LB16", LB, 16, " NORMALHIES+"),              # the two-line values ("ON" / "NORMAL")
-    ("BC16", BC, 16, LAB), ("BC14", BC, 14, LAB),                                   # labels
+    ("BC16", BC, 16, LAB), ("BC14", BC, 14, LAB + "+&'"),   # (BC14: the HV-101 legends GATE+TRIG, U&D, 16')                                   # labels
     ("BC28", BC, 28, VAL), ("BC26", BC, 26, VAL), ("BC22", BC, 22, VAL), ("BC17", BC, 17, VAL),   # values
     ("LB18D", LB, 18, DIG + "."), ("LB13D", LB, 13, DIG), ("LB9D", LB, 9, DIG),
     ("GD14", U + "URWGothic-Demi.otf", 14, DFL), ("GD13", U + "URWGothic-Demi.otf", 13, " OverdiMuflBasSELmoSwHRs/"),   # (single words; "Sw/Hi Res")
 ]
 WORDMARKS = [  # key, text, file, px size, variable weight
     ("HV303", "HV-303", G + "Aldrich/Aldrich-Regular.ttf", 22, None),
+    ("HV101", "HV-101", G + "Aldrich/Aldrich-Regular.ttf", 22, None),   # v2.2.9: the SH-101 pages' lettering
     ("CC", "Computer Controlled", G + "Questrial/Questrial-Regular.ttf", 14, None),
     ("BASSLINE", "Bass Line", G + "Comfortaa/Comfortaa-VariableFont_wght.ttf", 17, 700),
     ("DEVIL", "Devil Fish", L + "LiberationSerif-Bold.ttf", 26, None),

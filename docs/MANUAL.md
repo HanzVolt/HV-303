@@ -1534,6 +1534,7 @@ the IR3109-style four-pole filter, envelope, VCA, LFO, portamento) playing its o
 * **101 MOD:** TRIGGER (GATE, GATE TRIG, LFO), VCA (ENV, GATE), LFO RATE, LFO WAVE (TRI, SQUARE, RANDOM, NOISE).
 * **101 GLIDE:** PITCH MOD, FILTER MOD, PORTA TIME, PORTA MODE (OFF, ON, AUTO = only on tied notes). **101 GATE:** GATE LENGTH, ARP CHORD (HOME, MOVE).
 * SMK-37 Elite: on the 101 pages the four faders are CUTOFF, RESONANCE, ENV DEPTH and DECAY.
+* **The look (v2.2.10):** the nine 101 pages are drawn as the SH-101's dark panel (HV-101 wordmark top right): section bars, black sliders with 0-10 scales and ribbed caps, 4-position slide switches for RANGE (16' 8' 4' 2') and LFO WAVE, and the panel's own legends (FREQ, RES, ENV, KYBD, A D S R, LFO/CLK RATE, WAVE FORM, PWM MODE, SUB OSC, GATE+TRIG / GATE / LFO, PORTAMENTO). The 303 pages are unchanged.
 * SAVE (twice) keeps the 101 settings too (in their own flash sector). The 101 always starts OFF after power on. RADIO plays without it.
 
 ## 15. Cheat sheet

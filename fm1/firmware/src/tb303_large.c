@@ -253,14 +253,14 @@ __attribute__((minsize)) static int lg_split(const char *s, int32_t maxw, char *
 }
 
 /* ------------------------------------------------------------------ view state */
-enum { LGK_NONE, LGK_RO, LGK_KNOB, LGK_SEL, LGK_BTN, LGK_DFKNOB, LGK_TOG };
+enum { LGK_NONE, LGK_RO, LGK_KNOB, LGK_SEL, LGK_BTN, LGK_DFKNOB, LGK_TOG, LGK_SLD, LGK_SWT, LGK_PWR };   /* (the last four: the SH-101 pages) */
 enum { LGL_NONE, LGL_RED_OFF, LGL_RED_ON, LGL_MEG_OFF, LGL_MEG_ON };
 typedef struct {
-    uint8_t kind, n, pos, led;
+    uint8_t kind, n, pos, led, fr, ed;      /* fr: slider position 0..255; ed: just edited */
     int16_t ang;                          /* knobs: 256 a turn, 0 up */
     char lab[16], val[16], bar[8];
 } lg_cell_t;
-typedef struct { char title[30]; uint8_t bassline; } lg_hdr_t;                         /* band 0 */
+typedef struct { char title[30]; uint8_t bassline, sh; } lg_hdr_t;   /* sh: 1..9 on an SH-101 page */                         /* band 0 */
 typedef struct { uint8_t dflook, w[4]; lg_cell_t c[4]; } lg_cells_t;                    /* bands 0..3 */
 typedef struct { char model[12], msg[30], popn[16], pop[16], hint[26]; uint16_t bpm; uint8_t ext, df, gate; int8_t trn;   /* v2.2: trn = the KEY plate (UX4) */
                  uint8_t live, radio, vfr; tbr_vis_t v; } lg_band_t;   /* bands 3..4; v2.2 LIVE chips (bit 7 LIVE, 0 303, 1 DRUMS, 2 GHOST, 3 THROW, 4 FROZEN),
@@ -580,6 +580,7 @@ __attribute__((minsize)) static void lg_paint_low(const lg_low_t *l)
         for (i = 0; i < 16; i += 4) { char d[3]; u2s(d, i + 1); lg_textc(P16(4) + i * 232 + 116, 228, &LGF_LB13D, d, LG_PATRED); }
     }
 }
+#include "tb303_slider.c"
 __attribute__((minsize)) static void lg_paint_bands(uint32_t mask)
 {
     uint32_t b;
@@ -588,10 +589,14 @@ __attribute__((minsize)) static void lg_paint_bands(uint32_t mask)
         sk_y0 = (int32_t)b * 40; sk_y1 = sk_y0 + 40;
         cv_begin(240, 40, LG_PANEL);
         cv_oy = -sk_y0;
+        if (lg_h.sh) { sl_paint_face(&lg_h, &lg_c); sl_paint_band(&lg_b);
+            sl_paint_keys(&lg_l);
+        }
+        else {
         lg_paint_hdr(&lg_h);
         lg_paint_cells(&lg_c);
         lg_paint_band(&lg_b);
-        lg_paint_low(&lg_l);
+        lg_paint_low(&lg_l); }
         cv_oy = 0;
         cv_blit(0, (uint32_t)sk_y0);
     }
@@ -600,6 +605,7 @@ __attribute__((minsize)) static void lg_present(void)
 {
     uint32_t b, n = 0;
     if (!lg_valid || memcmp(&lg_h, &lg_h_shown, sizeof lg_h)) lg_pending |= 0x01u;
+    if (lg_h.sh != lg_h_shown.sh) lg_pending |= 0x3Fu;               /* (an SH-101 page and another differ in every band) */
     if (!lg_valid || memcmp(&lg_c, &lg_c_shown, sizeof lg_c)) lg_pending |= 0x0Fu;
     if (!lg_valid || memcmp(&lg_b, &lg_b_shown, sizeof lg_b)) lg_pending |= 0x18u;
     if (!lg_valid || memcmp(&lg_l, &lg_l_shown, sizeof lg_l)) lg_pending |= 0x30u;
@@ -644,6 +650,7 @@ __attribute__((noinline, minsize)) static void lg_build(void)
     tb_title(b, sk_ext());                      /* (v2.2.5: STEP EDIT's "EDIT NOTES 4/16" is made there too) */
     sk_cpy(lg_h.title, b, sizeof lg_h.title);
     lg_h.bassline = (uint8_t)!df;
+    if (ui_sec == SEC_101) lg_h.sh = (uint8_t)(ui_page - PG_SH1 + 1);
     /* the four controls */
     lg_c.dflook = (uint8_t)dfl;
     for (i = 0; i < 4; i++) lg_c.w[i] = 60;
@@ -688,9 +695,24 @@ __attribute__((noinline, minsize)) static void lg_build(void)
                 continue;
             }
             if (dfl) lg_title_case(c->lab, pp->name, 16); else sk_cpy(c->lab, pp->name, 16);
-            param_text(pp, b); sk_cpy(c->val, b, 16);
+            param_text(pp, b);
+            if (lg_h.sh) {                              /* (the readout well is 52 px: "ARP UP-DN" -> "UP-DN", "-2 OCT 25%" -> "-2 OCT 25") */
+                char *w = b; uint32_t n2 = s_len(b);
+                if (n2 > 4 && b[0] == 'A' && b[1] == 'R' && b[2] == 'P' && b[3] == ' ') w = b + 4;
+                if (n2 > 3 && b[n2 - 1] == '%' && b[n2 - 4] == ' ') b[n2 - 1] = 0;
+                sk_cpy(c->val, w, 16);
+            } else sk_cpy(c->val, b, 16);
             if (pp->fmt == FMT_RO) { c->kind = LGK_RO; continue; }
             v = param_get(pp->id); n = pp->hi - pp->lo + 1;
+            if (lg_h.sh) {                              /* SH-101 pages: the panel's own controls */
+                uint32_t pid = pp->id - TBX_H0;
+                c->n = (uint8_t)pid; c->pos = (uint8_t)v; c->ed = (uint8_t)(ui_pop_id == pp->id + 1u);
+                if (0) {}
+                else if (pid == 0) c->kind = LGK_PWR;
+                else if ((n <= 4 && pp->fmt == FMT_HTXT) || pid == 7) c->kind = LGK_SWT;
+                else { c->kind = LGK_SLD; c->fr = (uint8_t)((v - pp->lo) * 255 / (pp->hi - pp->lo)); }
+                continue;
+            }
             if (pp->id == TBX_TEMPO) { c->kind = LGK_KNOB; c->ang = (int16_t)sk_angle(v < 40 ? 40 : v > 300 ? 300 : v, 40, 300); }
             else if (lg_is_selector(pp->fmt) && n >= 2 && n <= 4) {
                 c->n = (uint8_t)n; c->pos = (uint8_t)(v - pp->lo);
@@ -893,6 +915,60 @@ __attribute__((minsize)) static void lg_fit_check(void)
             printf("paint (host CPU, full screen, %s HOME): LARGE %.3f ms\n", m ? "DEVILFISH" : "ORIGINAL", (double)(clock() - c0) / CLOCKS_PER_SEC / 200.0 * 1e3);
         }
         kn[TBK_MODEL] = 0;
+    }
+    {   /* SH-101 slider pages (mockup check): every label, legend and value of every control at every value fits its place; paint time */
+        uint32_t pg, i, v, r, nchk = 0, nbad = 0;
+        int32_t maxlab = 0, maxval = 0, maxleg = 0;
+        for (pg = 0; pg < 9u; pg++)
+            for (i = 0; i < 4u; i++) {
+                const tb_param_t *q = &PG_PARAM[PG_SH1 + pg][i];
+                char a2[16], b2[16];
+                if (q->id == TBX_NONE) continue;
+                ui_sec = SEC_101; ui_page = (uint8_t)(PG_SH1 + pg);
+                for (v = (uint32_t)q->lo; v <= (uint32_t)q->hi; v += (q->hi - q->lo > 12 ? (q->hi - q->lo) / 12u : 1u)) {
+                    const lg_cell_t *c;
+                    int ok;
+                    int32_t w;
+                    t101_pset(q->id - TBX_H0, (int)v); sk_build(); lg_build();
+                    c = &lg_c.c[i]; nchk++;
+                    { const char *lb = c->n < 34u && SL_LAB[c->n] ? SL_LAB[c->n] : c->lab;   /* the label as drawn (tb303_slider.c) */
+                      int32_t k2 = 0;
+                      w = 0;
+                      if (lb[0] != '~') {
+                          while (lb[k2] && lb[k2] != '|') k2++;
+                          if (lb[k2]) { int32_t w1, w2; sk_cpy(a2, lb, (uint32_t)k2 + 1u); w1 = lg_tw(&LGF_BC14, a2); w2 = lg_tw(&LGF_BC14, lb + k2 + 1); w = w1 > w2 ? w1 : w2; }
+                          else if (lg_split(lb, 58, a2, b2) == 2) { int32_t w1 = lg_tw(&LGF_BC14, a2), w2 = lg_tw(&LGF_BC14, b2); w = w1 > w2 ? w1 : w2; }
+                          else { lg_fit(LG_FIT_LABEL, LG_N(LG_FIT_LABEL), lb, 56, &ok); w = ok ? 0 : 99; }
+                      }
+                      if (w < 0 || w > 59) { nbad++; printf("slfit: FAIL label \"%s\" %d px\n", lb, (int)w); }
+                      if (w > maxlab) maxlab = w; }
+                    lg_fit(LG_FIT_LABEL, LG_N(LG_FIT_LABEL), c->val, 52, &ok);
+                    w = lg_tw(lg_fit(LG_FIT_LABEL, LG_N(LG_FIT_LABEL), c->val, 52, 0), c->val);
+                    if (!ok || w < 0) { nbad++; printf("slfit: FAIL value \"%s\" %d px\n", c->val, (int)w); }
+                    if (w > maxval) maxval = w;
+                }
+            }
+        for (i = 0; i < sizeof SL_SW / sizeof SL_SW[0]; i++) {
+            uint32_t k;
+            for (k = 0; k < SL_SW[i].n; k++) {
+                char a2[12]; const char *s2 = SL_SW[i].leg[k]; int32_t kk = 0, w1, w2;
+                while (s2[kk] && s2[kk] != '|') kk++;
+                sk_cpy(a2, s2, (uint32_t)kk + 1u);
+                w1 = lg_tw(&LGF_BC14, a2); w2 = s2[kk] ? lg_tw(&LGF_BC14, s2 + kk + 1) : 0;
+                if (w2 > w1) w1 = w2;
+                if (w1 < 0 || w1 > 34 - (SL_SW[i].icon == 1 ? 6 : 0)) { nbad++; printf("slfit: FAIL legend \"%s\" %d px\n", s2, (int)w1); }
+                if (w1 > maxleg) maxleg = w1;
+            }
+        }
+        printf("slfit: %u slider-page checks, %u fail (widest label half %d px of 59, value %d of 52, legend %d of 34 (26 with the icon)): %s\n", nchk, nbad, (int)maxlab, (int)maxval, (int)maxleg, nbad ? "FAIL" : "PASS");
+        bad += nbad;
+        for (pg = 0; pg < 9u; pg++) {
+            clock_t c0 = clock();
+            ui_sec = SEC_101; ui_page = (uint8_t)(PG_SH1 + pg);
+            for (r = 0; r < 2000u; r++) { sk_build(); lg_build(); lg_paint_bands(0x3F); }
+            printf("paint (host CPU, full screen, 101 page %u): %.3f ms\n", pg + 1u, (double)(clock() - c0) / CLOCKS_PER_SEC / 2000.0 * 1e3);
+        }
+        ui_sec = 0;
     }
     exit(bad ? 1 : 0);
 }
