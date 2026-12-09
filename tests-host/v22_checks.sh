@@ -22,6 +22,7 @@
 #  16. v2.2.7 KICK DRIVE (DRUMS 3/8 K4; 0 = v2.2.7 bit for bit; saved) and RADIO's per-song kick (4 flavors, never twice in a row, genre weights): v22/kick.py.
 #  17. v2.2.8 RADIO MIX (FX while RADIO plays: DRUMS / 303 / PAD 0 = mute .. 64 = 0 dB .. 127 = +6 dB, KICK DRIVE 0 = AUTO; untouched = v2.2.7 sample for sample; mutes exact,
 #     ramped; +6 dB within the ceilings; stored ver 9 only after the hand-back, never while RADIO plays; v2.2.7 saves migrate): v22/mix.py.
+#  19. v2.2.9 the SH-101 voice (OFF = v2.2.8 (688988c) sample for sample, ON plays under the clip, RADIO unchanged, its own save in blob 3, the nine pages draw): v22/sh101.py.
 #  18. v2.2.8 RADIO snare rolls only as the build into a drop and as a phrase / section-end fill (never in a groove, never over 4 bars; the factory ROLL patterns stay out of RADIO): v22/snare.py.
 #  7. page titles <= 23 characters and the LARGE layout fits (TB_TITLE_CHECK, TB_FIT_CHECK).
 #  9. the robot DJ (RADIO visualizer, both boards; v2.2.4 pose frames: each pose his picture plus its sprite exactly, crossfaded whole-pose moves on 16ths,
@@ -91,6 +92,8 @@ python3 v22/kick.py $W $REPO || fail=1
 python3 v22/mix.py $W $REPO || fail=1
 # ---- 18. v2.2.8: RADIO's snare rolls
 python3 v22/snare.py $W $REPO || fail=1
+# ---- 19. v2.2.9: the SH-101 voice (OFF = v2.2.8 sample for sample; ON plays; RADIO unchanged; blob 3 save; the pages)
+mkdir -p $W/sh101; python3 v22/sh101.py $W/sh101 $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt

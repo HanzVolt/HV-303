@@ -703,6 +703,9 @@ static volatile uint8_t tbr_vis_front, tbr_vis_want, tbr_vis_frame;
 static void tbr_vis_c1(uint32_t t0);                 /* the design's renderer (core 1) */
 #endif
 static int tbd_any_voice(void);
+static volatile uint8_t t101_run;               /* v2.2.9 SH-101 voice (tb303_sh101.c; core 1 renders it after the pad) */
+static int32_t t101_bus[256];
+static void t101_mix(int32_t *bus, uint32_t n);
 static void tbd_job(uint32_t n)                  /* core 1: drums, then the pad (v1.7). Pad off: drums_mix only, as v1.6. */
 {
 #ifndef DINGHY_HOST
@@ -710,6 +713,7 @@ static void tbd_job(uint32_t n)                  /* core 1: drums, then the pad 
 #endif
     if (tbd_set.on || tbd.nh || tbd_any_voice()) drums_mix(tbd_bus, n);
     if (tbp_set.on) tbp_mix(tbp_bus, n);
+    if (t101_run) t101_mix(t101_bus, n);
 #ifndef DINGHY_HOST
 #ifdef TBR_VIS_C1
     if (tbr_vis_want) tbr_vis_c1(t0);           /* v2.2 hook: the RADIO visualizer's slice, after the audio work (tb303_large.c); counted in core 1's CPU */
@@ -811,7 +815,7 @@ static const uint16_t TBX_PD[5] = {0, 9598, 16384, 21183, 24576};   /* 32768 x (
 #ifdef DINGHY_HOST
 static int tb_padonly;
 #endif
-__attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, uint32_t n, int drums, int pads)
+__attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, uint32_t n, int drums, int pads, int sh)
 {
     uint32_t i, h = 0, s = 0;
     int32_t depth = (tb_comp_force && !tbr_mixv[TBR_MX_DR]) ? 0 : (int32_t)tbd_set.duck * 200, glen = (int32_t)(tbc_step_q8() >> 9);   /* DUCK up to -12 dB; half a 16th */
@@ -832,7 +836,7 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
     tbfx_block(n);                                   /* v2.0: coefficients on change, tails, the delay time */
     if (tbeq_on) tbeq_run(out, n);                   /* v2.0: the 303 EQ, right after the voice (flat: not run) */
     if (cmp) tb_comp(out, n, tb_comp_force);
-    if (!drums && !fx && !pads && !(tbf.dlive | tbf.rlive)) {
+    if (!drums && !fx && !pads && !sh && !(tbf.dlive | tbf.rlive)) {
         for (i = 0; i < n; i++) { int32_t o = cmp ? tbc_cap(out[2u * i], 0) : tb_limit(out[2u * i]); out[2u * i] = o; out[2u * i + 1u] = o; }
         return;
     }
@@ -879,6 +883,7 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
             if (tbf.dlive | tbf.rlive) tbfx_apply(&o, p);   /* v2.0 delay: 303 only. reverb: 303 send + pad send. drums dry */
             if (pads) o += p;
         }
+        if (sh) { int32_t q = t101_bus[i]; if (tbx.duck) q = (q * (32767 - tbx.duck)) >> 15; o += q; }   /* v2.2.9 SH-101: dry, under the kick's DUCK like the pad */
 #ifdef DINGHY_HOST
         if (!tb_padonly)
 #endif

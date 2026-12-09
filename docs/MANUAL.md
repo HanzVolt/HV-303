@@ -1521,6 +1521,21 @@ A single OCT press, or the two keys more than 0.4 s apart, is the key octave as 
 
 ---
 
+## 14b. The SH-101 voice (v2.2.9)
+
+A second voice next to the 303: a model of the Roland SH-101 circuit (VCO with saw, pulse and PWM, the sub-oscillator, noise, a four-slider mixer,
+the IR3109-style four-pole filter, envelope, VCA, LFO, portamento) playing its own step line or arpeggio in time with the 303. It is **OFF** until you turn it on.
+
+* **Open it:** press **LFO** (SMK-37 Elite: NOTE REPEAT) for SETUP, again for SYSTEM INFO, and once more for **101 PLAY**. SELECT steps through the nine 101 pages; LFO goes back to SETUP.
+* **101 PLAY:** SEL (SMK: SCALE) turns the 101 on or off; LEVEL, MODE (SEQ, ARP UP, ARP DOWN, ARP UP-DN), RANGE (16, 8, 4, 2 FT).
+* **101 LINE:** DENSITY, TIES (legato), LENGTH (8, 16, 32 steps), OCTAVES; SEL = a new line. Each of the 16 patterns has its own 101 line, in the 303's scale and key.
+* **101 MIXER:** PULSE, SAW, SUB, NOISE. **101 OSC:** PULSE WIDTH, PWM SOURCE (MANUAL, LFO, ENV), SUB MODE (-1 OCT, -2 OCT, -2 OCT 25%), TUNE (+-50 cent).
+* **101 FILTER:** CUTOFF, RESONANCE (self-oscillates at the top), ENV DEPTH, KEY FOLLOW. **101 ENV:** ATTACK, DECAY, SUSTAIN, RELEASE.
+* **101 MOD:** TRIGGER (GATE, GATE TRIG, LFO), VCA (ENV, GATE), LFO RATE, LFO WAVE (TRI, SQUARE, RANDOM, NOISE).
+* **101 GLIDE:** PITCH MOD, FILTER MOD, PORTA TIME, PORTA MODE (OFF, ON, AUTO = only on tied notes). **101 GATE:** GATE LENGTH, ARP CHORD (HOME, MOVE).
+* SMK-37 Elite: on the 101 pages the four faders are CUTOFF, RESONANCE, ENV DEPTH and DECAY.
+* SAVE (twice) keeps the 101 settings too (in their own flash sector). The 101 always starts OFF after power on. RADIO plays without it.
+
 ## 15. Cheat sheet
 
 <div class="cheat-grid" markdown="1">

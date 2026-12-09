@@ -30,19 +30,22 @@ static void fm1_wdt_feed(void) {}
 static void tbd_step(uint32_t off);
 static void tbd_start(void);
 static void tbd_spp(uint32_t steps);
+static void t101_step(uint32_t off);          /* v2.2.9 SH-101 voice (tb303_sh101.c): its lane follows the 303's 16ths */
+static void t101_start(void);
+static void t101_spp(uint32_t steps);
 static void tbp_mark_step(uint32_t off, uint8_t step);   /* v1.7: pad follow (defined in tb303_pad.c, after seq) */
 #ifdef DINGHY_HOST                              /* host only: TB_STEP_LOG=file logs every 303 step (the absolute sample, the step) */
 #include <stdio.h>
 static FILE *tb_steplog;
 static uint32_t tb_host_fr;
-#define TB_SEQ_STEP_HOOK(off) (tbd_step(off), tbp_mark_step(off, tbs.step), tb_steplog ? (void)fprintf(tb_steplog, "%u %u\n", tb_host_fr + (uint32_t)(off), (unsigned)tbs.step) : (void)0)
+#define TB_SEQ_STEP_HOOK(off) (tbd_step(off), t101_step(off), tbp_mark_step(off, tbs.step), tb_steplog ? (void)fprintf(tb_steplog, "%u %u\n", tb_host_fr + (uint32_t)(off), (unsigned)tbs.step) : (void)0)
 #else
-#define TB_SEQ_STEP_HOOK(off) (tbd_step(off), tbp_mark_step(off, tbs.step))
+#define TB_SEQ_STEP_HOOK(off) (tbd_step(off), t101_step(off), tbp_mark_step(off, tbs.step))
 #endif
 static void tb_evo_on_start(void);
 static void tb_evo_on_wrap(void);
-#define TB_SEQ_START_HOOK() (tbd_start(), tb_evo_on_start())
-#define TB_SEQ_SPP_HOOK(steps) tbd_spp(steps)
+#define TB_SEQ_START_HOOK() (tbd_start(), t101_start(), tb_evo_on_start())
+#define TB_SEQ_SPP_HOOK(steps) (tbd_spp(steps), t101_spp(steps))
 #define TB_SEQ_WRAP_HOOK() tb_evo_on_wrap()
 #include "tb303_seq.c"
 #include "tb303_knob.h"          /* v1.3: knob acceleration */
@@ -56,6 +59,7 @@ static uint32_t fm1_ticks(void) { return fm1_ms * 24000u; }   /* (host: the 24 M
 #endif
 #include "tb303_clock.c"         /* v1.4: MIDI clock follow (INT / EXT / AUTO) */
 #include "tb303_drums.c"         /* v1.4: the drum lane */
+#include "tb303_sh101.c"         /* v2.2.9: the SH-101 voice (core 1, like the drums; off by default) */
 
 #ifndef BT_DEADLINE_US
 #define BT_DEADLINE_US 5805u                    /* (host: platform.c's figure) */
@@ -82,12 +86,13 @@ enum { TBX_TEMPO = 64, TBX_STEPS, TBX_TRIP, TBX_PAT, TBX_GSCALE, TBX_GROOT, TBX_
        TBX_LSWEEP,                               /* v2.2 LIVE B: SWEEP, a cutoff offset (64 = none; not saved) */
        TBX_COMP,                                 /* v2.2 FX 3/3: COMP, the 303 compressor (tbfx_set.comp, saved) */
        TBX_DKDRV,                                /* v2.2.7 DRUMS 3/8 (SWING+FILL) K4: KICK DRIVE (tbd_set.kdrv, saved) */
+       TBX_H0, TBX_HEND = TBX_H0 + 33,           /* v2.2.9 SH-101: the voice's 34 settings (tb303_sh101.c T101_*, saved in blob 3) */
        TBX_NONE };
 enum { FMT_NUM, FMT_WAVE, FMT_OFFON, FMT_MUF, FMT_SWEEP, FMT_ACCSW, FMT_SCALE, FMT_ROOT, FMT_PCT, FMT_BPM, FMT_TUNE,
        FMT_MODEL, FMT_PAT, FMT_SOCT, FMT_PAL, FMT_CH, FMT_BLANK,
        FMT_DPAT, FMT_SEMI, FMT_DDEC, FMT_CHANGE, FMT_EVERY, FMT_MUTATE, FMT_POOL, FMT_BUSY, FMT_FILL, FMT_STYLE, FMT_DENS,
        FMT_GATE, FMT_LANE, FMT_LST, FMT_STEP, FMT_CHANCE, FMT_LDEC, FMT_SMP, FMT_CLOCK, FMT_RO, FMT_BASS,
-       FMT_GLIST, FMT_OFFNUM, FMT_NOTES, FMT_AUTO, FMT_PEVERY, FMT_DDIV, FMT_DB, FMT_SWEEPO };
+       FMT_GLIST, FMT_OFFNUM, FMT_NOTES, FMT_AUTO, FMT_PEVERY, FMT_DDIV, FMT_DB, FMT_SWEEPO, FMT_HTXT };
 typedef struct { const char *name; uint8_t id, lo, hi, fmt; } tb_param_t;
 /* v2.2: the pages in section order (the section buttons, Hans's layout): 303 SOUND, 303 PATTERN, DRUMS, PAD, FX, SEQUENCER, SETUP, LIVE
  * v2.2.5 (Hans, "the pages need to be described better"): 303 PATTERN opens on NEW MELODY (GEN1, GEN2, EVOLVE, then EDIT NOTES = the step editor last) */
@@ -97,6 +102,7 @@ enum { PG_PANEL_A, PG_PANEL_B, PG_DF1, PG_DF2, PG_DF3, PG_GEN1, PG_GEN2, PG_GEN3
        PG_PAD5, PG_PAD6,                         /* v2.1: SMK-37 Elite: GHOST SPACE and SCENE */
 #endif
        PG_DELAY, PG_REVERB, PG_EQ1, PG_EQ2, PG_EQ3, PG_SEQ, PG_SETUP, PG_SETUP2, PG_LIVE_A, PG_LIVE_B,
+       PG_SH1, PG_SH2, PG_SH3, PG_SH4, PG_SH5, PG_SH6, PG_SH7, PG_SH8, PG_SH9,   /* v2.2.9 SH-101 (SEC_101, after LIVE so no older page number moves) */
        PG_N };
 #define PG_PADL (PG_DELAY - 1)                  /* the last GHOST page */
 #define TBX_G(f) (TBX_GLEVEL + (f) - 1)
@@ -110,7 +116,8 @@ static const char *const PG_NAME[PG_N] = {"303 FILTER", "303 TONE", "DF GRIT", "
                                           "PAD SPACE", "PAD SCENES",
 #endif
                                           "DELAY", "REVERB", "EQ LOW", "EQ MID", "EQ HIGH",
-                                          "TEMPO+PATTERN", "SETUP", "SYSTEM INFO", "LIVE 303", "LIVE FX"};
+                                          "TEMPO+PATTERN", "SETUP", "SYSTEM INFO", "LIVE 303", "LIVE FX",
+                                          "101 PLAY", "101 LINE", "101 MIXER", "101 OSC", "101 FILTER", "101 ENV", "101 MOD", "101 GLIDE", "101 GATE"};
 static const char *const PG_SHORT[PG_N] = {[PG_GEN2] = "FEEL", [PG_STEP] = "STEP", [PG_DDRIFT] = "CHANGES", [PG_PERF] = "MUTE", [PG_DSTEP] = "STEP", [PG_DLANE] = "DRUM",
                                            [PG_SEQ] = "TEMPO", [PG_SETUP2] = "SYSTEM"};
 /* the hint line: what SEL / REC do here (or what the page is for). '~' = the SEL button's printed name (SMK-37: SCALE). Only A-Z 0-9 % - / and spaces:
@@ -123,7 +130,8 @@ static const char *const PG_HINT[PG_N] = {"CUTOFF AND SQUELCH", "PUNCH PITCH LEV
                                           "~ FREEZE", 0,
 #endif
                                           "~ DELAY ON OFF", "~ REVERB ON OFF", "~ EQ ON OFF", "~ EQ ON OFF", "~ EQ ON OFF",
-                                          "PATTERN 1 TO 16", "KEYS CLOCK MIDI", "READ ONLY", 0, 0};
+                                          "PATTERN 1 TO 16", "KEYS CLOCK MIDI", "READ ONLY", 0, 0,
+                                          "~ 101 ON OFF", "~ NEW LINE", 0, 0, 0, 0, 0, 0, 0};
 static const tb_param_t PG_PARAM[PG_N][4] = {
     /* v2.2 (Hans, the section layout): 303 SOUND (HOME / SMK PATCH): the panel, DEVILFISH, BASS */
     {{"CUTOFF", TBK_CUTOFF, 0, 127, FMT_NUM}, {"RESONANCE", TBK_RESO, 0, 127, FMT_NUM}, {"ENV MOD", TBK_ENVMOD, 0, 127, FMT_NUM}, {"DECAY", TBK_DECAY, 0, 127, FMT_NUM}},
@@ -167,12 +175,22 @@ static const tb_param_t PG_PARAM[PG_N][4] = {
     /* v2.2 LIVE (GLO long press): knob layer A (the 303's four), layer B (ACCENT, DELAY MIX, REVERB 303 SEND, SWEEP: a cutoff offset, not saved) */
     {{"CUTOFF", TBK_CUTOFF, 0, 127, FMT_NUM}, {"RESONANCE", TBK_RESO, 0, 127, FMT_NUM}, {"ENV MOD", TBK_ENVMOD, 0, 127, FMT_NUM}, {"DECAY", TBK_DECAY, 0, 127, FMT_NUM}},
     {{"ACCENT", TBK_ACCENT, 0, 127, FMT_NUM}, {"DELAY MIX", TBX_DLYMIX, 0, 127, FMT_NUM}, {"REVERB SEND", TBX_RV303, 0, 127, FMT_NUM}, {"SWEEP", TBX_LSWEEP, 0, 127, FMT_SWEEPO}},
+    /* v2.2.9 SH-101 voice (SEC_101): PLAY, LINE (the generated step line), MIXER, OSC, FILTER, ENV, MOD (trigger, VCA, LFO), GLIDE (MOD depths, portamento), GATE (lane feel) */
+    {{"101", TBX_H0 + 0, 0, 1, FMT_HTXT}, {"LEVEL", TBX_H0 + 1, 0, 127, FMT_NUM}, {"MODE", TBX_H0 + 2, 0, 3, FMT_HTXT}, {"RANGE", TBX_H0 + 3, 0, 3, FMT_HTXT}},
+    {{"DENSITY", TBX_H0 + 4, 0, 100, FMT_PCT}, {"TIES", TBX_H0 + 5, 0, 100, FMT_PCT}, {"LENGTH", TBX_H0 + 6, 0, 2, FMT_HTXT}, {"OCTAVES", TBX_H0 + 7, 1, 3, FMT_NUM}},
+    {{"PULSE", TBX_H0 + 10, 0, 127, FMT_NUM}, {"SAW", TBX_H0 + 11, 0, 127, FMT_NUM}, {"SUB", TBX_H0 + 12, 0, 127, FMT_NUM}, {"NOISE", TBX_H0 + 13, 0, 127, FMT_NUM}},
+    {{"PULSE WIDTH", TBX_H0 + 14, 0, 127, FMT_NUM}, {"PWM SOURCE", TBX_H0 + 15, 0, 2, FMT_HTXT}, {"SUB MODE", TBX_H0 + 16, 0, 2, FMT_HTXT}, {"TUNE", TBX_H0 + 17, 0, 127, FMT_SWEEPO}},
+    {{"CUTOFF", TBX_H0 + 18, 0, 127, FMT_NUM}, {"RESONANCE", TBX_H0 + 19, 0, 127, FMT_NUM}, {"ENV DEPTH", TBX_H0 + 20, 0, 127, FMT_NUM}, {"KEY FOLLOW", TBX_H0 + 21, 0, 127, FMT_NUM}},
+    {{"ATTACK", TBX_H0 + 22, 0, 127, FMT_NUM}, {"DECAY", TBX_H0 + 23, 0, 127, FMT_NUM}, {"SUSTAIN", TBX_H0 + 24, 0, 127, FMT_NUM}, {"RELEASE", TBX_H0 + 25, 0, 127, FMT_NUM}},
+    {{"TRIGGER", TBX_H0 + 26, 0, 2, FMT_HTXT}, {"VCA", TBX_H0 + 27, 0, 1, FMT_HTXT}, {"LFO RATE", TBX_H0 + 28, 0, 127, FMT_NUM}, {"LFO WAVE", TBX_H0 + 29, 0, 3, FMT_HTXT}},
+    {{"PITCH MOD", TBX_H0 + 30, 0, 127, FMT_NUM}, {"FILTER MOD", TBX_H0 + 31, 0, 127, FMT_NUM}, {"PORTA TIME", TBX_H0 + 32, 0, 127, FMT_NUM}, {"PORTA MODE", TBX_H0 + 33, 0, 2, FMT_HTXT}},
+    {{"GATE LENGTH", TBX_H0 + 8, 10, 100, FMT_PCT}, {"ARP CHORD", TBX_H0 + 9, 0, 1, FMT_HTXT}, {0, TBX_NONE, 0, 0, FMT_BLANK}, {0, TBX_NONE, 0, 0, FMT_BLANK}},
 };
 /* sections: the button opens the first page, pressed again (or SELECT turned) the next */
 /* v2.2 (Hans): one button per instrument: HOME = 303 SOUND, SEQ = 303 PATTERN, EDIT = DRUMS, ARP = PAD, FX = FX; ENV = SEQUENCER, LFO = SETUP */
-static const uint8_t SEC_FIRST[] = {PG_PANEL_A, PG_GEN1, PG_DRUMS, PG_PAD1, PG_DELAY, PG_SEQ, PG_SETUP, PG_LIVE_A};
-static const uint8_t SEC_N[] = {5, 4, 8, TBG_NPG, 5, 1, 2, 2};
-enum { SEC_PANEL, SEC_PAT, SEC_DRUM, SEC_PAD, SEC_FX, SEC_SEQ, SEC_SETUP, SEC_LIVE };
+static const uint8_t SEC_FIRST[] = {PG_PANEL_A, PG_GEN1, PG_DRUMS, PG_PAD1, PG_DELAY, PG_SEQ, PG_SETUP, PG_LIVE_A, PG_SH1};
+static const uint8_t SEC_N[] = {5, 4, 8, TBG_NPG, 5, 1, 2, 2, 9};
+enum { SEC_PANEL, SEC_PAT, SEC_DRUM, SEC_PAD, SEC_FX, SEC_SEQ, SEC_SETUP, SEC_LIVE, SEC_101 };   /* v2.2.9 SEC_101: the SH-101 pages; reached from SYSTEM INFO by the LFO / NOTE REPEAT button */
 _Static_assert(PG_GEN1 == PG_PANEL_A + 5 && PG_STEP == PG_GEN1 + 3 && PG_DRUMS == PG_GEN1 + 4 && PG_PAD1 == PG_DRUMS + 8 && PG_DELAY == PG_PAD1 + TBG_NPG && PG_SEQ == PG_DELAY + 5 && PG_LIVE_A == PG_SETUP + 2, "sections are runs of pages");
 
 #ifdef DINGHY_HOST
@@ -368,10 +386,11 @@ static volatile uint8_t tb_drums_c1;            /* this half's drums went to cor
  * renders the drums while core 0 renders the 303, then the mix (DUCK, GATE, + drums, the soft limiter) */
 __attribute__((noinline)) static void app_audio(int32_t *out, uint32_t n)
 {
-    int drums, pads, work, c1 = 0;
+    int drums, pads, sh, work, c1 = 0;
     tbc_begin(fm1_ticks(), n);
     tbd_begin();
     tbp_begin();
+    t101_begin();
     tb_plan_begin();
     tb_ev_off = 0;
     if (tb_stop_req) { tb_stop_req = 0; tbc.start_pend = tbc.cont_pend = 0; if (tbs.running) tb_seq_stop(); }
@@ -393,7 +412,9 @@ __attribute__((noinline)) static void app_audio(int32_t *out, uint32_t n)
     tbp_plan(n);
     drums = tbd_set.on || tbd.nh || tbd_any_voice();
     pads = tbp_active();
-    work = drums || pads;
+    sh = t101_active();
+    t101_run = (uint8_t)sh;
+    work = drums || pads || sh;
 #ifndef DINGHY_HOST
 #if TB_ROBOT                                    /* (robot: core 1 also takes the screen's plate rows, after any drums / pad; see tb303_robot.c) */
     rb_c0_done = 0; rb_c1_work = (uint8_t)work;
@@ -419,8 +440,9 @@ __attribute__((noinline)) static void app_audio(int32_t *out, uint32_t n)
     if (work && !c1) tbd_job(n);              /* drums and/or pads on core 0 (tbd_job is a no-pad drums_mix when pad is off) */
     tb_drums_c1 = (uint8_t)c1;
     if (tbl_mute | tbl_c[0] | tbl_c[1] | tbl_c[2]) tb_live_gain(out, n);   /* v2.2 LIVE mutes (not run when all play) */
-    tb_mix(out, tbd_bus, n, drums, pads);
+    tb_mix(out, tbd_bus, n, drums, pads, sh);
     tbd_end(n);
+    t101_end(n);
 #ifdef DINGHY_HOST
     { uint32_t i; for (i = 0; i < n; i++) { int32_t o = out[2u * i]; tbr_seen_h++; tbr_hot_h += (o >= 32000 || o <= -32000); } }   /* (RADIO's output meter) */
     tb_host_fr += n;
@@ -505,6 +527,7 @@ __attribute__((minsize)) static int param_get(uint8_t id)
     if (id < TBK_N) return kn[id];
     if (id >= TBX_DLYTIME && id <= TBX_EQ9) return (&tbfx_set.time)[id - TBX_DLYTIME];   /* v2.0: DELAY, REVERB, EQ bands */
     if (id >= TBX_GLEVEL && id <= TBX_GEDIT) return tbp_pget(id - TBX_GLEVEL + 1u);     /* v2.1: GHOST */
+    if (id >= TBX_H0 && id <= TBX_HEND) return t101_pget(id - TBX_H0);                  /* v2.2.9: SH-101 */
     switch (id) {
     case TBX_TEMPO: return tb_bpm;
     case TBX_STEPS: return p->len;
@@ -584,6 +607,7 @@ __attribute__((minsize)) static void param_set(const tb_param_t *pp, int v)
     if (id < TBK_N) { kn[id] = (uint8_t)v; tb_publish(); return; }
     if (id >= TBX_DLYTIME && id <= TBX_EQ9) { (&tbfx_set.time)[id - TBX_DLYTIME] = (uint8_t)v; tbfx_dirty = 1; ui_dirty |= 7; return; }   /* v2.0 */
     if (id >= TBX_GLEVEL && id <= TBX_GEDIT) { tbp_pset(id - TBX_GLEVEL + 1u, v); ui_dirty |= 7; return; }   /* v2.1 GHOST */
+    if (id >= TBX_H0 && id <= TBX_HEND) { t101_pset(id - TBX_H0, v); ui_unsaved = 1; ui_dirty |= 7; return; }   /* v2.2.9 SH-101 */
     switch (id) {
     case TBX_STEPS: p->len = (uint8_t)v; if (p->trip && p->len > 15u) p->len = 15; break;
     case TBX_TRIP: p->trip = (uint8_t)v; if (p->trip && p->len > 15u) p->len = 15; break;
@@ -726,6 +750,7 @@ __attribute__((minsize)) static void param_text(const tb_param_t *pp, char *b)
     case FMT_AUTO: { static const char *const T[] = {"OFF", "4 BARS", "8 BARS", "16 BARS"}; s_cpy(b, T[v & 3u]); } break;
     case FMT_DDIV: s_cpy(b, TB_DD_NAME[v % TB_DD_N]); break;
     case FMT_DB: if (v > 12) { b[0] = '+'; u2s(b + 1, v - 12); } else u2s(b, v - 12); s_cat(b, " DB"); break;
+    case FMT_HTXT: s_cpy(b, t101_text(pp->id - TBX_H0, v)); break;   /* v2.2.9 SH-101 lists */
     case FMT_SWEEPO: if (v > 64) { b[0] = '+'; u2s(b + 1, v - 64); } else u2s(b, v - 64); break;
     default: break;
     }
@@ -1073,6 +1098,7 @@ __attribute__((noinline, minsize)) static void tb_defaults(void)
     }
     tb_bank.cur = 0; tb_bank.next = 0xFF; tb_bank.transpose = 0;
 }
+#define T101_BLOB 3u    /* v2.2.9 SH-101 settings: blob 3 (P-Vox uses 0, 5, 6, 7; HV-303 2) */
 #define TB_BLOB 2u      /* FM-1 0xF6000, SMK 0xA0000: not used by P-Vox (blobs 0, 5, 6, 7 + settings); STORE_MAGIC "T303" */
 static tb_save_t tb_sv;
 static uint8_t tb_migrated;                     /* loaded an older record (the screen says so once): 1 v1.3, 2 v1.4 */
@@ -1248,6 +1274,32 @@ __attribute__((noinline, minsize)) static int tb_blob_write(void)   /* tb_sv -> 
 #endif
     return r;
 }
+static t101_save_t t101_sv;
+__attribute__((noinline, minsize)) static int t101_blob_write(void)   /* (the output silent while flash is written, as tb_blob_write) */
+{
+    int r;
+    t101_pack(&t101_sv);
+#ifdef DINGHY_HOST
+    t101_cfg("save");
+#endif
+#ifndef DINGHY_HOST
+    {
+        uint32_t t0 = fm1_ms;
+        out_mute_req = 1u;
+        while (out_mute_g != 0 && fm1_ms - t0 < 20u) fm1_wdt_feed();
+    }
+#endif
+    fm1_wdt_feed();
+    r = blob_save(T101_BLOB, &t101_sv, sizeof t101_sv);
+#ifndef DINGHY_HOST
+    out_mute_req = 0u;
+#endif
+    return r;
+}
+__attribute__((minsize)) static void t101_blob_load(void)
+{
+    if (blob_load(T101_BLOB, &t101_sv, sizeof t101_sv) == 0) (void)t101_unpack(&t101_sv);
+}
 __attribute__((minsize)) static int tb_save(void)
 {
     int r;
@@ -1277,6 +1329,7 @@ __attribute__((minsize)) static int tb_save(void)
 #endif
     r = tb_blob_write();
     if (r == 0) tbr_mixdirty = 0;
+    if (r == 0) r = t101_blob_write();          /* v2.2.9: the SH-101's settings, their own blob */
     return r;
 }
 /* v2.2.8: RADIO MIX alone, after RADIO's 2-bar hand-back (tb303_radio.c; never while RADIO plays): the stored record (ver 9, or the ver 8 it extends) with only
@@ -1684,7 +1737,7 @@ __attribute__((minsize)) static void controls(void)
     }
     if (b & (1u << BTN_ARP)) open_section(SEC_PAD);
     if (b & (1u << BTN_FX)) open_section(SEC_FX);
-    if (b & (1u << BTN_LFO)) open_section(SEC_SETUP);
+    if (b & (1u << BTN_LFO)) { if (ui_page == PG_SETUP2) open_section(SEC_101); else open_section(SEC_SETUP); }   /* v2.2.9: SETUP, SYSTEM INFO, then the SH-101 pages; LFO again from there: SETUP */
     if (b & (1u << BTN_EDIT)) open_section(SEC_DRUM);
     if (b & (1u << BTN_PLAY)) transport(!tbs.running);
     if (ui_sec == SEC_DRUM) {                   /* v1.4: REC on the drum pages (P-Vox's) */
@@ -1728,6 +1781,8 @@ __attribute__((minsize)) static void controls(void)
 #if TBG_FULL
         else if (ui_page == PG_PAD6) { tbp_copy_scene(); ui_message(tbp_set.edit ? "SCENE B COPIED TO A" : "SCENE A COPIED TO B"); ui_dirty |= 7; }
 #endif
+        else if (ui_page == PG_SH1) { t101_pset(T101_ON, !t101_p[T101_ON]); ui_unsaved = 1; ui_message(t101_p[T101_ON] ? "101 ON" : "101 OFF"); ui_dirty |= 7; }   /* v2.2.9 SH-101 */
+        else if (ui_page == PG_SH2) { t101_seed_roll(); ui_unsaved = 1; ui_message("NEW 101 LINE"); ui_dirty |= 7; }
         else if (ui_page == PG_DDRIFT) { tbd_set.drift ^= 1u; ui_message(tbd_set.drift ? "DRUM DRIFT ON" : "DRUM DRIFT OFF"); ui_dirty |= 7; }
         else if (ui_page == PG_GROOVE || ui_page == PG_DGEN) { ui_message(tbd_generate_user(ui_edit_pat()) ? "NEW DRUM BEAT (USER)" : "GENERATE LOCKED"); ui_dirty |= 7; }
         else if (ui_page == PG_PERF) { tbd_set.perf ^= 1u; ui_message(tbd_set.perf ? "PERFORM KEYS ON" : "PERFORM KEYS OFF"); ui_dirty |= 7; }
@@ -1767,6 +1822,7 @@ __attribute__((minsize)) static void controls(void)
             if (v == ui_fader_last[k]) continue;
             ui_fader_last[k] = v;
             if (tbr.on) continue;               /* v2.2 RADIO: the faders rest (taken over at the next move after it) */
+            if (ui_sec == SEC_101) { static const uint8_t FH[4] = {T101_CUT, T101_RES, T101_ENVD, T101_D}; t101_pset(FH[k], v); ui_pop((uint8_t)(TBX_H0 + FH[k])); ui_unsaved = 1; ui_dirty |= 7; continue; }   /* v2.2.9: in the 101 pages the faders are its CUTOFF, RESONANCE, ENV DEPTH, DECAY */
             ui_pop(FA[ui_fader_bank][k]);
             if (FA[ui_fader_bank][k] == TBX_TEMPO) { tb_bpm = (uint16_t)(60u + v * 120u / 127u); ui_dirty |= 3; }
             else { kn[FA[ui_fader_bank][k]] = v; tb_publish(); }
@@ -1814,7 +1870,7 @@ __attribute__((minsize)) static void leds(void)
     fm1_led_key(BTN_SEQ, ui_sec == SEC_PAT);
     fm1_led_key(BTN_ARP, ui_sec == SEC_PAD);
     fm1_led_key(BTN_FX, ui_sec == SEC_FX);
-    fm1_led_key(BTN_LFO, ui_sec == SEC_SETUP);
+    fm1_led_key(BTN_LFO, ui_sec == SEC_SETUP || ui_sec == SEC_101);
     fm1_led_key(BTN_GLO, kn[TBK_MODEL] != 0);
     fm1_led_key(BTN_PLAY, tbs.running && tbs.ht < 6u);  /* (blinks with the steps) */
     fm1_led_key(BTN_REC, ui_rec);
@@ -1873,7 +1929,12 @@ __attribute__((noinline, minsize)) static void app_main(void)   /* v2.1: noinlin
 #endif
     tb_voice_reset();
     tbd.rng = 0x89ABCDEu;                       /* (the drums' own random numbers, never the 303 generator's) */
+    t101_defaults();
     if (tb_load() != 0) tb_defaults();
+    t101_blob_load();                           /* v2.2.9: the SH-101 settings (blob 3); none stored: its defaults */
+#ifdef DINGHY_HOST
+    t101_cfg("boot");
+#endif
     if (tb_migrated) ui_message(tb_migrated == 2u ? "v1.4 SAVE: BASS OFF" : "v1.3 SAVE: MIGRATED");
 #ifdef DINGHY_HOST
     if (getenv("TB_TITLE_CHECK")) tb_title_check();
@@ -1905,6 +1966,7 @@ __attribute__((noinline, minsize)) static void app_main(void)   /* v2.1: noinlin
         tb_evo_service();
         tbr_service();                          /* v2.2 RADIO (once per new 16th) */
         tbl_service();                          /* v2.2 LIVE: a throw easing back */
+        t101_service();                         /* v2.2.9 SH-101: the lane follows its seed / the 303's scale */
 #if BOARD_SMK37
 #ifdef DINGHY_HOST
         keys = (uint64_t)fm1_in.notes << SMK_KEY_F3;    /* (the host script sets the 27 FM-1 note bits) */

@@ -11,8 +11,8 @@ mkdir -p logs images
 mkdir -p "$TMPDIR" "$V22C_DIR"
 export TMPDIR V22C_DIR
 R=release; D=$(TZ=America/New_York date +%Y%m%d); DT=$(TZ=America/New_York date "+%-d %b %Y")
-export TB303_VER=2.2.8-3030
-V=v2.2.8   # (v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
+export TB303_VER=2.2.9-3030
+V=v2.2.9   # (v2.2.9: the SH-101 voice, off by default; v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
 FM1_ID=FM-1_3030; SMK_ID="SMK-37 Elite_3030"
 case "$(cd $R 2>/dev/null && pwd -P)" in /workspace/hv303-v2/*) echo "refusing to write into the v2.0 tree"; exit 1;; esac   # (v2.1 / v2.1.1: this worktree's own release/ only)
 rm -rf $R/fm1 $R/smk37 $R/logs; mkdir -p $R/fm1 $R/smk37 $R/logs renders/dsp
@@ -41,6 +41,7 @@ gcc -O2 -Wall -Wno-unused-function -std=c11 -DBOARD_SMK37=1 -DOTA_IDENTITY='"SMK
 tests-host/mirror.sh > $R/logs/mirror.txt
 gcc -O2 -Wall -std=c11 -o $TMPDIR/test_knob common/host/test_knob.c
 $TMPDIR/test_knob > $R/logs/test-knob.txt
+(cd common && gcc -O2 -Wall -Wno-unused-function -Wno-attributes -std=gnu11 -o $TMPDIR/test_sh101 host/test_sh101.c -lm && $TMPDIR/test_sh101) > $R/logs/test-sh101.txt   # v2.2.9: the SH-101 voice alone (pitch, aliasing, ladder, ADSR, tails, lane, save)
 tests-host/run.sh > $R/logs/host-app.txt
 tests-host/gui.sh > $R/logs/gui-shots.txt
 python3 tests-host/pages225.py > $R/logs/pages225.txt   # v2.2.5: every page of both boards (new names, hints) + sheets
@@ -52,8 +53,8 @@ cmp $TMPDIR/tbd_check.h common/tb303_drum_samples.h > $R/logs/kit-cmp-note.txt 2
 FM1KIT_DIR=$TMPDIR/fm1kit tools/fm1_kit_check.sh > $R/logs/fm1-kit.txt   # v2.2 FM-1: its kit is the shared one stored losslessly (every sound decodes exactly)
 # (v1.7: FM-1 reserve 4,096 B, SMK-37 7,168 B. v1.8: Hans set the FM-1 reserve to 1,536 B so EVOLVE fits with the
 #  v1.5 kit kept byte for byte; the SMK-37 reserve stays 7,168 B. v2.1: Hans lowered the FM-1 reserve to 1,024 B for GHOST.)
-gcc -O2 -Wall -Wno-unused-function -std=gnu11 -o $TMPDIR/test_fx common/host/test_fx.c -lm && $TMPDIR/test_fx > $R/logs/test-fx.txt   # v2.0: the EQ / delay / reverb DSP
-gcc -O1 -fsanitize=undefined -fno-sanitize-recover=all -w -I. -o $TMPDIR/fx_stress common/host/test_fx_stress.c && $TMPDIR/fx_stress > $R/logs/test-fx-stress.txt   # v2.0: full-scale, extreme knobs, UBSan (no signed overflow)
+gcc -O2 -Wall -Wno-unused-function -std=gnu11 -Dtb_comp_force=0 -o $TMPDIR/test_fx common/host/test_fx.c -lm && $TMPDIR/test_fx > $R/logs/test-fx.txt   # v2.0: the EQ / delay / reverb DSP
+gcc -O1 -fsanitize=undefined -fno-sanitize-recover=all -w -I. -Dtb_comp_force=0 -o $TMPDIR/fx_stress common/host/test_fx_stress.c && $TMPDIR/fx_stress > $R/logs/test-fx-stress.txt   # v2.0: full-scale, extreme knobs, UBSan (no signed overflow)
 tests-host/v22_checks.sh > $R/logs/v22-checks.txt      # v2.2: sound = v2.1.1 (translated navigation, NO_AGC / no TWEAK), old saves, auto-gain numbers, PAD DUCK, LIVE, RADIO (full show, hand-back), titles and fit
 # (v14..v18, v20 and v21 checks are retired: they drove the v1.x-v2.1 navigation and the CLASSIC skin; v22_checks.sh redoes their jobs against v2.1.1)
 tests-host/v211_checks.sh > $R/logs/v211-checks.txt    # v2.1.1: the tone after accented notes is gone: idle zeros, a constant line after STOP (no FX, strong FX), the old drain still shows it, no-accent audio unchanged
@@ -79,6 +80,7 @@ grep -E "PASS,|FAIL" renders/dsp/test_tb303.log | tail -3
 grep -h simsum $R/logs/headless-*.json
 grep -E "PASS|FAIL" $R/logs/test-mirror.txt $R/logs/mirror.txt $R/logs/test-knob.txt | tail -8
 grep -E "PASS,|FAIL" $R/logs/test-clock.txt | tail -2
+grep -E "^sh101|FAIL" $R/logs/test-sh101.txt
 grep -E "FITS|OVER" $R/logs/drum-samples-budget.txt
 grep -E "ALL PASS|FAIL" $R/logs/fm1-kit.txt
 grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v22-checks.txt; grep -E "ALL PASS|FAIL" $R/logs/v211-checks.txt $R/logs/test-fx.txt; grep -E "PASS|FAIL" $R/logs/test-tail.txt
