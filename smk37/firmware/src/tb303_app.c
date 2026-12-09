@@ -294,7 +294,7 @@ typedef struct {
     uint16_t pseed[16];
     tbfx_set_t fx;                               /* v2.0: delay, reverb, 303 EQ (20 B) */
     tbp_set_t padb;                              /* v2.1: GHOST scene B (ver 7 ends before it) */
-    uint8_t rmix[4];                             /* v2.2.8 RADIO MIX: DRUMS, 303, PAD (64 = 0 dB), KICK (0 = AUTO) (ver 8 ends before it) */
+    uint8_t rmix[4];                             /* v2.2.8 RADIO MIX: DRUMS, 303, PAD (64 = 0 dB), v2.2.12: 101 LEVEL (64 = 0 dB, stored | 0x80; the old KICK byte has no bit 7: loads as 64) (ver 8 ends before it) */
 } tb_save_t;
 _Static_assert(__builtin_offsetof(tb_save_t, rmix) == 1800u && sizeof(tb_save_t) == 1804u, "v2.2.8: ver 9 = the 1800 B ver 8 record + 4 B");
 _Static_assert(sizeof(tbfx_set_t) == 20u && TBX_NONE < 255 && __builtin_offsetof(tb_save_t, pad) == __builtin_offsetof(tb_save_v6_t, pad), "v2.0: the ver 7 FX record is 20 B; param ids are bytes");
@@ -1013,12 +1013,12 @@ __attribute__((noinline, minsize)) static void sk_build(void)
         }
     } else sk_low.keyled = (uint16_t)(1u << SK_WHITE_SEMI[ui_edit_pat() & 7u]);
 }
-/* v2.2.8 RADIO MIX: a level as text: "MUTE", "-3", "+0" (64), "+6"; db: " DB" after it. KICK: "AUTO" or 1..127 */
+/* v2.2.8 RADIO MIX: a level as text: "MUTE", "-3", "+0" (64), "+6"; db: " DB" after it (v2.2.12: all four are levels; the 4th is 101 LEVEL) */
 __attribute__((noinline, minsize)) static void tbr_mixt(char *b, uint32_t i, uint32_t v, int db)
 {
     int t;
-    if (!v) { s_cpy(b, i == TBR_MX_KICK ? "AUTO" : "MUTE"); return; }
-    if (i == TBR_MX_KICK) { u2s(b, (int)v); return; }
+    (void)i;
+    if (!v) { s_cpy(b, "MUTE"); return; }
     t = v <= 64u ? (240 * (64 - (int)v) + 31) / 63 : (60 * ((int)v - 64) + 31) / 63;   /* tenths of a dB */
     b[0] = v < 64u ? '-' : '+'; u2s(b + 1, (t + 5) / 10);
     if (db) s_cat(b, " DB");
@@ -1133,7 +1133,7 @@ __attribute__((minsize)) static int tb_load_drums(void)                  /* v2: 
     tbd.reload = 1;
     return 0;
 }
-static const uint8_t TBR_MIXDEF[4] = {64, 64, 64, 0};
+static const uint8_t TBR_MIXDEF[4] = {64, 64, 64, 64};   /* v2.2.12: DRUMS, 303, PAD, 101 LEVEL (an older record: its 4th byte was KICK DRIVE, 0 = AUTO) */
 __attribute__((minsize)) static int tb_load(void)
 {
     static uint8_t mixok;
@@ -1251,12 +1251,14 @@ __attribute__((minsize)) static int tb_load(void)
     tb_evo_auto = tb_sv.evo_auto > 3u ? 0u : tb_sv.evo_auto;
     tb_evo_pad = tb_sv.evo_pad & 1u;
     tb_evo_have_undo = 0; tb_evo_ready = 0; tb_evo_applied = 0; tb_evo_wraps = 0;
-    for (mi = 0; mi < 4u; mi++) tbr_mixv[mi] = mixok && tb_sv.rmix[mi] <= 127u ? tb_sv.rmix[mi] : TBR_MIXDEF[mi];   /* v2.2.8 (an older record: 64 64 64 AUTO) */
+    for (mi = 0; mi < 3u; mi++) tbr_mixv[mi] = mixok && tb_sv.rmix[mi] <= 127u ? tb_sv.rmix[mi] : TBR_MIXDEF[mi];   /* v2.2.8 (an older record: 64 64 64) */
+    tbr_mixv[3] = mixok && (tb_sv.rmix[3] & 0x80u) ? (uint8_t)(tb_sv.rmix[3] & 0x7Fu) : TBR_MIXDEF[3];   /* v2.2.12: 101 LEVEL is stored with bit 7 set; a v2.2.8-v2.2.11 byte (KICK DRIVE, no bit 7) loads as 64 */
 #ifdef DINGHY_HOST
     printf("load: RADIO MIX %u %u %u %u\n", (unsigned)tbr_mixv[0], (unsigned)tbr_mixv[1], (unsigned)tbr_mixv[2], (unsigned)tbr_mixv[3]);
 #endif
     return 0;
 }
+__attribute__((noinline, minsize)) static void tbr_mix_pack(void) { memcpy(tb_sv.rmix, tbr_mixv, sizeof tb_sv.rmix); tb_sv.rmix[3] |= 0x80u; }   /* v2.2.12: 101 LEVEL with bit 7 set (marks the new meaning of the byte) */
 __attribute__((noinline, minsize)) static int tb_blob_write(void)   /* tb_sv -> blob 2, the output silent while flash is written */
 {
     int r;
@@ -1320,7 +1322,7 @@ __attribute__((minsize)) static int tb_save(void)
     memcpy(tb_sv.pseed, tbp_pseed, sizeof tbp_pseed);
     tb_sv.evo = tb_evo_on; tb_sv.evo_notes = tb_evo_notes; tb_sv.evo_auto = tb_evo_auto; tb_sv.evo_pad = tb_evo_pad;
     tb_sv.fx = tbfx_set;
-    memcpy(tb_sv.rmix, tbr_mixv, sizeof tb_sv.rmix);   /* v2.2.8 */
+    tbr_mix_pack();   /* v2.2.8 */
 #ifdef DINGHY_HOST
     tb_padcfg("save");
     tbfx_cfg("save");
@@ -1339,7 +1341,7 @@ __attribute__((minsize)) static int tb_save_mix(void)
     if (blob_load(TB_BLOB, &tb_sv, sizeof tb_sv) == 0 && tb_sv.ver == TB_SAVE_VER) {}
     else if (blob_load(TB_BLOB, &tb_sv, __builtin_offsetof(tb_save_t, rmix)) == 0 && tb_sv.ver == TB_SAVE_VER8) tb_sv.ver = TB_SAVE_VER;
     else return 1;
-    memcpy(tb_sv.rmix, tbr_mixv, sizeof tb_sv.rmix);
+    tbr_mix_pack();
 #ifdef DINGHY_HOST
     printf("save: RADIO MIX %u %u %u %u (ver %u %u B, the rest as stored)\n", (unsigned)tbr_mixv[0], (unsigned)tbr_mixv[1], (unsigned)tbr_mixv[2], (unsigned)tbr_mixv[3], (unsigned)tb_sv.ver, (unsigned)sizeof tb_sv);
 #endif

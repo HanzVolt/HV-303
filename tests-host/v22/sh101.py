@@ -97,8 +97,12 @@ for b, c in B.items():
     out_b = run('b', b, f'd1_{b}', play[:0] + sv + [(3000, 'end')], store=st1)
     out_n = run('f', b, f'd2_{b}', sv + [(3000, 'end')], store=st2)
     b1, b2 = blobs(st1), blobs(st2)
-    chk(b1[2] == b2[2] and b1[2][0] == 1, f'{b} SAVE: the main save (blob 2) is v2.2.8\'s byte for byte ({len(b1[2])} B sector, record length {b1[2][1] | b1[2][2] << 8})')
-    chk(all(b1[i] == b2[i] for i in range(8) if i != 3) and b2[3][0] == 1 and b1[3][0] == 0, f'{b} SAVE: the only other flash sector written is blob 3 (the 101): {b2[3][1] | b2[3][2] << 8} B record')
+    # v2.2.12: RADIO MIX's 4th byte (the last byte of the record) is 101 LEVEL, stored with bit 7 set (the old KICK byte had none: loads as 64): that one bit is the only allowed difference
+    m1, m2 = bytearray(b1[2]), bytearray(b2[2]); want4 = 0x80 | 64   # v2.2.12: the old default 0 (KICK AUTO) becomes 101 LEVEL 64 with the marker
+    same = m1[4 + 1803] == 0 and b2[2][4 + 1803] == want4
+    m1[4 + 1803] = m2[4 + 1803] = 0; same = same and m1 == m2
+    chk(same and b1[2][0] == 1, f'{b} SAVE: the main save (blob 2) is v2.2.8\'s byte for byte, except bit 7 of RADIO MIX\'s 4th byte (101 LEVEL marker, v2.2.12: 0x{b1[2][4 + 1803]:02X} -> 0x{b2[2][4 + 1803]:02X}) ({len(b1[2])} B sector, record length {b1[2][1] | b1[2][2] << 8})')
+    chk(all((bytearray(b1[i]) == bytearray(b2[i]) if i != 2 else m1 == m2) for i in range(8) if i != 3) and b2[3][0] == 1 and b1[3][0] == 0, f'{b} SAVE: the only other flash sector written is blob 3 (the 101): {b2[3][1] | b2[3][2] << 8} B record')
     # settings: FILTER page (page 4): CUTOFF K1 turned down 20, then GLIDE page: PORTAMENTO
     ev = nav(100) + pg(500, 4) + [(1000, f'enc {K[0]} -20'), (1200, f'enc {K[1]} 10')] + pg(1500, 3) + [(2000, f'enc {K[2]} 30')] + [(2500, f'btn {c["SAVE"]}'), (2800, f'btn {c["SAVE"]}')] + [(4000, 'end')]
     out_s = run('f', b, f'd3_{b}', ev, store=st3)

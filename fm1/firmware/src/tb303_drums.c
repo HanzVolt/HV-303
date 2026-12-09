@@ -506,15 +506,15 @@ static int32_t tbd_kg, tbd_kw;                   /* this block's drive: gain Q12
 static int32_t tbd_klo, tbd_kwet;                /* the split and the wet low-pass */
 static uint8_t tbr_kfl;                          /* RADIO: this song's kick (TBR_KFL row), drawn by tbr_track */
 /* v2.2.8 RADIO MIX (FX while RADIO plays; tb303_radio.c tbr_knob): DRUMS, 303, PAD 0 = mute, 1..127 = -24..+6 dB even in dB (64 = 0 dB = the v2.2.7 G2
- * level, sample for sample), KICK 0 = AUTO (the song's own kick, as v2.2.7) or 1..127 (KICK DRIVE's law, held across songs). Written by the main loop,
+ * level, sample for sample), 101 LEVEL (v2.2.12, the 4th, in place of KICK DRIVE: RADIO's kick is always AUTO, the song's own as v2.2.7): the same law on RADIO's own 101 part, 0 = mute. Written by the main loop,
  * read once a block by the audio (bytes). Saved in tb_save_t.rmix (ver 9), stored only after RADIO's 2-bar hand-back. RADIO only (tb_comp_force). */
-enum { TBR_MX_DR, TBR_MX_303, TBR_MX_PAD, TBR_MX_KICK };
-static uint8_t tbr_mixv[4] = {64, 64, 64, 0};
+enum { TBR_MX_DR, TBR_MX_303, TBR_MX_PAD, TBR_MX_101 };   /* v2.2.12: the 4th knob is RADIO's 101 LEVEL (it was KICK DRIVE; RADIO's kick is now always AUTO) */
+static uint8_t tbr_mixv[4] = {64, 64, 64, 64};
 static const uint16_t TBR_MXG[128] = {   /* Q12: 0 = mute, 1..64 = -24..0 dB, 64..127 = 0..+6 dB (64 = 4096 exactly) */
     0, 258, 270, 282, 295, 308, 322, 336, 351, 367, 384, 401, 419, 437, 457, 478, 499, 521, 545, 569, 595, 621, 649, 678, 709, 740, 774, 808, 845, 882, 922, 963, 1007, 1052, 1099, 1148, 1200, 1253, 1310, 1368, 1430, 1494, 1561, 1631, 1704, 1780, 1860, 1943, 2030, 2122, 2217, 2316, 2420, 2528, 2642, 2760, 2884, 3013, 3148, 3289, 3437, 3591, 3752, 3920, 4096, 4141, 4187, 4233, 4280, 4327, 4375, 4423, 4472, 4521, 4571, 4621, 4672, 4724, 4776, 4828, 4881, 4935, 4990, 5045, 5100, 5157, 5213, 5271, 5329, 5388, 5447, 5507, 5568, 5629, 5691, 5754, 5818, 5882, 5947, 6012, 6078, 6145, 6213, 6282, 6351, 6421, 6492, 6563, 6636, 6709, 6783, 6858, 6933, 7010, 7087, 7165, 7244, 7324, 7405, 7486, 7569, 7652, 7737, 7822, 7908, 7995, 8083, 8173};
 /* a level change ramps over one audio block (5.8 ms, linear, Q8 under Q12): no zipper, no click. At rest st = 0 and g = cur (64: the old value exactly). */
 typedef struct { int32_t cur, acc, st; } tbr_ramp_t;
-static tbr_ramp_t tbr_rdr = {8192, 8192 << 8, 0}, tbr_r303 = {2584, 2584 << 8, 0}, tbr_rpad = {4096, 4096 << 8, 0};
+static tbr_ramp_t tbr_rdr = {8192, 8192 << 8, 0}, tbr_r303 = {2584, 2584 << 8, 0}, tbr_rpad = {4096, 4096 << 8, 0}, tbr_r101 = {4096, 4096 << 8, 0};
 static inline __attribute__((always_inline)) void tbr_rbeg(tbr_ramp_t *r, int32_t tgt, uint32_t n)
 {
     r->acc = r->cur << 8; r->st = tgt == r->cur ? 0 : (int32_t)(((tgt - r->cur) << 8) / (int32_t)n); r->cur = tgt;
@@ -525,7 +525,7 @@ static const uint16_t TBD_KDG[17] = {            /* KICK DRIVE 0, 8, .. 120, 127
     4096, 4435, 4802, 5200, 5631, 6097, 6602, 7148, 7740, 8381, 9075, 9827, 10640, 11521, 12475, 13508, 14482};
 __attribute__((noinline)) static void tbd_kdrive_set(void)   /* once a block (drums_mix) */
 {
-    uint32_t ku = tb_comp_force ? tbr_mixv[TBR_MX_KICK] : tbd_set.kdrv;   /* v2.2.8: RADIO MIX KICK 1..127 = the user's drive in RADIO, 0 = AUTO */
+    uint32_t ku = tb_comp_force ? 0u : tbd_set.kdrv;   /* v2.2.12: in RADIO the kick is always AUTO (the song's own flavour; the knob that set it is now 101 LEVEL) */
     if (tb_comp_force && !ku) { tbd_kg = TBR_KFL[tbr_kfl & 3u][1]; tbd_kw = TBR_KFL[tbr_kfl & 3u][2]; return; }
     {
         uint32_t k = ku > 127u ? 127u : ku, i = k >> 3, f = k & 7u;
@@ -552,7 +552,7 @@ __attribute__((noinline)) static void tbd_voice_start(const tbd_hit_t *h)
     v->env = 32768u; v->k = TBD_DECAY_K[dec]; v->choke = 0; v->cnt = 0;
     v->g = (TBD_VEL_Q15[h->vel & 3u] * tbd_sq15(L->level)) >> 15;     /* (32-bit only: this runs on core 1) */
     v->g = (v->g * tbd_sq15(tbd_set.level)) >> 15;
-    if (tb_comp_force && h->lane == TBD_KICK) v->g = (v->g * (int32_t)(tbr_mixv[TBR_MX_KICK] ? TBR_KFL[0][0] : TBR_KFL[tbr_kfl & 3u][0])) >> 12;   /* v2.2.7 RADIO: the song's kick level (+1 / +2 dB); v2.2.8 a RADIO MIX KICK: +1 dB */
+    if (tb_comp_force && h->lane == TBD_KICK) v->g = (v->g * (int32_t)TBR_KFL[tbr_kfl & 3u][0]) >> 12;   /* v2.2.7 RADIO: the song's kick level (+1 / +2 dB); v2.2.8 a RADIO MIX KICK: +1 dB */
     v->gq = v->g;
     v->on = 1; v->lane = h->lane;
     if (h->lane == TBD_CH && tbd_v[TBD_OH].on) { tbd_v[TBD_OH].choke = 1; tbd_v[TBD_OH].k = 45875u; }   /* the closed hat cuts the open one (2 ms) */
@@ -831,7 +831,7 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
         t = m > 64 ? 1500 * (m - 64) / 63 - tbr_mxh : -tbr_mxh;
         tbr_mxh += t > 32 ? 32 : t < -32 ? -32 : t;
     } else tbr_mxh = 0;
-    if (tb_comp_force) tbr_rbeg(&tbr_rpad, TBR_MXG[tbr_mixv[TBR_MX_PAD] & 127u], n);   /* v2.2.8 RADIO MIX PAD, after the style's trim (64: 4096, not applied) */
+    if (tb_comp_force) { tbr_rbeg(&tbr_rpad, TBR_MXG[tbr_mixv[TBR_MX_PAD] & 127u], n); tbr_rbeg(&tbr_r101, TBR_MXG[tbr_mixv[TBR_MX_101] & 127u], n); }   /* (v2.2.12: and RADIO's 101 LEVEL; 64 = 4096, not applied) */   /* v2.2.8 RADIO MIX PAD, after the style's trim (64: 4096, not applied) */
     if (!pdr) tbx.pe = 0;
     tbfx_block(n);                                   /* v2.0: coefficients on change, tails, the delay time */
     if (tbeq_on) tbeq_run(out, n);                   /* v2.0: the 303 EQ, right after the voice (flat: not run) */
@@ -883,7 +883,11 @@ __attribute__((noinline)) static void tb_mix(int32_t *out, const int32_t *bus, u
             if (tbf.dlive | tbf.rlive) tbfx_apply(&o, p);   /* v2.0 delay: 303 only. reverb: 303 send + pad send. drums dry */
             if (pads) o += p;
         }
-        if (sh) { int32_t q = t101_bus[i]; if (tbx.duck) q = (q * (32767 - tbx.duck)) >> 15; o += q; }   /* v2.2.9 SH-101: dry, under the kick's DUCK like the pad */
+        if (sh) {
+            int32_t q = t101_bus[i];
+            if (tb_comp_force) { int32_t g1 = tbr_r101.acc >> 8; tbr_r101.acc += tbr_r101.st; if (g1 != 4096) q = (q * g1) >> 12; }   /* v2.2.12 RADIO MIX 101 LEVEL (0 = mute; 64 = as 2dc66cf, sample for sample) */
+            if (tbx.duck) q = (q * (32767 - tbx.duck)) >> 15; o += q;
+        }   /* v2.2.9 SH-101: dry, under the kick's DUCK like the pad */
 #ifdef DINGHY_HOST
         if (!tb_padonly)
 #endif

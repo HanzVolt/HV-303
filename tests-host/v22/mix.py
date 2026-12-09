@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """v22_checks 17 (v2.2.8): RADIO MIX. usage: mix.py WORKDIR REPO. Binaries in WORKDIR: f_<board> (as shipped), fz_<board> (v2.2.11: as shipped without RADIO's 101 part, -DTBR_101=0), t_<board> (taps), b228_<board> (v2.2.7 as shipped: cd85698).
 FX while RADIO plays opens RADIO MIX (the robot gives way to a LARGE page, title "RADIO MIX <section> n/m", the FX LED lit); its knobs (FM-1 K1-K4, SMK-37 Elite K5-K8) are
-DRUMS, 303, PAD (0 = mute, 1..127 = -24..+6 dB, 64 = 0 dB = v2.2.7) and KICK DRIVE (0 = AUTO: the song's own kick; 1..127 the user's drive, held across songs).
-A. untouched (64 64 64 AUTO), FX opened and closed, SEQ, stop and hand-back: the show is v2.2.7's sample for sample.
+DRUMS, 303, PAD (0 = mute, 1..127 = -24..+6 dB, 64 = 0 dB = v2.2.7) and (v2.2.12) 101 LEVEL (v22/lvl101.py; it was KICK DRIVE: RADIO's kick is always the song's own, AUTO).
+A. untouched (64 64 64 64), FX opened and closed, SEQ, stop and hand-back: the show is v2.2.7's sample for sample.
 B. mute: DRUMS 0 / 303 0 / PAD 0 each silence their own bus exactly from the block after (the others untouched until then); all three: the output is silent after the tails.
 C. no zipper: a mute glides down a straight line over one audio block (never above the untouched bus; all zero after it).
 D. all three at +6 dB for 60 s: the drum bus stays under its ceiling (22300 + 1; boosted, 20800 + 1: a boost lowers the ceiling by up to 1500), the output true peak <= -1 dBTP.
-E. KICK DRIVE 127 is RADIO's HEAVY kick on every song (the AUTO draws go on in the log), held across songs.
-F. saved: a v2.2.7 save (ver 8) loads with 64 64 64 AUTO and plays as v2.2.7 does from it; the mix is stored only after RADIO's 2-bar hand-back, never while RADIO plays
+E. (v2.2.12: the KICK DRIVE test moved to v22/lvl101.py: the kick is fixed at AUTO, the 4th knob is 101 LEVEL.)
+F. saved: a v2.2.7 save (ver 8) loads with 64 64 64 64 and plays as v2.2.7 does from it; the mix is stored only after RADIO's 2-bar hand-back, never while RADIO plays
    (SAVE during RADIO is refused, no flash write at all between RADIO ON and the hand-back's end); the stored record is ver 9 with the 4 levels, everything else as it was stored;
    it loads after a reboot; SAVE stores it too. A device with no save keeps the mix until SAVE.
 G. the screen: the RADIO MIX page is drawn (not the robot), the FX LED is lit only while it is up."""
@@ -86,14 +86,6 @@ for b, c in B.items():
     d7 = np.abs(dd[int(7 * SR):]).max()                                  # (v2.2.8: a boost lowers the ceiling, up to 1500 at +6 dB, glided over about 0.3 s)
     chk(np.abs(dd).max() <= 22301 and d7 <= 20801 and tp <= -1.0, f'{b} RADIO MIX DRUMS, 303, PAD +6 dB for 64 s: drum bus peak {np.abs(dd).max()} (ceiling 22301; boosted from 7 s on {d7}, ceiling 20801), output true peak {tp:.2f} dBTP (limit -1)')
     rm(f'md_{b}.drum', f'md_{b}.wav', '_tpm.raw')
-    # ---- E: KICK DRIVE 127 = HEAVY on every song
-    run('t', b, f'me_{b}', R + fx(5000) + [(5500, f'enc {K[3]} 127'), (400000, 'end')], {'TAPDRUM': f'{W}/o/me_{b}.drum'})
-    run('t', b, f'meh_{b}', R + fx(5000) + [(400000, 'end')], {'TAPDRUM': f'{W}/o/meh_{b}.drum', 'TBR_KFLAV': '3'})
-    a, h = i32(f'{W}/o/me_{b}.drum'), i32(f'{W}/o/meh_{b}.drum'); n = min(len(a), len(h)); s0 = int(12 * SR)
-    err = np.sqrt(np.mean((a[s0:n] - h[s0:n]).astype(float) ** 2)) / max(1.0, np.sqrt(np.mean(h[s0:n].astype(float) ** 2)))
-    tr = len(ev_ms(f'{W}/o/me_{b}.log', 'TRACK ')); kd = [l.split(None, 3)[3].strip() for l in open(f'{W}/o/me_{b}.log') if l[0] == 'E' and l.split(None, 3)[3].startswith('KICK ')]
-    chk(tr >= 2 and len(kd) >= 2 and err < 1e-3, f'{b} RADIO MIX KICK DRIVE 127: the drum bus is RADIO\'s HEAVY kick from 12 s to 400 s over {tr} songs (rms difference {err:.2e} of the bus); the AUTO draws go on underneath ({len(kd)}: {", ".join(k.split(None, 2)[2] for k in kd[:4])} ..)')
-    rm(f'me_{b}.drum', f'meh_{b}.drum', f'me_{b}.wav', f'meh_{b}.wav')
     # ---- F: saves
     st8 = f'{W}/o/st8_{b}.bin'; rm(f'st8_{b}.bin')
     o = run('b228', b, f'msv_{b}', [(300, f'btn {c["SAVE"]}'), (600, f'btn {c["SAVE"]}'), (2000, 'end')], store=st8)
@@ -101,7 +93,7 @@ for b, c in B.items():
     play = [(300, f'btn {c["PLAY"]}'), (20000, 'end')]
     o1 = run('f', b, f'mf1_{b}', play, store=st8); run('b228', b, f'mf1r_{b}', play, store=st8)
     x, y = wav16(f'{W}/o/mf1_{b}.wav'), wav16(f'{W}/o/mf1r_{b}.wav')
-    chk('migrated to ver 9' in o1 and 'load: RADIO MIX 64 64 64 0' in o1 and np.array_equal(x, y), f'{b} a v2.2.7 save loads as ver 9 with RADIO MIX 64 64 64 AUTO and plays as v2.2.7 plays it, sample for sample')
+    chk('migrated to ver 9' in o1 and 'load: RADIO MIX 64 64 64 64' in o1 and np.array_equal(x, y), f'{b} a v2.2.7 save loads as ver 9 with RADIO MIX 64 64 64 64 and plays as v2.2.7 plays it, sample for sample')
     st9 = f'{W}/o/st9_{b}.bin'; open(st9, 'wb').write(open(st8, 'rb').read())
     ev = R + fx(5000) + [(5500, f'enc {K[0]} -20'), (5600, f'enc {K[1]} 7'), (5700, f'enc {K[2]} -3'), (5800, f'enc {K[3]} 9'),
                          (9000, f'btn {c["SAVE"]}'), (9300, f'btn {c["SAVE"]}'), (12000, f'btn {c["PLAY"]}'), (16000, f'enc {K[0]} -1'), (20000, f'btn {c["PLAY"]}')] + stop(40000) + [(60000, 'end')]

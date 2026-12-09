@@ -2,7 +2,7 @@
 
 Hans, Dec 7 2026: "make HV-303 RADIO generate and play an HV-101 part in every song, alongside the 303."
 Code: `common/tb303_radio.c` (block `#if TBR_101`: `t1r_song`, `t1r_tick`, `t1r_start`, `t1r_stop`) and the hooks in
-`common/tb303_sh101.c` (`t101_rad`, `T101_MUTE`). `-DTBR_101=0` builds RADIO exactly as v2.2.10 (checked: v22/radio101.py A).
+`common/tb303_sh101.c` (`t101_rad`, `T101_MUTE`). `-DTBR_101=0` builds RADIO exactly as v2.2.10 (the level knob is v22/lvl101.py) (checked: v22/radio101.py A).
 
 ## What it does
 
@@ -42,8 +42,9 @@ Bass roles: 67–95 % of their energy under 160 Hz and 4.2–8.9 dB under the 30
 TECHNO stabs: 0 % under 160 Hz (41–55 dB under the 303 there). True peak with the part is within +0.3 dB of the same show without it
 (the gate: ≤ −1 dBTP, or at most +0.3 dB over the show without the part where that is already over −1).
 
-Option (not built): a 101 level on the RADIO MIX page. RADIO MIX's DRUMS / 303 / PAD knobs do not move the 101 part
-(it plays at its own measured level; with all three at 0 the 101 part still sounds).
+101 LEVEL (v2.2.12): RADIO MIX's 4th knob (FX while RADIO plays; FM-1 K4, SMK-37 Elite K8) replaces KICK DRIVE, which RADIO now keeps on AUTO (the song's own kick, unchanged). It scales RADIO's 101 part with the
+same law as DRUMS, 303 and PAD: 64 (the default) = the level in the table above, bit for bit; 1..63 = -24..0 dB; 65..127 = 0..+6 dB; 0 = RADIO's 101 muted (it glides over one audio block, no click). DRUMS / 303 / PAD do not move the 101.
+It is held across songs and stored like the other three after the hand-back (bit 7 of the stored byte marks the new meaning; a v2.2.8-v2.2.11 record loads with 64). The user's own 101 is not affected.
 
 ## Sources
 

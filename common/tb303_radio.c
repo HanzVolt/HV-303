@@ -1467,8 +1467,8 @@ static int tbr_knob(int k, int32_t e)                    /* K1 (SMK K5) INTENSIT
 {
     static char m[28] V22_BSS;
     if (!tbr.on) return 0;
-    if (tbr_mix) {                                       /* v2.2.8 RADIO MIX: DRUMS, 303, PAD (0 mute, 1..127 = -24..+6 dB, 64 = 0 dB), KICK DRIVE (0 AUTO) */
-        static const char *const NM[4] = {"DRUMS ", "303 ", "PAD ", "KICK "};
+    if (tbr_mix) {                                       /* v2.2.8 RADIO MIX: DRUMS, 303, PAD (0 mute, 1..127 = -24..+6 dB, 64 = 0 dB), 101 LEVEL (v2.2.12; was KICK DRIVE: the kick is always AUTO now; 0 mutes RADIO's 101) */
+        static const char *const NM[4] = {"DRUMS ", "303 ", "PAD ", "101 "};
         int v = (int)tbr_mixv[k & 3] + (int)tba_accel(&knob_acc[k & 3], e, 127, fm1_ms);
         v = v < 0 ? 0 : v > 127 ? 127 : v;
         if (v != (int)tbr_mixv[k & 3]) { tbr_mixv[k & 3] = (uint8_t)v; tbr_mixdirty = 1; }

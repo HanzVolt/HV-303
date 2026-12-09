@@ -20,9 +20,10 @@
 #  13. v2.2.7 RADIO pad play styles (the v2.2.2 pad engine and voice, 8 styles from the genre bags, EARLY 15..45 %, each style shaped as designed, no pad-free
 #     plan, the pad behind the 303 per style, the 303 never over the drums): v22/pads.py.
 #  16. v2.2.7 KICK DRIVE (DRUMS 3/8 K4; 0 = v2.2.7 bit for bit; saved) and RADIO's per-song kick (4 flavors, never twice in a row, genre weights): v22/kick.py.
-#  17. v2.2.8 RADIO MIX (FX while RADIO plays: DRUMS / 303 / PAD 0 = mute .. 64 = 0 dB .. 127 = +6 dB, KICK DRIVE 0 = AUTO; untouched = v2.2.7 sample for sample; mutes exact,
+#  17. v2.2.8 RADIO MIX (FX while RADIO plays: DRUMS / 303 / PAD 0 = mute .. 64 = 0 dB .. 127 = +6 dB; v2.2.12: the 4th is 101 LEVEL, was KICK DRIVE; untouched = v2.2.7 sample for sample; mutes exact,
 #     ramped; +6 dB within the ceilings; stored ver 9 only after the hand-back, never while RADIO plays; v2.2.7 saves migrate): v22/mix.py.
 #  20. v2.2.11 RADIO's HV-101 part (one role per genre, sections, locks, levels by measurement; RADIO off = v2.2.10): v22/radio101.py.
+#  21. v2.2.12 RADIO MIX 101 LEVEL (4th knob, was KICK DRIVE): untouched = 2dc66cf sample for sample, the kick fixed, scales / mutes the 101, stop restores, v2.2.11 records load: v22/lvl101.py.
 #  19. v2.2.9 the SH-101 voice (OFF = v2.2.8 (688988c) sample for sample, ON plays under the clip, RADIO unchanged, its own save in blob 3, the nine pages draw): v22/sh101.py.
 #  18. v2.2.8 RADIO snare rolls only as the build into a drop and as a phrase / section-end fill (never in a groove, never over 4 bars; the factory ROLL patterns stay out of RADIO): v22/snare.py.
 #  7. page titles <= 23 characters and the LARGE layout fits (TB_TITLE_CHECK, TB_FIT_CHECK).
@@ -98,6 +99,10 @@ python3 v22/snare.py $W $REPO || fail=1
 mkdir -p $W/sh101; python3 v22/sh101.py $W/sh101 $REPO || fail=1
 # ---- 20. v2.2.11: RADIO's HV-101 part (RADIO off = v2.2.10 sample for sample; the show is the same without it; per genre role, key, sections, level, register; locks, INTENSITY, SEQ skip, hand-back)
 mkdir -p $W/r101; python3 v22/radio101.py $W $REPO || fail=1
+# ---- 21. v2.2.12: RADIO MIX 101 LEVEL (the 4th knob, was KICK DRIVE): untouched = 2dc66cf (v2.2.11) sample for sample; the kick is fixed; it scales and mutes the 101; a stop restores; v2.2.11 records load
+mkdir -p $W/b2dc; git -C $REPO archive 2dc66cf | tar -x -C $W/b2dc
+for b in fm1 smk37; do hb $W/b2dc $b $W/b2dc_$b; done
+python3 v22/lvl101.py $W $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt

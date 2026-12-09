@@ -11,8 +11,8 @@ mkdir -p logs images
 mkdir -p "$TMPDIR" "$V22C_DIR"
 export TMPDIR V22C_DIR
 R=release; D=$(TZ=America/New_York date +%Y%m%d); DT=$(TZ=America/New_York date "+%-d %b %Y")
-export TB303_VER=2.2.11-3030
-V=v2.2.11   # (v2.2.11: RADIO writes and plays an HV-101 part in every song; the SMK font data packed 1 bit a pixel as the FM-1's; the LARGE fonts as one 2-bit stream a glyph (-2,187 B, the same pixels); the loader-window gates below. v2.2.10: the SH-101 pages as a dark slider panel with the real panel names and the HV-101 wordmark, FM-1 font data packed 1 bit a pixel (-6,128 B, text pixels identical); v2.2.9: the SH-101 voice, off by default; v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
+export TB303_VER=2.2.12-3030
+V=v2.2.12   # (v2.2.12: RADIO MIX's 4th knob is 101 LEVEL in place of KICK DRIVE (RADIO's kick stays AUTO); v2.2.11: RADIO writes and plays an HV-101 part in every song; the SMK font data packed 1 bit a pixel as the FM-1's; the LARGE fonts as one 2-bit stream a glyph (-2,187 B, the same pixels); the loader-window gates below. v2.2.10: the SH-101 pages as a dark slider panel with the real panel names and the HV-101 wordmark, FM-1 font data packed 1 bit a pixel (-6,128 B, text pixels identical); v2.2.9: the SH-101 voice, off by default; v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
 FM1_ID=FM-1_3030; SMK_ID="SMK-37 Elite_3030"
 case "$(cd $R 2>/dev/null && pwd -P)" in /workspace/hv303-v2/*) echo "refusing to write into the v2.0 tree"; exit 1;; esac   # (v2.1 / v2.1.1: this worktree's own release/ only)
 rm -rf $R/fm1 $R/smk37 $R/logs; mkdir -p $R/fm1 $R/smk37 $R/logs renders/dsp
@@ -45,7 +45,7 @@ python3 tools-release/flash_powercut_sim.py smk37 $R/smk37/TB303-SMK37-Elite-303
 WF=$(( $(sed -n 's/^#define LDR_APP_HI \(0x[0-9a-fA-F]*\)u.*/\1/p' fm1/firmware/loader/ldr_core.c) - $(sed -n 's/^#define LDR_APP_LO \(0x[0-9a-fA-F]*\)u.*/\1/p' fm1/firmware/loader/ldr_core.c) - 0x120 ))
 WS=$(( $(sed -n 's/^#define LDR_APP_HI \(0x[0-9a-fA-F]*\)u.*/\1/p' smk37/firmware/loader/ldr_core.c) - $(sed -n 's/^#define LDR_APP_LO \(0x[0-9a-fA-F]*\)u.*/\1/p' smk37/firmware/loader/ldr_core.c) - 0x120 ))
 [ $((F + 4096)) -le $WF ] && [ $((S + 4096)) -le $WS ]
-echo "window (ldr_core.c) FM-1 $WF B: $F used, $((WF - F)) B free (>= 4096); SMK-37 Elite $WS B: $S used, $((WS - S)) B free (>= 4096); since v2.2.10: FM-1 $((F - 576872)) B, SMK-37 Elite $((S - 587788)) B" >> $R/logs/reserve.txt
+echo "window (ldr_core.c) FM-1 $WF B: $F used, $((WF - F)) B free (>= 4096); SMK-37 Elite $WS B: $S used, $((WS - S)) B free (>= 4096); since v2.2.10: FM-1 $((F - 576872)) B, SMK-37 Elite $((S - 587788)) B; since v2.2.11: FM-1 $((F - 576728)) B, SMK-37 Elite $((S - 581212)) B" >> $R/logs/reserve.txt
 (cd fm1 && python3 ds-tools/ref_score_tb303.py ../$R/fm1/volt.dis) > $R/logs/score-fm1.txt
 (cd smk37 && python3 ds-tools/ref_score_tb303.py ../$R/smk37/volt.dis) > $R/logs/score-smk37.txt
 gcc -O2 -Wall -std=c11 -o $TMPDIR/test_tb303 common/host/test_tb303.c -lm

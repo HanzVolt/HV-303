@@ -29,7 +29,7 @@ if not os.path.isdir(vdir):
     os.makedirs(vdir); subprocess.run(f'git -C {REPO} archive 8fa4065 | tar -x -C {vdir} && sh {vdir}/common/sync.sh > /dev/null', shell=True, check=True)
 def build(root, b, out, *fl):
     D = ['-DBOARD_SMK37=1'] if b == 'smk37' else []
-    return subprocess.Popen(['cc', '-O2', '-w', '-DDINGHY_HOST', '-DAPP_VER="2.2.11-3030"'] + D + list(fl) + [f'-I{root}/{b}/firmware/hal', f'-I{root}/{b}/firmware/src', f'-I{root}/{b}/firmware/gen', '-o', out, f'{root}/{b}/firmware/src/volt.c', '-lm'])
+    return subprocess.Popen(['cc', '-O2', '-w', '-DDINGHY_HOST', '-DAPP_VER="2.2.12-3030"'] + D + list(fl) + [f'-I{root}/{b}/firmware/hal', f'-I{root}/{b}/firmware/src', f'-I{root}/{b}/firmware/gen', '-o', out, f'{root}/{b}/firmware/src/volt.c', '-lm'])
 ps = []
 for b in B:
     ps += [build(REPO, b, f'{W}/f_{b}'), build(REPO, b, f'{W}/z_{b}', '-DTBR_101=0'), build(vdir, b, f'{W}/v_{b}'),
