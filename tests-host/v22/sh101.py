@@ -23,11 +23,12 @@ base_dir = f'{W}/b228src'
 if not os.path.isdir(base_dir):
     os.makedirs(base_dir)
     subprocess.run(f'git -C {REPO} archive 688988c | tar -x -C {base_dir} && sh {base_dir}/common/sync.sh > /dev/null', shell=True, check=True)
-def build(root, b, out, ver):
+def build(root, b, out, ver, extra=()):
     D = ['-DBOARD_SMK37=1'] if b == 'smk37' else []
-    subprocess.run(['cc', '-O2', '-w', '-DDINGHY_HOST', f'-DAPP_VER="{ver}"'] + D + [f'-I{root}/{b}/firmware/hal', f'-I{root}/{b}/firmware/src', f'-I{root}/{b}/firmware/gen', '-o', out, f'{root}/{b}/firmware/src/volt.c', '-lm'], check=True)
+    subprocess.run(['cc', '-O2', '-w', '-DDINGHY_HOST', f'-DAPP_VER="{ver}"'] + D + list(extra) + [f'-I{root}/{b}/firmware/hal', f'-I{root}/{b}/firmware/src', f'-I{root}/{b}/firmware/gen', '-o', out, f'{root}/{b}/firmware/src/volt.c', '-lm'], check=True)
 for b in B:
     build(REPO, b, f'{W}/f_{b}', '2.2.9-3030'); build(base_dir, b, f'{W}/b_{b}', '2.2.8-3030')
+    build(REPO, b, f'{W}/fz_{b}', '2.2.9-3030', ['-DTBR_101=0'])   # v2.2.11: this tree without RADIO's own 101 part (RADIO writes one on purpose: v22/radio101.py)
 def run(binp, b, tag, ev, store='', env=None):
     sc = f'{W}/o/{tag}.txt'; open(sc, 'w').write('\n'.join(f'{t} {e}' for t, e in sorted(ev, key=lambda x: x[0])) + '\n')
     e = dict(os.environ, HOST_STORE=store, RADIO_LOG=f'{W}/o/{tag}.log'); e.update(env or {})
@@ -49,7 +50,7 @@ for b, c in B.items():
     drums = [(100, f'btn {c["EDIT"]}'), (200, f'btn {c["SEL"]}'), (300, f'btn {c["ARP"]}'), (400, f'btn {c["SEL"]}'), (500, f'btn {c["PLAY"]}')]
     # ---- A: OFF is v2.2.8
     for nm, ev in (('303', play + [(16000, 'end')]), ('303 + drums + GHOST', drums + [(20000, 'end')]), ('RADIO 20 s', radio(300) + [(24000, 'end')])):
-        run('f', b, f'a1_{b}', ev); run('b', b, f'a2_{b}', ev)
+        run('fz' if nm.startswith('RADIO') else 'f', b, f'a1_{b}', ev); run('b', b, f'a2_{b}', ev)   # (v2.2.11: RADIO through the build without its 101 part)
         x, y = wav16(f'{W}/o/a1_{b}.wav'), wav16(f'{W}/o/a2_{b}.wav')
         chk(len(x) == len(y) and np.array_equal(x, y) and np.abs(x).max() > 1000, f'{b} 101 OFF, {nm}: the output is v2.2.8\'s sample for sample ({len(x)} samples, peak {np.abs(x).max()})')
         rm(f'a1_{b}.wav', f'a2_{b}.wav')
@@ -83,7 +84,7 @@ for b, c in B.items():
     rm(f'b3_{b}.wav', f'b4_{b}.wav')
     # ---- C: RADIO with the voice ON
     on_radio = nav(100) + [(500, f'btn {c["SEL"]}')] + radio(1500) + [(36000, 'end')]
-    run('f', b, f'c1_{b}', on_radio); run('b', b, f'c2_{b}', radio(1500) + [(36000, 'end')])
+    run('fz', b, f'c1_{b}', on_radio); run('b', b, f'c2_{b}', radio(1500) + [(36000, 'end')])   # (v2.2.11: without RADIO's own 101 part, which v22/radio101.py checks)
     x, y = wav16(f'{W}/o/c1_{b}.wav'), wav16(f'{W}/o/c2_{b}.wav')
     n = min(len(x), len(y)); dd = np.nonzero(x[:n] != y[:n])[0]
     chk(n > 0 and (len(dd) == 0 or dd[-1] < int(8 * SR)), f'{b} RADIO with the voice ON: v2.2.8\'s RADIO sample for sample from 8 s on (last difference at {dd[-1] / SR if len(dd) else 0:.2f} s; the voice plays no notes in RADIO)')

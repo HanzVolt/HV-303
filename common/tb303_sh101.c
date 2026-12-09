@@ -15,7 +15,8 @@
  * The lane: its own generated step line (rests, ties = the SH-101's LEGATO, 8 / 16 / 32 steps; or an arpeggio UP / DOWN / UP-DOWN over a chord of the 303's scale),
  * one seed per 303 pattern slot, clocked by the 303's 16ths (OM p.33-35: one clock per step, a tie holds the gate).
  * CORES: t101_mix runs on core 1 (tbd_job, after the drums and the pad) into t101_bus; tb_mix adds it. The plan (t101_step, t101_begin / t101_end) runs on core 0 like the
- * drums'. OFF (the default) = not run, not mixed: the output is v2.2.8's, bit for bit. In RADIO the voice plays no new notes (RADIO is unchanged).
+ * drums'. OFF (the default) = not run, not mixed: the output is v2.2.8's, bit for bit. v2.2.11: in RADIO the show plays its own 101 part (tb303_radio.c, t1r_*:
+ * t101_rad set, a per-song patch over the user's settings, which are kept in t101_usr and put back at the stop; never saved). -DTBR_101=0: v2.2.10's RADIO.
  * 32-bit integers (64-bit products only inside t101_mix, as tb303_render); 32-bit divides only, at control rate. */
 #include "tb303_sh101_tab.h"
 
@@ -29,6 +30,16 @@ static const uint8_t T101_DEF[T101_NP] = {0, 48,  0, 1, 75,  20,  1, 2, 60,  0, 
 static uint8_t t101_p[T101_NP];
 static uint16_t t101_seed[16];
 static uint8_t t101_dirty;                      /* a setting changed since the boot / the last SAVE (blob 3) */
+#ifndef TBR_101
+#define TBR_101 1                               /* v2.2.11: RADIO plays a 101 part (0: v2.2.10's RADIO, the 101 silent in it) */
+#endif
+#if TBR_101
+static uint8_t t101_rad;                        /* v2.2.11: RADIO owns the voice (its lane is t1r's 2-bar line, indexed by the drum clock) */
+static uint8_t t101_usr[T101_NP];               /* the user's settings while RADIO plays (put back at the stop; a SAVE stores these) */
+#define T101_MUTE (tb_comp_force && !t101_rad)
+#else
+#define T101_MUTE tb_comp_force
+#endif
 #define T101_CTL 8u                             /* control rate: every 8 samples (5.5 kHz): the LFO, the portamento, the pitch, the cutoff */
 static const uint8_t T101_LENS[3] = {8, 16, 32};
 /* the lane: 32 steps, 0 = rest, else (tie << 7) | (1 + octave * 8 + scale degree); two copies, the main loop writes the idle one and flips */
@@ -255,7 +266,7 @@ static void t101_push(int32_t off, uint8_t kind, int note, uint8_t trig, uint8_t
 }
 static void t101_begin(void)
 {
-    if (t101s.sgate && (!tbs.running || !t101_p[T101_ON] || tb_comp_force)) { t101_push(0, T101_E_OFF, 0, 0, 0); t101s.sgate = 0; }
+    if (t101s.sgate && (!tbs.running || !t101_p[T101_ON] || T101_MUTE)) { t101_push(0, T101_E_OFF, 0, 0, 0); t101s.sgate = 0; }
 }
 static void t101_start(void) { t101s.cnt = 0; }
 static void t101_spp(uint32_t steps) { t101s.cnt = steps; }
@@ -265,12 +276,19 @@ static void t101_step(uint32_t off)
     const uint8_t *L = t101_lane[t101_li];
     uint8_t d, tie;
     int note;
-    if (!t101_p[T101_ON] || tb_comp_force || !len) return;
-    s = c % len; d = L[s];
+    if (!t101_p[T101_ON] || T101_MUTE || !len) return;
+    s = c % len;
+#if TBR_101
+    if (t101_rad) { s = (tbd.cnt - 1u) & 31u; len = 32u; }   /* (RADIO: the bar's half of the 2-bar line, from the drum clock: bar-aligned whenever RADIO started) */
+#endif
+    d = L[s];
     if (!d) return;
     tie = (uint8_t)((d >> 7) && t101s.sgate);
     { const uint8_t *sc = TB_SCALES[tb_gen.scale < TBS_N ? tb_gen.scale : 0]; uint32_t dd = (uint32_t)(d & 0x7Fu) - 1u;
       note = (int)(((int)tb_gen.root + tb_bank.transpose + 120) % 12) + sc[1u + (dd & 7u) % sc[0]] + 12 * (int)(dd >> 3); }
+#if TBR_101
+    T101_LOG("n %u %d %u %u %d %u %u", (unsigned)tbd.cnt - 1u, note, (unsigned)tb_gen.root, (unsigned)tb_gen.scale, (int)tb_bank.transpose, (unsigned)tie, (unsigned)t101_p[T101_RANGE]);   /* (host: every 101 note, tests-host/v22/radio101.py) */
+#endif
     if (tie) t101_push((int32_t)off, T101_E_PITCH, note, t101_p[T101_GATE] == 1u, t101_p[T101_PORTM] != 0u);   /* legato: the gate holds; GATE+TRIG still triggers */
     else t101_push((int32_t)off, T101_E_ON, note, 1, t101_p[T101_PORTM] == 1u);
     t101s.sgate = 1;
@@ -284,7 +302,7 @@ static void t101_step(uint32_t off)
 static int t101_active(void)
 {
     uint32_t tail = t101v.es != 0 || t101v.vca > 4096;
-    return (t101_p[T101_ON] && !tb_comp_force && tbs.running) || tail;
+    return (t101_p[T101_ON] && !T101_MUTE && tbs.running) || tail;
 }
 static void t101_end(uint32_t n)
 {
@@ -311,6 +329,9 @@ static void t101_pset(uint32_t i, int v)
 static void t101_seed_roll(void) { uint32_t s = t101_slot(); t101_seed[s] = (uint16_t)(tbp_hash(t101_seed[s], 0x101u) >> 8); t101_dirty = 1; t101_sig = 0; }
 static void t101_service(void)                  /* main loop: the lane follows the seed, the scale and its settings (also at the 303's pattern change) */
 {
+#if TBR_101
+    if (t101_rad) return;                       /* (RADIO writes its own line) */
+#endif
     if (t101_p[T101_ON] || t101_sig == 0u) if (t101_signature() != t101_sig) t101_gen();
 }
 static const char *t101_text(uint32_t i, int v)
@@ -341,7 +362,11 @@ __attribute__((minsize)) static void t101_pack(t101_save_t *d)
 {
     memset(d, 0, sizeof *d);
     d->ver = T101_VER;
+#if TBR_101
+    memcpy(d->p, t101_rad ? t101_usr : t101_p, T101_NP);   /* (never RADIO's patch) */
+#else
     memcpy(d->p, t101_p, T101_NP);
+#endif
     memcpy(d->seed, t101_seed, sizeof d->seed);
 }
 __attribute__((minsize)) static int t101_unpack(const t101_save_t *d)   /* 0 = taken (every value clamped to its range) */

@@ -181,14 +181,14 @@ __attribute__((minsize)) static void lg_text(int32_t x, int32_t ycap, const lg_f
         {
             const uint8_t *d = f->data;                     /* (the glyph's bytes follow the earlier glyphs') */
             int32_t k;
-            for (k = 0; k < g; k++) d += f->g[k].gh * ((f->g[k].bw + 3) / 4);
-            gl = &f->g[g]; bpr = (gl->bw + 3) / 4;
+            for (k = 0; k < g; k++) d += (f->g[k].gh * f->g[k].bw + 3) / 4;   /* v2.2.11: one 2-bit stream a glyph */
+            gl = &f->g[g]; bpr = gl->bw;
             for (gy = 0; gy < gl->gh; gy++) {
             int32_t yy = y0 + gl->ty + gy, px = ((x4 + 2) >> 2) + gl->lx;
-            const uint8_t *row = d + gy * bpr;
+            uint32_t i0 = (uint32_t)(gy * bpr);
             if (yy < sk_y0 || yy >= sk_y1) continue;
             for (gx = 0; gx < gl->bw; gx++) {
-                uint32_t a = (row[gx >> 2] >> (6 - 2 * (gx & 3))) & 3u;
+                uint32_t i = i0 + (uint32_t)gx, a = (d[i >> 2] >> (6 - 2 * (i & 3u))) & 3u;
                 if (a) sk_blend(px + gx, yy, c, A[a]);
             }
             }

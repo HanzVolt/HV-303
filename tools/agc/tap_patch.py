@@ -1,3 +1,4 @@
+# v2.2.11: + TAP101 (the 101 bus after the kick's duck, written at its sample position: silence where the voice does not run)
 # v2.2.1: taps in a scratch copy of the tree (never the repo): TAP303RAW (303 after the EQ), TAP303 (after the COMP), TAPPAD, TAPDRUM, TAPMIX (the sum before the cap), TAPXC (the 303 side after the cap), TAPGR (COMP gain / ride gain / |303|); TB_KN / TB_BASSON / TB_DRUMS / TB_COMP from the environment
 import sys
 def ed(p, pairs):
@@ -33,6 +34,12 @@ for b in ('fm1','smk37'):
             if (tbf.dlive | tbf.rlive) tbfx_apply(&o, p);"""),
 ("        for (i = 0; i < n; i++) { int32_t o = cmp ? tbc_cap(out[2u * i], 0) : tb_limit(out[2u * i]);",
  "        for (i = 0; i < n; i++) { int32_t o; tapmixw(out[2u * i]); o = cmp ? tbc_cap(out[2u * i], 0) : tb_limit(out[2u * i]);"),
+("        if (sh) { int32_t q = t101_bus[i]; if (tbx.duck) q = (q * (32767 - tbx.duck)) >> 15; o += q; }",
+"""        if (sh) { int32_t q = t101_bus[i]; if (tbx.duck) q = (q * (32767 - tbx.duck)) >> 15; o += q;
+#ifdef DINGHY_HOST
+          { static FILE *th; static int oh; if (!oh) { oh = 1; if (getenv("TAP101")) th = fopen(getenv("TAP101"), "wb"); } if (th) { long at = tb_host_fr + i; fseek(th, at * 4L, SEEK_SET); fwrite(&q, 4, 1, th); } }
+#endif
+        }"""),
 ("__attribute__((noinline)) static void tb_mix(int32_t *out,",
 """#ifdef DINGHY_HOST
 static void tapmixw(int32_t o) { static FILE *tm; static int om; if (!om) { om = 1; if (getenv("TAPMIX")) tm = fopen(getenv("TAPMIX"), "wb"); } if (tm) fwrite(&o, 4, 1, tm); }

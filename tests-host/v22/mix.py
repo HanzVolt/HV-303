@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v22_checks 17 (v2.2.8): RADIO MIX. usage: mix.py WORKDIR REPO. Binaries in WORKDIR: f_<board> (as shipped), t_<board> (taps), b228_<board> (v2.2.7 as shipped: cd85698).
+"""v22_checks 17 (v2.2.8): RADIO MIX. usage: mix.py WORKDIR REPO. Binaries in WORKDIR: f_<board> (as shipped), fz_<board> (v2.2.11: as shipped without RADIO's 101 part, -DTBR_101=0), t_<board> (taps), b228_<board> (v2.2.7 as shipped: cd85698).
 FX while RADIO plays opens RADIO MIX (the robot gives way to a LARGE page, title "RADIO MIX <section> n/m", the FX LED lit); its knobs (FM-1 K1-K4, SMK-37 Elite K5-K8) are
 DRUMS, 303, PAD (0 = mute, 1..127 = -24..+6 dB, 64 = 0 dB = v2.2.7) and KICK DRIVE (0 = AUTO: the song's own kick; 1..127 the user's drive, held across songs).
 A. untouched (64 64 64 AUTO), FX opened and closed, SEQ, stop and hand-back: the show is v2.2.7's sample for sample.
@@ -41,7 +41,7 @@ for b, c in B.items():
     R = radio(300)                                       # RADIO ON at 3.2 s
     # ---- A: untouched = v2.2.7
     ev = R + fx(8000) + fx(20000) + fx(30000) + [(40000, f'btn {c["SEQ"]}')] + fx(50000) + fx(56000) + stop(90000) + [(100000, 'end')]
-    run('f', b, f'ma_{b}', ev); run('b228', b, f'mar_{b}', ev)
+    run('fz', b, f'ma_{b}', ev); run('b228', b, f'mar_{b}', ev)   # (v2.2.11: fz_ = this tree without RADIO's own 101 part, which v22/radio101.py checks)
     x, y = wav16(f'{W}/o/ma_{b}.wav'), wav16(f'{W}/o/mar_{b}.wav')
     chk(len(x) == len(y) and np.array_equal(x, y) and np.abs(x).max() > 1000, f'{b} RADIO MIX untouched (64 64 64 AUTO; FX opened and closed 3 times, SEQ, stop, hand-back): the output is v2.2.7\'s sample for sample ({len(x)} samples)')
     rm(f'ma_{b}.wav', f'mar_{b}.wav')
@@ -75,7 +75,7 @@ for b, c in B.items():
             f'{b} RADIO MIX {nm} 0: no zipper: the gain glides down a straight line over one block (5.8 ms), never above the untouched bus ({int(nz.sum())} samples looked at, within 2 % of the line)')
     rm(*[f'mb{j}_{b}.{q}' for j in range(4) for q in ('drum', '303', 'pad', 'wav')])
     # all three muted: silence after the tails (the delay / reverb of what was playing)
-    run('f', b, f'mbs_{b}', base + [(12000, f'enc {K[0]} -127'), (12100, f'enc {K[1]} -127'), (12200, f'enc {K[2]} -127')])
+    run('fz', b, f'mbs_{b}', base + [(12000, f'enc {K[0]} -127'), (12100, f'enc {K[1]} -127'), (12200, f'enc {K[2]} -127')])   # (v2.2.11: the 101 part has no MIX knob of its own; without it)
     x = wav16(f'{W}/o/mbs_{b}.wav'); q = x[int(24 * SR):]
     chk(len(q) > SR and q.max() == q.min() and abs(int(q[0])) <= 32 and np.abs(x[int(9 * SR):int(12 * SR)]).max() > 1000,
         f'{b} RADIO MIX DRUMS, 303 and PAD 0: the output is silent from 24 s on, 12 s after (the effects tails die out): flat at {int(q[0])} (the output\'s DC rest; v2.2.7 stopped rests at 25), no signal at all')

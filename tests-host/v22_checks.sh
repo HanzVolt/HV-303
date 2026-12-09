@@ -22,6 +22,7 @@
 #  16. v2.2.7 KICK DRIVE (DRUMS 3/8 K4; 0 = v2.2.7 bit for bit; saved) and RADIO's per-song kick (4 flavors, never twice in a row, genre weights): v22/kick.py.
 #  17. v2.2.8 RADIO MIX (FX while RADIO plays: DRUMS / 303 / PAD 0 = mute .. 64 = 0 dB .. 127 = +6 dB, KICK DRIVE 0 = AUTO; untouched = v2.2.7 sample for sample; mutes exact,
 #     ramped; +6 dB within the ceilings; stored ver 9 only after the hand-back, never while RADIO plays; v2.2.7 saves migrate): v22/mix.py.
+#  20. v2.2.11 RADIO's HV-101 part (one role per genre, sections, locks, levels by measurement; RADIO off = v2.2.10): v22/radio101.py.
 #  19. v2.2.9 the SH-101 voice (OFF = v2.2.8 (688988c) sample for sample, ON plays under the clip, RADIO unchanged, its own save in blob 3, the nine pages draw): v22/sh101.py.
 #  18. v2.2.8 RADIO snare rolls only as the build into a drop and as a phrase / section-end fill (never in a groove, never over 4 bars; the factory ROLL patterns stay out of RADIO): v22/snare.py.
 #  7. page titles <= 23 characters and the LARGE layout fits (TB_TITLE_CHECK, TB_FIT_CHECK).
@@ -57,6 +58,7 @@ for b in fm1 smk37; do
   hb $W/tree $b $W/tn_$b -DTB_NO_AGC           # the same without the auto-gain (raw level)
   hb $W/tree $b $W/t0_$b -DTBR_TWEAK=0         # without the RADIO TWEAK
   hb $REPO $b $W/f_$b                          # as shipped (title / fit checks)
+  hb $REPO $b $W/fz_$b -DTBR_101=0             # v2.2.11: as shipped without RADIO's own 101 part (the checks of RADIO as it was)
   hb $W/base22 $b $W/b22_$b                    # v2.2 (5560d26), for the COMP OFF = v2.2 comparison
   hb $W/base227 $b $W/b227_$b                  # v2.2.7 (2e33694): clean kick, for the KICK DRIVE 0 = v2.2.7 comparison
   hb $W/base228 $b $W/b228_$b                  # v2.2.7 as released (cd85698) + the v2.2.8 snare rule: RADIO MIX untouched = it, and its ver 8 saves
@@ -94,6 +96,8 @@ python3 v22/mix.py $W $REPO || fail=1
 python3 v22/snare.py $W $REPO || fail=1
 # ---- 19. v2.2.9: the SH-101 voice (OFF = v2.2.8 sample for sample; ON plays; RADIO unchanged; blob 3 save; the pages)
 mkdir -p $W/sh101; python3 v22/sh101.py $W/sh101 $REPO || fail=1
+# ---- 20. v2.2.11: RADIO's HV-101 part (RADIO off = v2.2.10 sample for sample; the show is the same without it; per genre role, key, sections, level, register; locks, INTENSITY, SEQ skip, hand-back)
+mkdir -p $W/r101; python3 v22/radio101.py $W $REPO || fail=1
 # ---- 7. titles and layout
 for b in fm1 smk37; do
   printf "100 end\n" > $W/o/end.txt

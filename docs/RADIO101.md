@@ -1,0 +1,67 @@
+# RADIO's HV-101 part (v2.2.11)
+
+Hans, Dec 7 2026: "make HV-303 RADIO generate and play an HV-101 part in every song, alongside the 303."
+Code: `common/tb303_radio.c` (block `#if TBR_101`: `t1r_song`, `t1r_tick`, `t1r_start`, `t1r_stop`) and the hooks in
+`common/tb303_sh101.c` (`t101_rad`, `T101_MUTE`). `-DTBR_101=0` builds RADIO exactly as v2.2.10 (checked: v22/radio101.py A).
+
+## What it does
+
+Every RADIO song writes its own 101 part from that song's key, scale, tempo and sections. Nothing is saved or reused.
+The part has its own random numbers, seeded from the song's draw and the track number, and it draws nothing from RADIO's
+own generator, so the 303, the drums, the pad and every RADIO event are the same show with or without it
+(host model: the 303, drum and pad buses sample for sample).
+
+| Genre | Role (CHOICE, from the sources below) | Register | Patch (dark, per song ±: CUTOFF ±4, RES ±6, DECAY ±3) |
+|---|---|---|---|
+| ACID | OCTAVE BASS: snaking 16ths with octave jumps, mostly on the offbeat 8ths; the 303 above it as the counter riff | 16' + sub −1 oct, weight under 160 Hz | saw + pulse with LFO PWM, low cutoff, moderate resonance, short decay, a little portamento |
+| HOUSE | DEEP BASS: a syncopated sub line off the kick (templates on steps 2 7 10 14 / 2 6 10 11 14 / 3 6 10 14), some notes tied | 16' + strong sub | sub-heavy square, low resonance, held (S 40) |
+| TECHNO | STABS: 3 or 4 short resonant stabs a bar, the same every bar, one moved and re-pitched every 2 bars | 4' (C4..B4), above the 303's fundamentals | saw + pulse with ENV PWM, resonance 70, short decay |
+| TRANCE | OFFBEAT BASS: one note on every offbeat 8th, cut before the next kick; at high INTENSITY the double offbeat | 16' + sub | pulse + saw, short decay, no sustain |
+| GOA | ROLLING BASS: the three 16ths after each kick; the last beat of the second bar moves to the 2nd degree (PHRYGIAN: the minor 2nd) or the octave | 16' + sub | a lightly filtered square, low resonance, short decay |
+
+Sections: INTRO silent; BUILD enters thin and grows from 20 % to 100 % of its notes while its filter opens (−24 → 0);
+DROP all notes; BREAK 25 % (TRANCE keeps beats 1 and 3's offbeats), filter −18; OUTRO 60 %, filter −8, silent for its last 8 bars.
+The next bar's half of the 2-bar line is written from the middle of the bar, so the half that is playing is never touched.
+
+Controls (RADIO's own controls and pages are unchanged): KEY / SCALE (locked or free) apply to every 101 note as it plays
+(the 101 reads the 303's root, scale and transpose at each note); INTENSITY scales the note density and the ENV depth;
+SEQ skip and the genre mix thin and darken the part through the 8-bar mix (silent on the land's bar), and the next song writes a new part.
+When RADIO stops, the user's own 101 settings come back exactly as they were (SAVE afterwards stores them, never RADIO's patch).
+
+## Levels (measured, host model, drops, short-term loudness re the 303; v22/radio101.py C)
+
+| | FM-1 | SMK-37 Elite |
+|---|---|---|
+| ACID | −5.5 .. −4.8 LU | −4.0 .. −3.0 LU |
+| HOUSE | −6.8 .. −3.4 LU | −5.5 .. −3.7 LU |
+| TECHNO | −8.2 .. −5.9 LU | −8.2 .. −7.0 LU |
+| TRANCE | −6.8 .. −3.2 LU | −6.3 .. −4.3 LU |
+| GOA | −5.0 LU | −3.9 LU |
+
+Bass roles: 67–95 % of their energy under 160 Hz and 4.2–8.9 dB under the 303 in the 303's strongest octave (80–160 Hz).
+TECHNO stabs: 0 % under 160 Hz (41–55 dB under the 303 there). True peak with the part is within +0.3 dB of the same show without it
+(the gate: ≤ −1 dBTP, or at most +0.3 dB over the show without the part where that is already over −1).
+
+Option (not built): a 101 level on the RADIO MIX page. RADIO MIX's DRUMS / 303 / PAD knobs do not move the 101 part
+(it plays at its own measured level; with all three at 0 the 101 part still sounds).
+
+## Sources
+
+- Sound On Sound, Classic Tracks: 808 State 'Pacific State', Richard Buskin, April 2014.
+  https://www.soundonsound.com/techniques/classic-tracks-808-state-pacific-state
+- Sound On Sound, Classic Tracks: A Guy Called Gerald 'Voodoo Ray', Tom Doyle, July 2015 (two SH-101 parts; "I got the 303 to do a counter riff").
+  https://www.soundonsound.com/techniques/classic-tracks-guy-called-gerald-voodoo-ray
+- Red Bull Music Academy Daily, Instrumental Instruments: Roland SH-101, 29 Sep 2017 (Juan Atkins: the 101 "for the bass sound";
+  Gerald Simpson: "really low, deep tones").
+  https://daily.redbullmusicacademy.com/2017/09/roland-sh101-instrumental-instruments/
+- We Make Dance Music, Make Peak Time Techno like ANNA, Amelie Lens & Charlotte de Witte (stabs repeat every bar, change every two).
+  https://www.wemakedancemusic.com/en/news/how-to-make-peak-time-techno-like-anna
+- The Producer School, Trance & Hard House Basslines: 5 Essential Patterns, 2 Aug 2025 (offbeat, double offbeat, cut before the next kick).
+  https://theproducerschool.com/blogs/featured-blogs/5-essential-bass-patterns-that-define-hard-house-and-trance-music
+- Gearspace, The ultimate Goa Trance technique thread (anigbrowl, 18 Jun 2013): SH-101 basses "particularly with a lightly filtered square wave";
+  the 303 often sits farther back. https://gearspace.com/threads/the-ultimate-goa-trance-technique-thread.846372/
+- Myloops, How to Make a Psytrance Rolling Bassline That Locks With the Kick (three notes between each kick, short decay).
+  https://www.myloops.net/how-to-make-a-psytrance-rolling-bassline
+
+The patch values, ranks and section densities are design CHOICES within what these sources describe, set by measurement (levels and register above),
+not taken from any one record.

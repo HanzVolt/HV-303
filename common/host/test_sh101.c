@@ -19,6 +19,7 @@ static uint32_t fm1_ticks(void) { return fake_ticks; }
 static uint8_t tb_comp_force;
 static tb_gen_t tb_gen = {TBS_ACID, 0, 55, 30, 25, 20, 15, 16};
 static uint32_t tbp_hash(uint32_t a, uint32_t b) { uint32_t h = a * 2654435761u ^ b * 40503u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h; }
+#define TBR_101 0   /* (the voice alone; RADIO's 101 part: tests-host/v22/radio101.py) */
 #include "../tb303_sh101.c"
 
 static int passes, fails;

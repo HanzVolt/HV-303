@@ -700,6 +700,127 @@ static void tbr_genre(int32_t e)                 /* v2.2.6 SELECT: AUTO, ACID, H
     if (next) s_cat(m, " NEXT");
     ui_message(m);
 }
+#if TBR_101
+/* ---- v2.2.11 RADIO's 101 part (Hans, Dec 7 2026: "make HV-303 RADIO generate and play an HV-101 part in every song, alongside the 303").
+   One role per genre, from how real records pair a 303 with an SH-101 / a second mono line (sources and every CHOICE: docs/RADIO101.md):
+   ACID   OCTAVE BASS  a snaking 16th bass with octave jumps, the 303 above it as the counter riff (808 State 'Pacific State': "a snaking 16th-note
+                       bass line ... octaves in it", SOS Apr 2014; A Guy Called Gerald 'Voodoo Ray': SH-101 bass, "the 303 ... a counter riff", SOS Jul 2015)
+   HOUSE  DEEP BASS    a syncopated sub bass off the kick (RBMA 2017, 'Instrumental Instruments: SH-101': the 101's deep tones, Voodoo Ray / Dextrous / Ital Anthem)
+   TECHNO STABS        3-4 short resonant stabs a bar, the same each bar, a change every 2 bars, in the mids (wemakedancemusic, peak-time techno: stabs
+                       that repeat every bar, a variation every two, EQ'd around 500 Hz)
+   TRANCE OFFBEAT BASS one note on every offbeat 8th, cut before the next kick; at high INTENSITY the double offbeat (The Producer School, 5 trance bass patterns)
+   GOA    ROLLING BASS three 16ths after each kick, a lightly filtered square, low resonance, short decay (gearspace 'ultimate Goa trance technique thread':
+                       SH-101 basses "with a lightly filtered square wave"; myloops Goa melodies: the bass as rolling 16ths, the filter clamped)
+   Under the 303 or above it, never on it: the bass roles sit at 16' with the sub oscillator (their weight under 100 Hz), the stabs at 4' (C4..B4).
+   Its own random numbers (from tbr.rng and the track number, nothing drawn from tbr.rng): the 303, drums, pad and every RADIO draw are the show without it.
+   The line: 2 bars x 16 steps in t101_lane's format (the 303's scale degree + octave, tie bit), every step with a rank. The section plays the steps ranked
+   under its density: INTRO silent; BUILD 20 -> 100 % with the filter opening; DROP all; BREAK 25 %, filter down; OUTRO 60 %, out for its last 8 bars;
+   a SKIP / GENRE mix thins it and dulls it with the 303 (out by the land); INTENSITY scales the density and the ENV depth. The next bar's half is written
+   from the middle of the bar (the half that plays is never touched). KEY / SCALE: t101_step reads tb_gen.root / scale and the transpose at each note. */
+enum { T1R_OCT, T1R_DEEP, T1R_STAB, T1R_OFF, T1R_ROLL };
+static const uint8_t T1R_PK[21] = {T101_LEVEL, T101_RANGE, T101_PULSE, T101_SAW, T101_SUB, T101_SUBM, T101_PW, T101_PWSRC, T101_CUT, T101_RES, T101_ENVD, T101_KYB,
+                                   T101_A, T101_D, T101_S, T101_R, T101_GATE, T101_LFOR, T101_GLEN, T101_PORT, T101_PORTM};
+static const uint8_t T1R_PV[5][21] = {   /* LEVEL RANGE PULSE SAW SUB SUBM PW PWSRC CUT RES ENVD KYB  A  D  S  R GATE LFOR GLEN PORT PORTM */
+    {112, 0, 70, 100,  70, 0, 40, 1, 24, 50, 40, 40, 0, 32,  0, 18, 1, 36, 55, 30, 2},   /* ACID OCTAVE BASS: saw + pulse (PWM by the LFO), sub -1 */
+    {50, 0,  60,   0, 120, 0,  0, 0, 26, 18, 30, 64, 0, 52, 40, 30, 1,  0, 85, 20, 2},   /* HOUSE DEEP BASS: sub-heavy square, held */
+    {127, 2, 60, 127,   0, 0, 60, 2, 30, 70, 50, 64, 0, 44, 24, 16, 1,  0, 60,  0, 0},   /* TECHNO STABS: 4', resonant, ENV PWM */
+    {118, 0, 90,  60,  80, 0, 20, 0, 30, 46, 52, 64, 0, 26,  0, 14, 1,  0, 40,  0, 0},   /* TRANCE OFFBEAT BASS */
+    {50, 0, 120,   0,  60, 0, 10, 0, 32, 26, 50, 64, 0, 20,  0, 12, 1,  0, 60,  0, 0},   /* GOA ROLLING BASS: square, low resonance */
+};
+static struct { uint32_t rng; uint8_t role, cut, env, ud, lb, cb, nc, ne; uint8_t ln[32], rk[32]; } t1r V22_BSS;
+static uint32_t t1r_n(uint32_t n) { uint32_t x = t1r.rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; t1r.rng = x ? x : 0x101u; return n ? x % n : 0u; }
+static uint32_t t1r_deg(uint32_t semi)            /* the scale degree at or under a semitone (in key whatever the scale) */
+{
+    const uint8_t *sc = TB_SCALES[tb_gen.scale < TBS_N ? tb_gen.scale : 0];
+    uint32_t i, d = 0;
+    for (i = 0; i < sc[0]; i++) if (sc[1u + i] <= semi) d = i;
+    return d;
+}
+static void t1r_put(uint32_t i, uint32_t deg, uint32_t oct, uint32_t rk, uint32_t tie) { t1r.ln[i] = (uint8_t)((tie ? 0x80u : 0u) | (1u + oct * 8u + deg)); t1r.rk[i] = (uint8_t)rk; }
+__attribute__((noinline, minsize)) static void t1r_song(void)   /* tbr_track: this song's patch and 2-bar line */
+{
+    uint32_t i, k, r, b, fifth, third, m;
+    t1r.rng = (tbr.rng ^ ((uint32_t)tbr.track * 0x9E3779B1u) ^ 0x101F00Du) | 1u;
+    t1r_n(1); t1r_n(1);
+    r = t1r.role = (uint8_t)(tbr.genre == TBR_GOA ? T1R_ROLL : tbr.genre == 1u ? T1R_DEEP : tbr.genre == 2u ? T1R_STAB : tbr.genre == 3u ? T1R_OFF : T1R_OCT);
+    for (k = 0; k < sizeof T1R_PK; k++) t101_p[T1R_PK[k]] = T1R_PV[r][k];
+    t101_p[T101_CUT] = (uint8_t)(t101_p[T101_CUT] + t1r_n(9) - 4u);       /* the song's own shade: CUTOFF +-4, RESONANCE +-6, DECAY +-3 */
+    t101_p[T101_RES] = (uint8_t)(t101_p[T101_RES] + t1r_n(13) - 6u);
+    t101_p[T101_D] = (uint8_t)(t101_p[T101_D] + t1r_n(7) - 3u);
+    t1r.cut = t101_p[T101_CUT]; t1r.env = t101_p[T101_ENVD];
+    fifth = t1r_deg(7); third = t1r_deg(3);
+    memset(t1r.ln, 0, sizeof t1r.ln); memset(t1r.rk, 0xFF, sizeof t1r.rk);
+    if (r == T1R_STAB) {                                  /* 3 or 4 stab places, bar B moves one of them and changes its note */
+        static const uint8_t PL[7] = {2, 3, 6, 7, 10, 11, 14};
+        uint32_t n = 3u + t1r_n(2), j = 0, d;
+        m = 0;
+        while (j < n) { k = PL[t1r_n(7)]; if (!(m >> k & 1u)) { m |= 1u << k; j++; } }
+        for (k = 0, j = 0; k < 16u; k++) if (m >> k & 1u) { d = j == 1u ? third : j == 2u ? fifth : 0u; t1r_put(k, d, j == 2u, 4u + j * 10u + t1r_n(8), 0); t1r_put(16u + k, d, j == 2u, 4u + j * 10u + t1r_n(8), 0); j++; }
+        for (k = 31; k >= 16u; k--) if (t1r.ln[k]) { uint32_t to = 16u + PL[t1r_n(7)]; uint8_t rk = t1r.rk[k]; t1r.ln[k] = 0; t1r.rk[k] = 0xFF; if (!t1r.ln[to]) t1r_put(to, t1r_n(2) ? fifth : third, t1r_n(2), rk, 0); else t1r_put(k, fifth, 1, rk, 0); break; }
+    } else {
+        static const uint16_t DEEP[3] = {0x4484, 0x4C44, 0x4448};   /* HOUSE: steps 2 7 10 14 / 2 6 10 11 14 / 3 6 10 14 (off the kick) */
+        uint32_t alt = t1r_n(2), tp = DEEP[t1r_n(3)], ld = 0, lo = 0;
+        for (b = 0; b < 2u; b++) for (i = 0; i < 16u; i++) {
+            uint32_t q = i & 3u, st = b * 16u + i, end = b && i >= 12u, d = 0, o = 0, rk = 0xFFu, tie = 0, pv = st ? t1r.ln[st - 1u] : 0u;
+            switch (r) {
+            case T1R_OFF:                                  /* every offbeat 8th; the double offbeat's 16ths after them only at high INTENSITY (ranked past 100) */
+                if (q == 2u) { rk = (i & 7u) == 2u ? 6u + t1r_n(14) : 30u + t1r_n(20); if (end) { if (alt) o = 1; else d = fifth; } ld = d; lo = o; }   /* (beats 1 and 3's offbeats first: the BREAK keeps those) */
+                else if (q == 3u) { rk = 104u + t1r_n(30); d = ld; o = lo; }
+                break;
+            case T1R_ROLL:                                 /* the three 16ths after each kick; the last beat of bar B: the 2nd degree (PHRYGIAN: the minor 2nd) or the octave */
+                if (q) { rk = q == 2u ? 6u + t1r_n(14) : 30u + t1r_n(40); if (end) { if (alt) d = t1r_deg(1); else o = 1; } }
+                break;
+            case T1R_DEEP:
+                if (tp >> i & 1u) { rk = q == 2u ? 6u + t1r_n(20) : 30u + t1r_n(40); if (end && !(tp >> (i + 1u))) d = alt ? fifth : t1r_deg(10); else if (!t1r_n(5)) o = 1; tie = pv && !t1r_n(3); }
+                break;
+            default:                                       /* ACID: snaking 16ths, octave jumps mostly on the offbeat 8ths */
+                if (t1r_n(100) < (q == 2u ? 85u : q ? 45u : 35u)) {
+                    rk = q == 2u ? 6u + t1r_n(20) : q ? 45u + t1r_n(50) : 30u + t1r_n(20);
+                    o = (q == 2u && t1r_n(100) < 45u) || t1r_n(100) < 15u;
+                    if (end && t1r_n(2)) d = t1r_n(2) ? third : fifth;
+                    tie = pv && t1r_n(100) < 15u;
+                }
+                break;
+            }
+            if (rk != 0xFFu) t1r_put(st, d, o, rk, tie);
+        }
+    }
+    TBR_EV("101 SONG role %u cut %u res %u", (unsigned)r, (unsigned)t1r.cut, (unsigned)t101_p[T101_RES]);
+}
+__attribute__((noinline, minsize)) static void t1r_tick(uint32_t st)   /* tbr_service, each 16th of a running section */
+{
+    uint32_t nb, pos, s, len, i, h;
+    int keep, co, e;
+    uint8_t *L = t101_lane[t101_li];
+    if (t1r.cb != (uint8_t)tbr.bar) { t1r.cb = (uint8_t)tbr.bar; t101_p[T101_CUT] = t1r.nc; t101_p[T101_ENVD] = t1r.ne; }   /* the bar's filter (planned a half bar ago) */
+    if (st < 8u || t1r.lb == (uint8_t)tbr.bar) return;
+    t1r.lb = (uint8_t)tbr.bar;
+    nb = tbr.bar + 1u; pos = nb - tbr.sbar; s = tbr.sec; len = tbr.slen;   /* the next bar: its section and place */
+    if (pos >= len) { uint8_t c = TBR_ARC[tbr.arc][tbr.ai]; if (c == 0xFF) { s = TBR_INTRO; len = 16; } else { s = c >> 2; len = 4u << (c & 3u); } pos = 0; }
+    keep = s == TBR_BUILD ? 20 + (int)(80u * pos / len) : s == TBR_DROP ? 100 : s == TBR_BREAK ? 25 : s == TBR_OUTRO ? (len - pos > 8u ? 60 : 0) : 0;
+    co = s == TBR_BUILD ? -24 + (int)(24u * pos / len) : s == TBR_BREAK ? -18 : s == TBR_OUTRO ? -8 : 0;
+    if (tbr.skip == 3u && tbr.mix) { int m = (int)tbr.mix - 1; keep = keep * m / 8; co -= (8 - m) * 3; }   /* the mix: thinner and duller to the land (out on it) */
+    keep = keep * (int)tbr_s() / 64;
+    h = (nb & 1u) * 16u;
+    for (i = 0; i < 16u; i++) L[h + i] = (int)t1r.rk[h + i] < keep ? t1r.ln[h + i] : 0u;
+    co += t1r.cut; t1r.nc = (uint8_t)(co < 0 ? 0 : co > 127 ? 127 : co);
+    e = (int)t1r.env + ((int)tbr.inten - 64) / 4; t1r.ne = (uint8_t)(e < 0 ? 0 : e > 127 ? 127 : e);
+}
+static void t1r_start(void)                      /* tbr_start: RADIO takes the voice (the user's settings kept) */
+{
+    memcpy(t101_usr, t101_p, T101_NP); t1r.ud = t101_dirty;
+    memcpy(t101_p, T101_DEF, T101_NP); t101_p[T101_ON] = 1;
+    memset(t101_lane[t101_li], 0, 32);
+    t1r.lb = t1r.cb = 0xFF; t1r.nc = t101_p[T101_CUT]; t1r.ne = t101_p[T101_ENVD];
+    t101_rad = 1;
+}
+static void t1r_stop(void)                       /* tbr_stop: the user's 101 back as it was (OFF: its note releases) */
+{
+    t101_rad = 0;
+    memset(t101_lane[t101_li], 0, 32);
+    memcpy(t101_p, t101_usr, T101_NP); t101_dirty = t1r.ud; t101_sig = 0;
+}
+#endif
 __attribute__((noinline, minsize)) static void tbr_track(void)             /* the next track: genre, tempo, key, sound, a new line, new GHOST seed, kit */
 {
     uint32_t l, g = tbr.genre, og = g;
@@ -781,6 +902,9 @@ __attribute__((noinline, minsize)) static void tbr_track(void)             /* th
         (void)KN;
     }
     tbr_padfeel();                               /* v2.2.6: auto feel and the track-start banner (does not force a pad-free track back on) */
+#if TBR_101
+    t1r_song();                                  /* v2.2.11: the song's 101 part (its own random numbers) */
+#endif
 }
 __attribute__((noinline, minsize)) static void tbr_model(int df)
 {
@@ -976,6 +1100,9 @@ static void tbr_stop(void)                       /* hand back: the music plays o
     if (tbp_gate) { tbp_gate = 0; if (tbp_set.on) tbp_toggle(); }
     tbd_bv_en = 0;                                       /* (a manual BUILD is the classic one again) */
     tb_comp_force = 0;                                   /* v2.2: the 303 comp goes back to the user's COMP setting (tbfx_set.comp was never touched) */
+#if TBR_101
+    t1r_stop();                                          /* v2.2.11: the user's 101 back */
+#endif
     tbc_extra = 0;                                       /* v2.2.5: GOA headroom ends with the show */
     tbd.brk_req = 3;                                     /* (a BREAK / BUILD in the drums ends: the pattern plays) */
     for (l = 0; l < TBD_NL; l++) tbd_set.lst[l] = 0;     /* the drum lanes in again */
@@ -1019,6 +1146,9 @@ __attribute__((noinline, minsize)) static void tbr_start(uint32_t seed)
     tbfx_set.eq_on = 1; tbfx_dirty = 1;
     tbd_bv_en = 1; tbd_bv_last = 0xFFu; tbd_bv_cool = 0;     /* v2.2.2: varied BUILDs, the same sequence from the same seed */
     tb_comp_force = 1;                                   /* v2.2: the 303 comp and its level ride are ON for the whole show, whatever COMP says */
+#if TBR_101
+    t1r_start();                                         /* v2.2.11: RADIO's 101 part */
+#endif
     tbc_extra = TBC_RADIO_HEAD;                  /* v2.2.6: from RADIO ON (not only from the first track) */
     tbr.inten = 64;                                      /* (v2.2.3: KEY and SCALE start AUTO, the pad un-rerolled: tbr is cleared above) */
     tbr.krng = tbr.rng ^ 0xB10CF00Du;
@@ -1189,6 +1319,9 @@ __attribute__((noinline, minsize)) static void tbr_service(void)
     if (tbr.sec == TBR_DROP && (pos & tbr_fm()) == tbr_fm() && st == 0u) TBR_EV("FILL");
 #endif
     if (st == 0u) tbr_conform();                         /* v2.2.3: a locked KEY / SCALE holds for the chain's B and for lines made a bar ago */
+#if TBR_101
+    t1r_tick(st);                                        /* v2.2.11: the 101's next bar */
+#endif
 keep:;
 #if !TBR_HOUSE                                           /* (v2.2.3 HOUSE: tbh_plan's fills instead of the same roll) */
     if (tbr.sec == TBR_DROP && ((tbr.bar - tbr.sbar) & tbr_fm()) == tbr_fm() && (tbd.cnt & 15u) >= 12u) tbr.fill = 1;   /* a roll into the next 16 */

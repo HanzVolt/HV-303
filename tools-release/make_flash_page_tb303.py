@@ -71,7 +71,7 @@ facts = (f"<h2>What is inside (facts and their limits)</h2><table class=\"facts\
          f"<tr><td>GHOST (v2.1)</td><td>A generative pad that listens to the 303 and picks its own chords; it replaces the v1.7-v2.0 pad (SCENES). ARP (v2.2; EDIT before): {'PAD PLAY 1/4, PAD RHYTHM 2/4 (SEL = FREEZE), PAD MELODY 3/4 (SEL = new seed), PAD TONE 4/4 (SEL = mutate)' if board == 'fm1' else 'PAD PLAY 1/6, PAD RHYTHM 2/6 (SEL = FREEZE), PAD MELODY 3/6 (SEL = new seed), PAD TONE 4/6 (SEL = mutate), PAD SPACE 5/6 (ENSEMBLE, GRAIN freeze, MIDI OUT), PAD SCENES 6/6 (A / B and MORPH)'}. Up to 8 voices of 2 oscillators. OFF by default; with it OFF the sound is v2.0&#39;s, bit for bit (host model), except the 2.1.1 fix below. It runs on core 1 after the drums and is mixed on core 0; REVERB PAD SEND feeds it. Saves from v1.9 / v2.0 load with the pad mapped to GHOST (a pad that was OFF stays OFF); save format 8.</td></tr>"
          f"<tr><td>Fix (2.1.1)</td><td>Fixed a faint tone that kept sounding after accented notes: in v1.8 to v2.1 the accent sweep capacitor stopped draining a little above zero, so after STOP the 303 stayed faintly open and its oscillator leaked through (about -54 dBFS in the default pattern, louder with delay, reverb or EQ on). The capacitor now drains to zero. Kept in v2.2.</td></tr>"
          f"<tr><td>v2.2</td><td>Section buttons (HOME/PATCH 303 FILTER / 303 TONE / DEVILFISH, SEQ 303 PATTERN, EDIT/PARA drums, ARP GHOST pad, FX FX, ENV/CHORD TEMPO+PATTERN, LFO/NOTE REPEAT SETUP), LIVE (hold GLO), RADIO (in LIVE: OCT- then OCT+), PAD DUCK (DRUM PUNCH), GHOST LEVEL up to +9 dB at 127. See docs/CONTROLS.md.</td></tr>"
-         f"<tr><td>SH-101 (v2.2.9)</td><td>A second voice next to the 303, modelled from the Roland SH-101 service notes (1982): CEM3340-style VCO (saw, pulse with PWM from the slider, the LFO or the envelope), the CD4013 sub-oscillator (&minus;1 oct, &minus;2 oct, &minus;2 oct 25 % pulse), noise, a four-slider mixer, an IR3109-style four-pole filter with resonance up to self-oscillation, ADSR, VCA (ENV or GATE), LFO (triangle, square, random, noise), portamento (OFF / ON / AUTO) and its own step line or arpeggio, in time with the 303. It is OFF until you switch it on: from SETUP press LFO{' (NOTE REPEAT)' if board == 'smk37' else ''} twice more for the nine 101 pages; on 101 PLAY, SEL{' (SCALE)' if board == 'smk37' else ''} turns it on, on 101 LINE SEL makes a new line. It plays on the second core; with it off the sound is v2.2.8&rsquo;s, sample for sample on the host model. RADIO is unchanged (the 101 rests while RADIO plays). Its settings are saved with SAVE in their own flash sector (blob 3).</td></tr>"
+         f"<tr><td>RADIO 101 (v2.2.11)</td><td>Every RADIO song now has an HV-101 part next to the 303, written for that song from its key, scale, tempo and sections: ACID an octave bass, HOUSE a deep sub bass, TECHNO short stabs above the 303, TRANCE an offbeat bass, GOA a rolling bass. Silent in the intro, it enters in the build, plays fully in the drops and thins in the break. KEY / SCALE locks and INTENSITY apply to it; SEQ skip and the mix carry it into the next song. RADIO&rsquo;s controls and pages are unchanged; with RADIO off the sound is v2.2.10&rsquo;s, sample for sample on the host model.</td></tr><tr><td>SH-101 (v2.2.9)</td><td>A second voice next to the 303, modelled from the Roland SH-101 service notes (1982): CEM3340-style VCO (saw, pulse with PWM from the slider, the LFO or the envelope), the CD4013 sub-oscillator (&minus;1 oct, &minus;2 oct, &minus;2 oct 25 % pulse), noise, a four-slider mixer, an IR3109-style four-pole filter with resonance up to self-oscillation, ADSR, VCA (ENV or GATE), LFO (triangle, square, random, noise), portamento (OFF / ON / AUTO) and its own step line or arpeggio, in time with the 303. It is OFF until you switch it on: from SETUP press LFO{' (NOTE REPEAT)' if board == 'smk37' else ''} twice more for the nine 101 pages; on 101 PLAY, SEL{' (SCALE)' if board == 'smk37' else ''} turns it on, on 101 LINE SEL makes a new line. It plays on the second core; with it off the sound is v2.2.8&rsquo;s, sample for sample on the host model. v2.2.11: RADIO writes its own 101 part for every song (your 101 settings come back when RADIO stops). Its settings are saved with SAVE in their own flash sector (blob 3).</td></tr>"
          f"<tr><td>v2.2.8</td><td>RADIO MIX: press FX while RADIO plays; {'K1-K4' if board == 'fm1' else 'K5-K8'} become DRUMS, 303, PAD (0 = mute, 64 = 0 dB as before, 127 = +6 dB) and KICK DRIVE (0 = AUTO, the song's own kick). FX again goes back. Stored about 2 bars after RADIO stops, never while it plays.</td></tr>"
          f"<tr><td>v2.2.8</td><td>RADIO snare rolls: only as the build into a drop and as a short fill at the end of a phrase or section. The full 16th roll grooves no longer play in RADIO as a beat, so no more rolls through a whole intro, groove, drop, break or outro; no roll runs longer than 4 bars. Normal play is unchanged.</td></tr>"
          f"<tr><td>v2.2.7</td><td>RADIO: drums up front (bus +6 dB with a soft clip, 303 &minus;4 dB, pad behind it; EARLY and ARP lower still), G2 pad sound, and one kick flavour per song (clean +1 / +2, light or heavy drive; never the last song's). Outside RADIO: KICK DRIVE on SWING+FILL {'K4' if board == 'fm1' else 'K8'} (0 = the clean kick).</td></tr>"
@@ -95,6 +95,36 @@ counts["banners removed"] = len(bn)
 un = re.findall(r"<p class=\"untested\">.*?</p>", s, flags=re.S)
 for u in un: s = s.replace(u, f"<p class=\"untested\">v{VER} {n_prod} package ({DATE}): built and checked on the box; not yet confirmed on hardware.</p>", 1)
 counts["untested"] = len(un)
+# ---- v2.2.11 (Hans, Dec 7 2026): the page itself refuses an image the update loader cannot write whole. The window is the board's own
+# loader code (<board>/firmware/loader/ldr_core.c LDR_APP_LO / LDR_APP_HI); app.bin starts 0x120 into the app area (fm1pkg_make.py);
+# at least 4,096 B must stay free under LDR_APP_HI. Checked twice in the page: as an offline simulation (a FAIL keeps FLASH disabled)
+# and again on the click, before MIDI permission is asked, from the decrypted package bytes (the app's last byte that is not 0xFF).
+import pathlib as _pl
+_core = (_pl.Path(__file__).resolve().parent.parent / board / "firmware/loader/ldr_core.c").read_text()
+W_LO = int(re.search(r"#define LDR_APP_LO (0x[0-9a-fA-F]+)u", _core).group(1), 16)
+W_HI = int(re.search(r"#define LDR_APP_HI (0x[0-9a-fA-F]+)u", _core).group(1), 16)
+W_MARGIN = 4096
+w_end = W_LO + 0x120 + len(app)
+G_CONST = (f"\n// v2.2.11 window guard: {board}/firmware/loader/ldr_core.c writes ONLY flash [0x{W_LO:X}, 0x{W_HI:X}) (LDR_APP_LO / LDR_APP_HI); app.bin starts at 0x{W_LO + 0x120:X}.\n"
+           f"const LDR_APP_LO = 0x{W_LO:X}, LDR_APP_HI = 0x{W_HI:X}, WINDOW_MARGIN = {W_MARGIN};\n"
+           "function windowCheck(img) { // the app's real end, from the decrypted package (the last byte of the app slot that is not 0xFF)\n"
+           "  const a = sfcDecode(img.subarray(FLASH_BIN_AT + AREA_AT), 0x120 + APP_SLOT, CHIP_KEY);\n"
+           "  let e = 0x120 + APP_SLOT; while (e > 0x120 && a[e - 1] === 0xFF) e--;\n"
+           "  const end = LDR_APP_LO + Math.max(e, 0x120 + APP_SIZE), margin = LDR_APP_HI - end;\n"
+           "  return { end, margin, ok: margin >= WINDOW_MARGIN };\n}\n")
+k = s.index("const FLASH_BIN_AT = 0x400, AREA_AT = 0x4000;"); k = s.index("function crc16x(", k); k = s.index("\n", k) + 1
+s = s[:k] + G_CONST.lstrip("\n") + s[k:]
+SPARE_T = re.search(r"    \['Spare [\d,]+ B after the app is all 0xFF[^\n]*\n", s); assert SPARE_T, "spare test"
+W_TEST = (f"    ['volt.bin ends at flash 0x{w_end:X}: inside the update loader window [0x{W_LO:X}, 0x{W_HI:X}) of ldr_core.c with at least 4,096 B to spare "
+          f"({W_HI - w_end:,} B)', async () => {{ const w = windowCheck(ctx.image); return w.ok && w.end === 0x{w_end:X}; }}],\n")
+s = s[:SPARE_T.end()] + W_TEST + s[SPARE_T.end():]
+CLICK = "    if (!$('ack').checked) throw new Error('Tick the confirmation box first. No MIDI permission was requested and nothing was sent.');\n"
+assert s.count(CLICK) == 1, "click guard anchor"
+s = s.replace(CLICK, CLICK + "    { const w = windowCheck(image); if (!w.ok) throw new Error('Refused: this image ends at flash 0x' + w.end.toString(16).toUpperCase() + ', ' + (w.margin < 0 ? (-w.margin) + ' B past' : 'only ' + w.margin + ' B under') + ' the end of what the update loader writes (0x' + LDR_APP_HI.toString(16).toUpperCase() + '); 4,096 B must stay free. Nothing was sent.'); }\n")
+counts["window guard"] = 3
+for a, b in (("Running 23 offline simulations", "Running 24 offline simulations"), ("all 23 offline simulations", "all 24 offline simulations")):
+    counts["sims " + a[:8]] = sub(a, b, 0)
+assert s.count("windowCheck(") == 3
 left = [w for w in ("Polivoks", "P-Vox", "POLIVOKS", "ПОЛИВОКС", "PVox", "pvox") if w in s]
 assert not re.search(r"(?<!ota-)" + re.escape(o_prod), s) or o_prod == n_prod, "old identity left"
 open(out, "w", encoding="utf-8").write(s)
@@ -103,4 +133,5 @@ print("new package", len(pkg), n_sha, "app", len(app), n_app_sha, "identity", n_
 print("replacements", counts)
 print("P-Vox words left anywhere in the page:", left)
 print("other-device text left:", [w for w in (["spare FM-1"] if board == "smk37" else ["spare SMK"]) if w in s])
+print(f"window: app.bin ends flash 0x{w_end:X}, loader window end 0x{W_HI:X} (ldr_core.c), {W_HI - w_end:,} B free (gate {W_MARGIN:,}):", "PASS" if W_HI - w_end >= W_MARGIN else "FAIL (the page refuses to flash it)")
 print("wrote", out, len(s.encode()), "B")

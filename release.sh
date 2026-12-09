@@ -11,8 +11,8 @@ mkdir -p logs images
 mkdir -p "$TMPDIR" "$V22C_DIR"
 export TMPDIR V22C_DIR
 R=release; D=$(TZ=America/New_York date +%Y%m%d); DT=$(TZ=America/New_York date "+%-d %b %Y")
-export TB303_VER=2.2.10-3030
-V=v2.2.10   # (v2.2.10: the SH-101 pages as a dark slider panel with the real panel names and the HV-101 wordmark, FM-1 font data packed 1 bit a pixel (-6,128 B, text pixels identical); v2.2.9: the SH-101 voice, off by default; v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
+export TB303_VER=2.2.11-3030
+V=v2.2.11   # (v2.2.11: RADIO writes and plays an HV-101 part in every song; the SMK font data packed 1 bit a pixel as the FM-1's; the LARGE fonts as one 2-bit stream a glyph (-2,187 B, the same pixels); the loader-window gates below. v2.2.10: the SH-101 pages as a dark slider panel with the real panel names and the HV-101 wordmark, FM-1 font data packed 1 bit a pixel (-6,128 B, text pixels identical); v2.2.9: the SH-101 voice, off by default; v2.2.8: RADIO MIX, FX in RADIO; v2.2.7: RADIO drum mix; v2.2.6: the SETUP plate shows the whole version, v2.2.7-3030, when it fits (tb_title ladder); file names carry the version and the date)
 FM1_ID=FM-1_3030; SMK_ID="SMK-37 Elite_3030"
 case "$(cd $R 2>/dev/null && pwd -P)" in /workspace/hv303-v2/*) echo "refusing to write into the v2.0 tree"; exit 1;; esac   # (v2.1 / v2.1.1: this worktree's own release/ only)
 rm -rf $R/fm1 $R/smk37 $R/logs; mkdir -p $R/fm1 $R/smk37 $R/logs renders/dsp
@@ -31,6 +31,21 @@ F=$(stat -c %s $R/fm1/volt.bin); S=$(stat -c %s $R/smk37/volt.bin)
 grep -q 'APP_SLOT     0x8dfbc (581564)' $R/fm1/flash_account.txt
 [ $((F + 1024)) -le 581564 ] && [ $((S + 7168)) -le 619520 ]
 echo "reserve FM-1 $((581564 - F)) B (>= 1024), SMK-37 Elite $((619520 - S)) B (>= 7168)" > $R/logs/reserve.txt
+# v2.2.11 (Hans, Dec 7 2026): every limit from each board's own loader code. The update loader (<board>/firmware/loader/ldr_core.c, LDR_APP_LO /
+# LDR_APP_HI) writes ONLY flash [0x4000, 0x93000) on both boards; app.bin starts at 0x4120, so the window holds 585,440 B of app. At least 4,096 B
+# must stay free under it on BOTH boards (app <= 581,344 B). (The SMK slot of 619,520 B above is the package layout, not what the loader writes.)
+# Each board separately: the size against the window and the loader simulated on the package bytes (every byte of volt.bin read back) ...
+python3 tools-release/loader_window_check.py fm1 $R/fm1/volt.bin $R/fm1/TB303-FM1-3030-$V-$D.fwsc 4096 > $R/logs/window-fm1.txt
+python3 tools-release/loader_window_check.py smk37 $R/smk37/volt.bin $R/smk37/TB303-SMK37-Elite-3030-$V-$D.fwsc 4096 > $R/logs/window-smk37.txt
+# ... and the whole flash simulated with the board's real ota.c (step 1) and ldr_core.c (step 2), from the v2.2.8 release on the device, with the power
+# cut before and half way through every flash operation (tools-release/flash_powercut_sim.py): every case must end in the whole new app or the old one.
+OLD228=${OLD228:-/workspace/hv303-recovery/vt/hv303-rel228/pub}; OLDB228=${OLDB228:-/workspace/hv303-recovery/vt/hv303-melody/rel228}
+python3 tools-release/flash_powercut_sim.py fm1 $R/fm1/TB303-FM1-3030-$V-$D.fwsc $R/fm1/volt.bin $OLD228/TB303-FM1-3030-v2.2.8-20261206.fwsc $OLDB228/fm1/volt.bin > $R/logs/powercut-fm1.txt
+python3 tools-release/flash_powercut_sim.py smk37 $R/smk37/TB303-SMK37-Elite-3030-$V-$D.fwsc $R/smk37/volt.bin $OLD228/TB303-SMK37-Elite-3030-v2.2.8-20261206.fwsc $OLDB228/smk37/volt.bin > $R/logs/powercut-smk37.txt
+WF=$(( $(sed -n 's/^#define LDR_APP_HI \(0x[0-9a-fA-F]*\)u.*/\1/p' fm1/firmware/loader/ldr_core.c) - $(sed -n 's/^#define LDR_APP_LO \(0x[0-9a-fA-F]*\)u.*/\1/p' fm1/firmware/loader/ldr_core.c) - 0x120 ))
+WS=$(( $(sed -n 's/^#define LDR_APP_HI \(0x[0-9a-fA-F]*\)u.*/\1/p' smk37/firmware/loader/ldr_core.c) - $(sed -n 's/^#define LDR_APP_LO \(0x[0-9a-fA-F]*\)u.*/\1/p' smk37/firmware/loader/ldr_core.c) - 0x120 ))
+[ $((F + 4096)) -le $WF ] && [ $((S + 4096)) -le $WS ]
+echo "window (ldr_core.c) FM-1 $WF B: $F used, $((WF - F)) B free (>= 4096); SMK-37 Elite $WS B: $S used, $((WS - S)) B free (>= 4096); since v2.2.10: FM-1 $((F - 576872)) B, SMK-37 Elite $((S - 587788)) B" >> $R/logs/reserve.txt
 (cd fm1 && python3 ds-tools/ref_score_tb303.py ../$R/fm1/volt.dis) > $R/logs/score-fm1.txt
 (cd smk37 && python3 ds-tools/ref_score_tb303.py ../$R/smk37/volt.dis) > $R/logs/score-smk37.txt
 gcc -O2 -Wall -std=c11 -o $TMPDIR/test_tb303 common/host/test_tb303.c -lm
@@ -71,6 +86,25 @@ for b in fm1/TB303-Flash-FM1-3030-$V-$D smk37/TB303-Flash-SMK37-Elite-3030-$V-$D
   timeout 120 node fm1/ds-tools/headless-check.mjs $PWD/$R/$b.html > $R/logs/headless-$(basename $b).json
 done
 HV_RELEASE=$PWD/$R HV_V=$V HV_D=$D timeout 600 python3 tools-release/verify_flash_pages.py > $R/logs/flashpage-flow-mock.txt 2>&1   # offline: a mock device, nothing real is touched
+# v2.2.11: each page refuses an image past the window itself (an offline simulation that keeps FLASH disabled, and the click, before MIDI permission).
+# The four pages must pass it. Negative controls, packed as build.py packs (tools-release/make_oversize_control.py, never published): the SMK-37 Elite
+# image + 8,192 B (past the window) and the FM-1 image + 4,700 B (inside the window and its app slot, under 4,096 B to spare): both pages must refuse, and both gates above too.
+python3 tools-release/make_oversize_control.py smk37 $R/smk37/volt.bin smk37/build/loader/ota.bin 8192 "$SMK_ID" $TMPDIR/control-smk.fwsc $TMPDIR/control-smk.bin > $R/logs/controls.txt
+python3 tools-release/make_oversize_control.py fm1 $R/fm1/volt.bin fm1/build/loader/ota.bin 4700 "$FM1_ID" $TMPDIR/control-fm1.fwsc $TMPDIR/control-fm1.bin >> $R/logs/controls.txt
+if python3 tools-release/loader_window_check.py smk37 $TMPDIR/control-smk.bin $TMPDIR/control-smk.fwsc 4096 >> $R/logs/controls.txt; then echo "FAIL: a negative control passed: loader_window_check.py smk37"; exit 1; fi
+if python3 tools-release/loader_window_check.py fm1 $TMPDIR/control-fm1.bin $TMPDIR/control-fm1.fwsc 4096 >> $R/logs/controls.txt; then echo "FAIL: a negative control passed: loader_window_check.py fm1"; exit 1; fi
+if python3 tools-release/flash_powercut_sim.py smk37 $TMPDIR/control-smk.fwsc $TMPDIR/control-smk.bin $OLD228/TB303-SMK37-Elite-3030-v2.2.8-20261206.fwsc $OLDB228/smk37/volt.bin quick >> $R/logs/controls.txt; then echo "FAIL: a negative control passed: flash_powercut_sim.py smk37"; exit 1; fi
+python3 tools-release/make_flash_page_tb303.py smk37 $TMPDIR/control-smk.fwsc $TMPDIR/control-smk.bin $TMPDIR/control-smk.html "$SMK_ID" $TB303_VER "$DT" > $R/logs/page-control-smk.txt
+python3 tools-release/make_flash_page_tb303.py fm1 $TMPDIR/control-fm1.fwsc $TMPDIR/control-fm1.bin $TMPDIR/control-fm1.html "$FM1_ID" $TB303_VER "$DT" > $R/logs/page-control-fm1.txt
+timeout 300 python3 tools-release/verify_window_guard.py $PWD/$R/fm1/TB303-Flash-FM1-3030-$V-$D.html $PWD/$R/smk37/TB303-Flash-SMK37-Elite-3030-$V-$D.html $PWD/$R/fm1/HV-303-Flash-FM1-3030-$V.html $PWD/$R/smk37/HV-303-Flash-SMK37-Elite-3030-$V.html $TMPDIR/control-smk.html $TMPDIR/control-fm1.html > $R/logs/window-guard.txt
+python3 - $R/logs/window-guard.txt <<'PYEOF'
+import json, sys
+L = [json.loads(l) for l in open(sys.argv[1])]
+assert len(L) == 6
+for r in L[:4]: assert r['window_sim'] and r['window_sim'][0].startswith('PASS') and r['windowCheck']['ok'] and r['flash_enabled_after_sims'] and r['midi_permission_asked'] == 1 and not r['page_errors'], r
+for c in L[4:]: assert c['window_sim'][0].startswith('FAIL') and not c['windowCheck']['ok'] and not c['flash_enabled_after_sims'] and 'Refused' in c['forced_click_status'] and c['midi_permission_asked'] == 0, c
+print('window guard: 4 pages PASS (margins', [r['windowCheck']['margin'] for r in L[:4]], 'B); controls refused before MIDI permission (margins', [c['windowCheck']['margin'] for c in L[4:]], 'B)')
+PYEOF
 # the manual (docs/MANUAL.md -> PDF; the builder names it from TB303_VER)
 rm -f $R/TB303-3030-v${TB303_VER%%-*}-Manual.pdf; python3 tools-release/build_manual.py > /dev/null; test -s $R/TB303-3030-v${TB303_VER%%-*}-Manual.pdf
 cp docs/CONTROLS.md fm1/docs/; cp docs/CONTROLS.md smk37/docs/
@@ -85,4 +119,5 @@ grep -E "FITS|OVER" $R/logs/drum-samples-budget.txt
 grep -E "ALL PASS|FAIL" $R/logs/fm1-kit.txt
 grep -E "^(PASS|FAIL)|ALL PASS" $R/logs/v22-checks.txt; grep -E "ALL PASS|FAIL" $R/logs/v211-checks.txt $R/logs/test-fx.txt; grep -E "PASS|FAIL" $R/logs/test-tail.txt
 cat $R/logs/reserve.txt; grep -E "simulations passed" $R/logs/flashpage-flow-mock.txt
+grep -hE "PASS|FAIL" $R/logs/window-fm1.txt $R/logs/window-smk37.txt; grep -h RESULT $R/logs/powercut-fm1.txt $R/logs/powercut-smk37.txt; tail -1 $R/logs/window-guard.txt
 cat $R/SHA256SUMS
