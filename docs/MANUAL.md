@@ -2,11 +2,11 @@
 
 # HV-303 / TB-303 firmware
 
-<p class="cover-sub">Circuit-modelled acid bass line with an 808/909 drum lane and GHOST, a generative pad</p>
+<p class="cover-sub">Circuit-modelled acid bass line with an 808/909 drum lane, GHOST, a generative pad, RADIO and the HV-101 voice</p>
 
-<p class="cover-ver">User manual · firmware v2.2.5-3030</p>
+<p class="cover-ver">User manual · firmware v2.2.14-3030 (FM-1)</p>
 
-<p class="cover-dev"><b>M-VAVE FM-1</b> (build FM-1_3030) &nbsp;·&nbsp; <b>M-VAVE SMK-37 Elite</b> (build SMK-37 Elite_3030)</p>
+<p class="cover-dev"><b>M-VAVE FM-1</b> (build FM-1_3030, v2.2.14) &nbsp;·&nbsp; <b>M-VAVE SMK-37 Elite</b> (build SMK-37 Elite_3030, stays on v2.2.8)</p>
 
 <p class="cover-by">Firmware by Hanz Volt</p>
 
@@ -28,7 +28,8 @@
 12. [Screen mirror](#12-screen-mirror)
 13. [Troubleshooting and FAQ](#13-troubleshooting-and-faq)
 14. [LIVE and RADIO (v2.2)](#14-live-and-radio-v22)
-15. [Cheat sheet](#15-cheat-sheet)
+15. [The HV-101 voice (v2.2.9 to v2.2.14)](#15-the-hv-101-voice-v229-to-v2214)
+16. [Cheat sheet](#16-cheat-sheet)
 
 ---
 
@@ -37,17 +38,26 @@
 The HV-303 / TB-303 firmware turns your keyboard into a TB-303-style bass line machine. It has a 303 sound with two
 models (ORIGINAL and DEVILFISH), a 16-pattern step sequencer, an acid pattern generator, an 8-lane drum machine
 that uses Hanz Volt's own TR-808 and TR-909 recordings, (v1.7) a pad / chord synth that plays under the 303 to fill
-out the track, (v1.8) EVOLVE, a slow change to the melody, (v1.9) SCENES, a pad that played chords chosen from your own bass line, (v2.0) a **303 EQ**, a tempo-synced **delay** and a **reverb**, and (v2.1) **GHOST**, a generative pad that listens to the 303 and replaces SCENES. v2.2 adds **LIVE** (a performance mode), **RADIO** (a show director that plays a whole track by itself), **PAD DUCK**, a louder GHOST, and an **auto-gain** that keeps the 303 level steady.
+out the track, (v1.8) EVOLVE, a slow change to the melody, (v1.9) SCENES, a pad that played chords chosen from your own bass line, (v2.0) a **303 EQ**, a tempo-synced **delay** and a **reverb**, and (v2.1) **GHOST**, a generative pad that listens to the 303 and replaces SCENES. v2.2 adds **LIVE** (a performance mode), **RADIO** (a show director that plays a whole track by itself), **PAD DUCK**, a louder GHOST, and an **auto-gain** that keeps the 303 level steady. v2.2.9 to v2.2.14 add the **HV-101**, a second voice modelled on the Roland SH-101 circuit that plays its own line, plays live from the keys and joins every RADIO song (section 15).
+
+**What's new in v2.2.14 for the FM-1 (read this if you know v2.2.8):**
+
+- **The HV-101 voice (v2.2.9, section 15).** A second voice next to the 303, modelled on the Roland SH-101 circuit: its own step line or arpeggio in time with the 303, nine pages with **34 settings** (press LFO three times), and SAVE keeps them. It starts OFF.
+- **The HV-101 panel (v2.2.10).** The nine 101 pages are drawn as the SH-101's dark panel with sliders, slide switches and the printed legends.
+- **RADIO plays the HV-101 in every song (v2.2.11).** A bass or stab part written for each song's key, scale, tempo and sections: an octave bass for ACID, a deep bass for HOUSE, stabs for TECHNO, an offbeat bass for TRANCE, a rolling bass for GOA.
+- **101 LEVEL in RADIO MIX (v2.2.12).** The fourth RADIO MIX knob (FX while RADIO plays) is now **101 LEVEL**. RADIO's kick is always AUTO, the song's own kick. (The KICK DRIVE knob on SWING+FILL 3/8 is unchanged outside RADIO.)
+- **KEYS 303 / 101 (v2.2.13, FM-1).** Press **OCT+ then OCT−** within 0.4 s: the keys and MIDI notes play the HV-101 live. The screen says "KEYS: 101", the hint line shows KEYS 101, and the knobs open the nine 101 pages. Do it again to go back. The FM-1 always starts on the 303.
+- **Three roles for the 101 in RADIO (v2.2.14, FM-1).** Each song gives the 101 a role: QUIET in the background, SUPPORT, or FEATURED, where the 101 takes the break and the build after it while the 303 steps back, then hands back on the drop. Each genre has its own movement, and some songs add half-time or triplet runs (section 15.4).
+- **The SMK-37 Elite is not part of this release.** Its published build stays on v2.2.8, so the HV-101, 101 LEVEL, the keys switch and the three roles are FM-1 features. Everything else in this manual applies to both devices.
 
 **What changed in v2.2 (read this if you know v2.1.1):**
 
 - **New layout, one button per instrument.** HOME is the 303 sound (303 FILTER 1/5 and 2/5, then the three DEVILFISH pages 3/5–5/5), SEQ the 303 pattern (EDIT NOTES, NEW MELODY, EVOLVE), EDIT the drums, ARP GHOST, FX the effects (DELAY, REVERB, 303 EQ), ENV the sequencer, LFO setup. The table in section 1.3 lists where every old page went. All knobs, ranges and saves are unchanged; a v2.1.1 save loads as it was saved.
 - **LIVE:** hold **GLO** for half a second. The section buttons become mutes, a delay / reverb throw, break / build / drop and more. **RADIO:** from any screen, press OCT− then OCT+ (within 0.4 s): the device plays a whole show by itself (section 14).
 - **PAD DUCK** (DRUM PUNCH K4): GHOST ducks under the 303; the kick duck now ducks GHOST as deep as the 303. **GHOST LEVEL** above 80 is louder.
-- **Auto-gain:** turning OVERDRIVE up, or RESONANCE to 0 with the CUTOFF open, no longer jumps in level (section 3.9).
+- **Auto-gain:** turning OVERDRIVE up, or RESONANCE to 0 with the CUTOFF open, keeps a steady level (section 3.9).
 - **Smaller changes:** SEL on DF GRIT 3/5 and 4/5 switches the model; SEL on DELAY, REVERB and the 303 EQ switches that effect on or off; REC on NEW MELODY / EVOLVE undoes the last change; the title shows **P1\*** when there are unsaved edits and the SAVE prompt stays on screen for the 3 seconds it waits; the screen shows a **KEY +3** plate while the transpose is not 0; EDIT NOTES prints the K labels; SYSTEM INFO shows core 1's peak.
 - **Removed:** the CLASSIC screen skin and the DISPLAY page. LARGE is the only look; a save made with CLASSIC loads with LARGE.
-- (v2.1.1 fixed a faint tone after accented notes; that fix is still in.)
 
 **What changed in v2.2.4** (this is the first published release after v2.1.1; it also includes v2.2 through v2.2.3, which were never published on their own):
 
@@ -56,7 +66,7 @@ out the track, (v1.8) EVOLVE, a slow change to the melody, (v1.9) SCENES, a pad 
 - **House song structure (v2.2.3):** RADIO arranges like a club track, with fills at phrase ends, drums that enter and leave by section, and 303 rests and switch-ups (section 14.2).
 - **Eight snare builds (v2.2.2):** RADIO's BUILD is one of eight variants, not always a snare on every 16th.
 - **SMK pad level (v2.2.2):** on the SMK-37 Elite, GHOST scene B is only a little louder than scene A, so the pad sits lower under the 303.
-- **RADIO MIX (v2.2.8):** in RADIO press FX: the four knobs set DRUMS, 303, PAD and 101 LEVEL (v2.2.12; section 14.2); FX again goes back.
+- **RADIO MIX (v2.2.8):** in RADIO press FX: the four knobs set DRUMS, 303, PAD and 101 LEVEL (v2.2.12, FM-1; the SMK-37 Elite has KICK DRIVE; section 14.2); FX again goes back.
 - **RADIO snare rolls (v2.2.8):** in RADIO a snare roll only comes as the build into a drop or as a short fill at the end of a phrase or section, never as the beat of a whole section, and never longer than 4 bars.
 - **RADIO knobs (v2.2.3):** K2 / K6 = KEY, K3 / K7 = SCALE, K4 / K8 = pad reroll (a new pad sound and feel on every click).
 
@@ -69,8 +79,9 @@ There are two builds, one for each keyboard. They work the same way. Only some b
 | Faders and pads | none | 4 faders, 16 pads |
 | MIDI in | USB and TRS jack | USB |
 
-> **Flashing:** use the flash page for your device in `release/fm1/` or `release/smk37/`
-> (HV-303-Flash-…-v2.2.4.html; the older-style TB303-Flash-…-v2.2.4-….html page is there too and does the same job).
+> **Flashing:** use the flash page for your device from the GitHub release (FM-1: HV-303-Flash-FM1-3030-v2.2.14.html). Open it in desktop Chrome or Edge,
+> connect the device by USB, wait for the offline simulations to pass, tick the confirmation box, press the flash button and allow MIDI SysEx when the browser asks.
+> You can also install the matching .fwsc package directly. The SMK-37 Elite flash page is the v2.2.8 one.
 
 ### 1.1 Button names on each device
 
@@ -135,7 +146,7 @@ SELECT, MASTER and the SMK faders always move one step at a time.
 | ARP / ARP | **GHOST pad:** PAD PLAY 1/4, PAD RHYTHM 2/4, PAD MELODY 3/4, PAD TONE 4/4 (SMK-37 Elite: 1/6–6/6, with PAD SPACE 5/6 and PAD SCENES 6/6) |
 | FX / FX | DELAY 1/5, REVERB 2/5, EQ LOW 3/5, EQ MID 4/5, EQ HIGH 5/5 |
 | ENV / CHORD | TEMPO+PATTERN |
-| LFO / NOTE REPEAT | SETUP, SYSTEM INFO |
+| LFO / NOTE REPEAT | SETUP, SYSTEM INFO, then the nine HV-101 pages (section 15) |
 | GLO held / GLOBE held | LIVE 303, LIVE FX (section 14) |
 
 **Where the v2.1.1 pages went:**
@@ -417,21 +428,20 @@ The four faders control the main sound knobs. Press **FADER BANK** to switch bet
 
 ### 3.9 Level matching: auto-gain (v2.2)
 
-Before v2.2 the 303 got much louder when you turned OVERDRIVE up (DEVILFISH) or took RESONANCE to 0 with the CUTOFF open,
-and in the worst corners it ran into the output limiter. v2.2 holds the level steady. It is a **partial** correction on
-purpose, so that pushing the drive still feels like pushing a pedal.
+The 303's level stays steady as you turn OVERDRIVE up (DEVILFISH) or take RESONANCE to 0 with the CUTOFF open. It is a **partial** correction
+on purpose, so that pushing the drive still feels like pushing a pedal.
 
-| What you do | Before v2.2 | v2.2 |
-|---|---|---|
-| OVERDRIVE 25 (default) → 127 | about +12 to +17 dB | about +3 to +4 dB |
-| RESONANCE 0 with a high CUTOFF, against RESONANCE 20 at the same CUTOFF | +6 to +19 dB; up to a quarter of the samples in the limiter | at most about +3 dB; limiter at most 2.8 % |
-| CUTOFF opening | about +3 dB | the same, about +3 dB |
-| RESONANCE 127 with CUTOFF 0 | as is | as is (no change) |
-| Factory ORIGINAL setting | | no change |
+| What you do | Level change |
+|---|---|
+| OVERDRIVE 25 (default) → 127 | about +3 to +4 dB |
+| RESONANCE 0 with a high CUTOFF, against RESONANCE 20 at the same CUTOFF | at most about +3 dB; limiter at most 2.8 % |
+| CUTOFF opening | about +3 dB |
+| RESONANCE 127 with CUTOFF 0 | no change |
+| Factory ORIGINAL setting | no change |
 
 - It works in ORIGINAL and DEVILFISH, when you play and in RADIO, and it is applied before the output limiter. The gain follows
   your knobs smoothly (about 15 ms), so there are no zipper clicks. Accent dynamics are unchanged.
-- **DEVILFISH OVERDRIVE 0 stays silent**, as it was. This matches a real Devil Fish, whose Overdrive pot sets the oscillator level into the filter "between none, through normal to heavy overdrive (66.6 times normal)" (Devil Fish manual, R. Whittle, 2019, p. 4). One difference: on the real unit, with the filter switched to high resonance, the filter can keep oscillating by itself at Overdrive 0 (manual p. 5); here OVERDRIVE 0 is silence.
+- **DEVILFISH OVERDRIVE 0 is silent.** This matches a real Devil Fish, whose Overdrive pot sets the oscillator level into the filter "between none, through normal to heavy overdrive (66.6 times normal)" (Devil Fish manual, R. Whittle, 2019, p. 4). One difference: on the real unit, with the filter switched to high resonance, the filter can keep oscillating by itself at Overdrive 0 (manual p. 5); here OVERDRIVE 0 is silence.
 - The numbers come from a measured grid (loudness per model, OVERDRIVE, CUTOFF and RESONANCE on the host model); the table is 315 bytes
   and costs one addition per sample. See tools/agc/README.md in the source.
 
@@ -642,7 +652,7 @@ in ORIGINAL their title ends in "OFF". Press **GLO** (SMK: GLOBE) briefly, or **
 
 The signal path: **303 → 303 EQ → (drum DUCK / GATE) → DELAY → REVERB**. The pad goes only to the reverb (its
 PAD SEND), never to the delay. The **drums stay dry**. All three start **off**: delay MIX 0, both reverb sends 0 and
-every EQ band at 0 dB. **SEL (v2.2)** on DELAY, REVERB or a 303 EQ page switches that effect on or off and keeps its amounts. While they are off the sound is exactly v1.9.1's, bit for bit (apart from the v2.1.1 fix below). A page's title ends in "OFF"
+every EQ band at 0 dB. **SEL (v2.2)** on DELAY, REVERB or a 303 EQ page switches that effect on or off and keeps its amounts. While they are off the sound is exactly v1.9.1's, bit for bit. A page's title ends in "OFF"
 while it does nothing (DELAY: MIX 0; REVERB: both sends 0; 303 EQ: EQ OFF or every band at 0 dB).
 
 <div class="figrow" markdown="1">
@@ -706,9 +716,9 @@ DELAY, REVERB, the EQ and COMP are saved with SAVE (section 10). The EQ follows 
 
 ## 7. SETUP and SYSTEM INFO
 
-Press **LFO** (SMK: NOTE REPEAT). Press again for SYSTEM INFO. (The DISPLAY page of v1.6–v2.1.1 is gone: the screen has one look.)
+Press **LFO** (SMK: NOTE REPEAT). Press again for SYSTEM INFO; a third press opens the HV-101 pages (section 15). (The DISPLAY page of v1.6–v2.1.1 is gone: the screen has one look.)
 
-### 7.1 SETUP (title "SETUP v2.2-3030")
+### 7.1 SETUP
 
 | FM-1 | SMK-37 | Value | Range | Default | What it does |
 |---|---|---|---|---|---|
@@ -1005,7 +1015,7 @@ voices. A looping random pattern (FATE) adds a plucked LINE and rhythmic stabs (
 and out on loops of different lengths, so the pad keeps changing without you touching it.
 
 **It starts OFF.** With GHOST OFF the 303, the drums, the delay, the reverb, the EQ and the sequencer give exactly the same
-sound as v2.0, bit for bit (checked on the host model), apart from the v2.1.1 fix: after an accented note the 303 now falls silent after STOP.
+sound as v2.0, bit for bit (checked on the host model). After an accented note the 303 falls silent after STOP.
 
 The GHOST pages are on the **ARP** button (since v2.2; before they sat after DRUM SOUND on EDIT). Press **ARP**, and press it again or turn **SELECT** for the next page. The two builds differ here:
 
@@ -1130,7 +1140,7 @@ new GHOST seed, and about one evolve in four mutates it, so GHOST changes along 
 
 ### 9.8 Mixing, CPU, saving and defaults
 
-- GHOST goes into the mix after the 303. The drum kick ducks it as deeply as it ducks the 303 (v2.2; it was 1.5 times as deep), and **PAD DUCK** (DRUM PUNCH K4) ducks it under the 303 itself.
+- GHOST goes into the mix after the 303. The drum kick ducks it as deeply as it ducks the 303 (v2.2), and **PAD DUCK** (DRUM PUNCH K4) ducks it under the 303 itself.
 - **Louder at the top (v2.2):** LEVEL 0–80 is as before; from 80 to 127 it is lifted smoothly up to +9 dB, and the pad bus is soft-limited above 80. LEVEL 127 puts GHOST about 1 dB louder than the 303 at its factory setting (measured on the host model).
 - **REVERB → PAD SEND** now sends GHOST to the reverb (section 6.1). The delay stays on the 303 only.
 - GHOST is drawn on the second core after the drums and added on the first core, as the pad was; it is not part of the
@@ -1185,6 +1195,7 @@ The sound pauses for a moment while saving.
 - EVOLVE (v1.8): on/off, NOTES and AUTO (not the one-step undo, which is only in memory); PAD LINK (v1.9)
 - DELAY, REVERB and the 303 EQ (v2.0): every value and EQ ON / OFF
 - PAD DUCK (v2.2), with the drum settings
+- HV-101 (v2.2.9): all 34 settings and the 16 line seeds, in their own flash sector, written by the same two SAVE presses. The 101 always starts OFF; RADIO's 101 part is never stored (your own settings come back when RADIO stops)
 - RADIO MIX (v2.2.8): DRUMS, 303, PAD and (v2.2.12) 101 LEVEL (save format 9; a v2.2.7 save, format 8, loads with 64 / 64 / 64 / 64; the fourth byte was KICK DRIVE up to v2.2.11 and is read as 101 LEVEL 64 unless it was stored by v2.2.12 or later)
 
 **RADIO MIX stores itself (v2.2.8):** if you changed the RADIO MIX levels, the device writes them once, about 2 bars after you stop RADIO ("RADIO MIX STORED"; the sound pauses for a moment). Only those four values change in the stored save; your patterns and settings stay as you last saved them, so the undo trick below still works for them. Nothing is written while RADIO plays. With no save on the device yet it says "SAVE TO KEEP THE MIX": press SAVE twice to keep it.
@@ -1275,6 +1286,10 @@ A v2.1 or v2.1.1 save loads as saved (v2.2.1: COMP starts OFF): patterns, knobs,
 auto-gain (section 3.9): at the factory settings it is identical, and high OVERDRIVE or RESONANCE 0 with an open CUTOFF is now
 quieter than before. Nothing is written until you SAVE twice.
 
+### 10.11 Coming from v2.2.8 and later (save format 9, unchanged)
+
+A v2.2.8 save loads exactly as saved. The HV-101 starts on its defaults until you SAVE its settings. The fourth RADIO MIX value is 101 LEVEL: a save from before v2.2.12 loads it at 64. Keys always start on the 303.
+
 ---
 
 
@@ -1289,6 +1304,7 @@ quieter than before. Nothing is written until you SAVE twice.
 - **Notes:** when stopped, MIDI notes play the 303 live (legato = slide). When playing, they transpose the pattern.
   MIDI note 48 = middle C.
 - **Accent:** velocity 100 or more (or LIVE ACCENT on).
+- **FM-1, KEYS 101 (v2.2.13):** with the keys switched to the HV-101 (section 15.3), incoming notes from USB and the TRS jack play the HV-101 instead of the 303. The 101 has no accent, so velocity does nothing there.
 - **Channel:** set **MIDI CH** in SETUP (OMNI = all channels).
 
 ### 11.2 CLOCK modes (SETUP, K3 / K7)
@@ -1437,9 +1453,22 @@ That is normal while playing. Stop the sequencer and SEL on EVOLVE 3/4 changes t
 Saves from v1.7 and earlier always load with EVOLVE off, so your patterns play as they did. Turn it on when you want
 it, then SAVE twice.
 
----
+**The keys play a different sound after I pressed OCT+ then OCT−.**
+That pair switches the keys to the HV-101 (the screen says "KEYS: 101"). Press OCT+ then OCT− again for the 303 ("KEYS: 303"). The FM-1 always starts on the 303.
 
-<div class="cheat" markdown="1">
+**A lone OCT+ moves the octave a moment late.**
+On the FM-1, OCT+ waits 0.4 s to see whether OCT− follows (the KEYS switch). Press the two keys together for MID as before.
+
+**The keys do nothing in RADIO.**
+The keys rest while RADIO plays, and the KEYS switch does nothing. RADIO plays the 101 itself. Stop RADIO (OCT− then OCT+) to play.
+
+**The 101 is silent with the sequencer playing.**
+The 101 line plays only when the 101 is ON (101 PLAY, K1 or SEL). A held key always plays the 101 when KEYS is 101, with 101 ON or OFF.
+
+**A key on the 101 does not get louder when I play harder.**
+Like the SH-101, the HV-101 has no accent: velocity does nothing on it.
+
+---
 
 ## 14. LIVE and RADIO (v2.2)
 
@@ -1482,10 +1511,10 @@ A single OCT press, or the two keys more than 0.4 s apart, is the key octave as 
   118 to 146 BPM (GOA is new in v2.2.5, see below). It makes the 303 line with NEW MELODY and EVOLVE, picks drum patterns and sounds, uses the drum BREAK / BUILD / DROP and
   FILL, and moves GHOST, DELAY, REVERB, the 303 EQ and PAD DUCK. Tracks follow one another until you stop it.
 - **GOA (v2.2.5).** The fifth style. RADIO draws it with the other four (a new style on half of the track changes, each of the five equally likely). A GOA track is **143 to 146 BPM**, in **PHRYGIAN or ACID** on **C, E or F**, with a rolling 303 line (density 70 to 85 %, accents 12 to 25 % of the notes, as in Goa and acid-trance records), the TRANCE drum pack (four on the floor, claps on 2 and 4, an open hat on every off-beat), and the filter ride in the drops lasts **16 bars** (the other styles: 8). A KEY or SCALE lock (K2 / K3) still wins: a locked GOA track plays in the locked key and scale. The screen shows "GOA" when the track starts, as it shows the other style names.
-- **v2.2.14 (FM-1): the 101 in three roles.** Each RADIO song gives the HV-101 one role, drawn at the song start: **QUIET** (about 5 dB lower, a darker filter, fewer notes, no movement), **SUPPORT** (the v2.2.12 part, its filter opened a step at each drop and held there, with the genre's movement kept gentle) or **FEATURED** (in one window, the break and its build or the middle of the second drop, the 101 comes forward about 2.5 dB with bold moves while the 303 steps back about 1.25 dB and a little darker; over the window's last bar everything glides back, landing on the drop). Per genre QUIET / SUPPORT / FEATURED: ACID 20 / 55 / 25 %, HOUSE 40 / 50 / 10 %, TECHNO 25 / 55 / 20 %, TRANCE 25 / 60 / 15 %, GOA 10 / 55 / 35 %; never FEATURED two songs in a row. The movement: ACID a slow PWM sweep, HOUSE PWM breathing over 8 bars, TECHNO filter and resonance rides on the stabs, TRANCE a filter counter-ride to the 303 and decay swells, GOA PWM on a filtered square bass; the 101 holds still in a bar where the 303 snaps or twists. Some songs play the break in half-time (held notes; HOUSE and TRANCE also the outro); some add 1-bar triplet runs at the end of 16-bar lines (GOA: an 8-bar triplet roll, kick-bass-bass, in its second drop), always landing back on the bar line. The SMK-37 Elite is unchanged.
-- **v2.2.12: RADIO MIX 101 LEVEL.** The fourth knob of the RADIO MIX page (FX while RADIO plays; FM-1 K4, SMK-37 Elite K8) is now **101 LEVEL**, the level of RADIO's own HV-101 part: 64 (the default) = the level it was balanced at, 0 = muted, 127 = +6 dB, the same law as DRUMS, 303 and PAD. It replaces KICK DRIVE on that page: RADIO's kick is always **AUTO** (the song's own kick, as before). The level is held across songs and stored with the other three after the hand-back; an older save loads with 101 LEVEL 64. Left at 64, RADIO sounds exactly as v2.2.11 did.
-- **v2.2.11: RADIO's HV-101 part.** Every RADIO song now plays an HV-101 part next to the 303, written for that song from its key, scale, tempo and sections (docs/RADIO101.md). ACID: an octave bass under the 303; HOUSE: a deep sub bass off the kick; TECHNO: short stabs above the 303; TRANCE: an offbeat bass (the double offbeat when INTENSITY is up); GOA: a rolling bass of three 16ths after each kick. It is silent in the intro, enters in the build, plays fully in the drops and thins in the break; the last 8 bars of an outro are silent. KEY / SCALE locks and INTENSITY apply to it; SEQ skip and the genre mix carry it into the next song. RADIO's controls and pages are unchanged. Your own 101 settings come back when RADIO stops. With RADIO off, the sound is v2.2.10's, sample for sample on the host model.
-- **v2.2.8: RADIO MIX.** While RADIO plays, press **FX**: the robot steps aside for the RADIO MIX page (title "RADIO MIX DROP 5/16": section, bar) and the FX light comes on. The four knobs (FM-1 K1–K4, SMK-37 Elite K5–K8) become **DRUMS, 303, PAD** and **101 LEVEL** (v2.2.12; the fourth knob was KICK DRIVE, which RADIO now leaves on AUTO). DRUMS, 303, PAD and 101 LEVEL: 0 = mute, 64 (the default) = RADIO's own level as in v2.2.7 (0 dB), 127 = +6 dB; between 1 and 63 the level runs from −24 dB to 0 dB. A change glides over one audio block (about 6 ms), so no clicks or zipper. With DRUMS muted the kick no longer ducks the pad. **101 LEVEL** is the level of RADIO's own HV-101 part (v2.2.11): 64 = the level the part was balanced at, 0 = RADIO's 101 is muted, 127 = +6 dB. RADIO's kick is always AUTO (each song draws its own kick, as in v2.2.7); the KICK DRIVE of the DRUMS page still works outside RADIO. The footer shows each turn ("DRUMS −3", "PAD MUTE", "101 +2"). Press **FX** again for the robot and RADIO's own knobs (INTENSITY, KEY, SCALE, PAD ROLL). The mix is kept across RADIO shows and saved in the save record (ver 9; a v2.2.7 save loads with 64 / 64 / 64 / 64): it is written to flash only after you stop RADIO and its 2-bar hand-back ends ("RADIO MIX STORED"), never while RADIO plays. On a device with no save yet the footer says "SAVE TO KEEP THE MIX" and SAVE stores it with everything else.
+- **v2.2.14 (FM-1): the 101 in three roles** (details in section 15.4). Each RADIO song gives the HV-101 one role, drawn at the song start: **QUIET** (about 5 dB lower, a darker filter, fewer notes, no movement), **SUPPORT** (the v2.2.12 part, its filter opened a step at each drop and held there, with the genre's movement kept gentle) or **FEATURED** (in one window, the break and its build or the middle of the second drop, the 101 comes forward about 2.5 dB with bold moves while the 303 steps back about 1.25 dB and a little darker; over the window's last bar everything glides back, landing on the drop). Per genre QUIET / SUPPORT / FEATURED: ACID 20 / 55 / 25 %, HOUSE 40 / 50 / 10 %, TECHNO 25 / 55 / 20 %, TRANCE 25 / 60 / 15 %, GOA 10 / 55 / 35 %; never FEATURED two songs in a row. The movement: ACID a slow PWM sweep, HOUSE PWM breathing over 8 bars, TECHNO filter and resonance rides on the stabs, TRANCE a filter counter-ride to the 303 and decay swells, GOA PWM on a filtered square bass; the 101 holds still in a bar where the 303 snaps or twists. Some songs play the break in half-time (held notes; HOUSE and TRANCE also the outro); some add 1-bar triplet runs at the end of 16-bar lines (GOA: an 8-bar triplet roll, kick-bass-bass, in its second drop), always landing back on the bar line. The SMK-37 Elite is unchanged (v2.2.8).
+- **v2.2.12: RADIO MIX 101 LEVEL.** The fourth knob of the FM-1's RADIO MIX page (FX while RADIO plays; K4) is now **101 LEVEL**, the level of RADIO's own HV-101 part: 64 (the default) = the level it was balanced at, 0 = muted, 127 = +6 dB, the same law as DRUMS, 303 and PAD. It replaces KICK DRIVE on that page: RADIO's kick is always **AUTO** (the song's own kick, as before). The level is held across songs and stored with the other three after the hand-back; an older save loads with 101 LEVEL 64. Left at 64, RADIO sounds exactly as v2.2.11 did.
+- **v2.2.11 (FM-1): RADIO's HV-101 part.** Every RADIO song plays an HV-101 part next to the 303, written for that song from its key, scale, tempo and sections. ACID: an octave bass under the 303; HOUSE: a deep sub bass off the kick; TECHNO: short stabs above the 303; TRANCE: an offbeat bass (the double offbeat when INTENSITY is up); GOA: a rolling bass of three 16ths after each kick. It is silent in the intro, enters in the build, plays fully in the drops and thins in the break; the last 8 bars of an outro are silent. KEY / SCALE locks and INTENSITY apply to it; SEQ skip and the genre mix carry it into the next song. RADIO's controls and pages are unchanged. Your own 101 settings come back when RADIO stops.
+- **v2.2.8: RADIO MIX.** While RADIO plays, press **FX**: the robot steps aside for the RADIO MIX page (title "RADIO MIX DROP 5/16": section, bar) and the FX light comes on. The four knobs (FM-1 K1–K4, SMK-37 Elite K5–K8) become **DRUMS, 303, PAD** and a fourth knob: **101 LEVEL** on the FM-1 (v2.2.12; RADIO leaves its kick on AUTO) and **KICK DRIVE** on the SMK-37 Elite. DRUMS, 303, PAD and 101 LEVEL: 0 = mute, 64 (the default) = RADIO's own level as in v2.2.7 (0 dB), 127 = +6 dB; between 1 and 63 the level runs from −24 dB to 0 dB. A change glides over one audio block (about 6 ms), so no clicks or zipper. With DRUMS muted the kick no longer ducks the pad. **101 LEVEL** is the level of RADIO's own HV-101 part (v2.2.11): 64 = the level the part was balanced at, 0 = RADIO's 101 is muted, 127 = +6 dB. RADIO's kick is always AUTO (each song draws its own kick, as in v2.2.7); the KICK DRIVE of the DRUMS page still works outside RADIO. The footer shows each turn ("DRUMS −3", "PAD MUTE", "101 +2"). Press **FX** again for the robot and RADIO's own knobs (INTENSITY, KEY, SCALE, PAD ROLL). The mix is kept across RADIO shows and saved in the save record (ver 9; a v2.2.7 save loads with 64 / 64 / 64 / 64): it is written to flash only after you stop RADIO and its 2-bar hand-back ends ("RADIO MIX STORED"), never while RADIO plays. On a device with no save yet the footer says "SAVE TO KEEP THE MIX" and SAVE stores it with everything else.
 - **v2.2.7.** RADIO's mix puts the drums up front: the drum bus is 6 dB louder with a soft clip at the ceiling, the 303 is 4 dB lower and the pad sits behind it (5 dB lower; the EARLY pad 9 dB lower, darker and wetter; the ARP pad 8 dB lower), and the ceiling has 4500 of headroom in every style. RADIO's pad uses the v2.2.2 pad sound again, with a pad style picked for each genre. **Every song gets its own kick**, kept for the whole song and never the same as the last song's: CLEAN +1 dB, CLEAN +2 dB, LIGHT DRIVE or HEAVY DRIVE (ACID and TECHNO lean to the driven kicks, HOUSE and TRANCE to the clean ones, GOA in between). Outside RADIO the only change is the new **KICK DRIVE** knob (SWING+FILL 3/8, K4 / K8); at 0 normal play sounds exactly as before.
 - **v2.2.6.** **SELECT** in RADIO is **GENRE** (AUTO, ACID, HOUSE, TECHNO, TRANCE, GOA). It is not saved; each start is AUTO. A lock takes effect at the next 4-bar phrase as an **8-bar mix** (kick, hats and clap hold, the tempo glides, the outgoing 303 is filtered down, the new track lands at the end). **SEQ / SKIP** uses the same mix. The footer shows **GEN:**, yellow when locked. GOA drop rides are **16 or 24 bars**, arcs last **5 to 7 minutes**, and Plastikman-style layer dropouts never mute the 303. Locked GOA with SCALE AUTO may draw **PHRYGIAN DOMINANT** (also on the SCALE list as PHRYG DOM). Each track draws an auto pad feel from its own stream and shows it at the start; some padded tracks are lively (a per-style bag). Intros and outros are at least 16 bars, with a drum bed and an energy floor through the join. RADIO's drum LEVEL is a little louder (LEVEL 100–112) with matching limiter headroom; normal play is unchanged.
   **Tempo into and out of GOA.** For the four older styles a new track may change the tempo by at most 6 BPM, and the tempo glides 1 BPM a bar. GOA is 20 to 28 BPM above HOUSE, so for a track that starts or ends a GOA run RADIO takes the whole step, and glides at **2 BPM a bar** while it is more than 8 BPM away and 1 BPM a bar after that. HOUSE (about 120) to GOA (about 145) takes 15 to 17 bars, inside the intro and build; there is no jump. (On external MIDI clock RADIO never moves the tempo, as before.)
@@ -1516,31 +1545,108 @@ A single OCT press, or the two keys more than 0.4 s apart, is the key octave as 
 - **The moves of a real player.** A phrase-long CUTOFF ride (closed to open, then snap shut or fall back) with RESONANCE and ENV MOD
   moving against it; accents placed before the beat, an accent pair or run into the drop, slides taken out in breaks; short beat-locked twists of CUTOFF,
   ENV MOD and DECAY; a decay swell before a phrase; in DEVILFISH, SWEEP SPEED by section and ACC DECAY long in builds and short in drops.
-- **Builds (v2.2.2).** RADIO's BUILD no longer always ends in a snare hit on every 16th. Each build is one of eight: the classic roll, a sparse quarter → 8th → 16th roll, half-time then double, skipped and ghosted hits, flams and accents, toms with a clap mixed in, a clap-led build, and a short one that stops a beat before the drop. They are picked at random (same seed, same builds), never the same one twice in a row, and the full 16th roll is a minority (about 1 build in 10 to 25). A BUILD you start by hand is still the classic one.
+- **Builds (v2.2.2).** RADIO's BUILD is not always a snare hit on every 16th. Each build is one of eight: the classic roll, a sparse quarter → 8th → 16th roll, half-time then double, skipped and ghosted hits, flams and accents, toms with a clap mixed in, a clap-led build, and a short one that stops a beat before the drop. They are picked at random (same seed, same builds), never the same one twice in a row, and the full 16th roll is a minority (about 1 build in 10 to 25). A BUILD you start by hand is still the classic one.
 - **House structure (v2.2.3).** RADIO now arranges like a club track, in 4-, 8- and 16-bar phrases. **Fills** land on the last bar of a phrase and get bigger at bigger boundaries: the last beat after 4 bars, one beat after 8, half a bar after 16, and a whole bar at the end of a drop. There are 16 fills: pickups, open hats, kick drop-outs, clap doubles, snare builds, falling toms, 3+3+2 accents, half-bar rolls, clap rolls, a whole bar without the kick, a tom roll, "stab and stop", and a roll into a gap. The same fill never comes twice in a row, the bigger ones land with a ride crash on the next downbeat, and INTENSITY sets how often fills come. **Drums** enter in groups through the intro (every 8 bars in a 32-bar intro) and leave the same way in the outro. In a build, the open hat, ride and toms join for the second half. The first drop holds back the ride and percussion for 8 bars. Some breaks are "kick out, hats only". **The 303** waits out the first quarter of a 16-bar or longer intro and leaves for the last quarter of an outro, so tracks meet over drums. In some breakdowns it rests for the first half while the pad plays. The last 2 bars of a build loop it half a bar, then a quarter bar ("repeat and shorten"). Each 8-bar phrase of a drop gets one switch-up: an octave lift for its last 2 bars, the last beat out, or sparse accents. Some second drops bring a new riff in the same key and scale. A rest ramps like LIVE's 303 mute, and the 303 comes back at its own level (VOLUME and COMP are not touched).
-- **Level (v2.2.1).** The 303 comp (section 6.2) is **always on in RADIO**, whatever the COMP setting is, with a slow level ride that lifts a quiet 303 (a closed filter, a build) by up to 6 dB. The 303's three-second loudness stays within ±3 LU of its median for about 97 % of the show (before: about 65–72 %), without the loud jumps; the output's true peak stays at about −1.2 dBTP. The 303 comes back at its level on the drop's downbeat.
-  The DEVILFISH level guard is now a quarter of what it was, because the auto-gain (section 3.9) does the level matching.
-- **The pad (v2.2.1).** GHOST is in on every drop, its LEVEL lane is 85–120 (SMK-37 Elite) / 100–127 (FM-1) and PAD DUCK 15–45, so the pad sits about 8.5 LU (FM-1) / 11 LU (SMK-37 Elite, v2.2.2: its scene B is only +1 over A, was +10) under the 303 where it plays.
+- **Level (v2.2.1).** The 303 comp (section 6.2) is **always on in RADIO**, whatever the COMP setting is, with a slow level ride that lifts a quiet 303 (a closed filter, a build) by up to 6 dB. The 303's three-second loudness stays within ±3 LU of its median for about 97 % of the show, with no loud jumps; the output's true peak stays at about −1.2 dBTP. The 303 comes back at its level on the drop's downbeat.
+  The auto-gain (section 3.9) does the level matching.
+- **The pad (v2.2.1).** GHOST is in on every drop, its LEVEL lane is 85–120 (SMK-37 Elite) / 100–127 (FM-1) and PAD DUCK 15–45, so the pad sits about 8.5 LU (FM-1) / 11 LU (SMK-37 Elite, v2.2.2: its scene B is only +1 over A) under the 303 where it plays.
 
 ---
 
-## 14b. The SH-101 voice (v2.2.9)
+## 15. The HV-101 voice (v2.2.9 to v2.2.14)
 
-A second voice next to the 303: a model of the Roland SH-101 circuit (VCO with saw, pulse and PWM, the sub-oscillator, noise, a four-slider mixer,
-the IR3109-style four-pole filter, envelope, VCA, LFO, portamento) playing its own step line or arpeggio in time with the 303. It is **OFF** until you turn it on.
+The HV-101 is a second voice next to the 303. It is a model of the Roland SH-101 circuit: a VCO with saw, pulse and pulse-width modulation, a sub-oscillator, noise, a four-slider mixer, a four-pole IR3109-style filter that can self-oscillate, an envelope, a VCA, an LFO and portamento. It plays one note at a time, with glide, like the real SH-101. **It has no accent:** key velocity does nothing on it. The HV-101 is in the **FM-1** build; the SMK-37 Elite release (v2.2.8) does not have it.
 
-* **Open it:** press **LFO** (SMK-37 Elite: NOTE REPEAT) for SETUP, again for SYSTEM INFO, and once more for **101 PLAY**. SELECT steps through the nine 101 pages; LFO goes back to SETUP.
-* **101 PLAY:** SEL (SMK: SCALE) turns the 101 on or off; LEVEL, MODE (SEQ, ARP UP, ARP DOWN, ARP UP-DN), RANGE (16, 8, 4, 2 FT).
-* **101 LINE:** DENSITY, TIES (legato), LENGTH (8, 16, 32 steps), OCTAVES; SEL = a new line. Each of the 16 patterns has its own 101 line, in the 303's scale and key.
-* **101 MIXER:** PULSE, SAW, SUB, NOISE. **101 OSC:** PULSE WIDTH, PWM SOURCE (MANUAL, LFO, ENV), SUB MODE (-1 OCT, -2 OCT, -2 OCT 25%), TUNE (+-50 cent).
-* **101 FILTER:** CUTOFF, RESONANCE (self-oscillates at the top), ENV DEPTH, KEY FOLLOW. **101 ENV:** ATTACK, DECAY, SUSTAIN, RELEASE.
-* **101 MOD:** TRIGGER (GATE, GATE TRIG, LFO), VCA (ENV, GATE), LFO RATE, LFO WAVE (TRI, SQUARE, RANDOM, NOISE).
-* **101 GLIDE:** PITCH MOD, FILTER MOD, PORTA TIME, PORTA MODE (OFF, ON, AUTO = only on tied notes). **101 GATE:** GATE LENGTH, ARP CHORD (HOME, MOVE).
-* SMK-37 Elite: on the 101 pages the four faders are CUTOFF, RESONANCE, ENV DEPTH and DECAY.
-* **The look (v2.2.10):** the nine 101 pages are drawn as the SH-101's dark panel (HV-101 wordmark top right): section bars, black sliders with 0-10 scales and ribbed caps, 4-position slide switches for RANGE (16' 8' 4' 2') and LFO WAVE, and the panel's own legends (FREQ, RES, ENV, KYBD, A D S R, LFO/CLK RATE, WAVE FORM, PWM MODE, SUB OSC, GATE+TRIG / GATE / LFO, PORTAMENTO). The 303 pages are unchanged.
-* SAVE (twice) keeps the 101 settings too (in their own flash sector). The 101 always starts OFF after power on. RADIO (v2.2.11) plays its own 101 part in every song, whatever your 101 is set to, and gives you your settings back when it stops.
+You can use it three ways:
 
-## 15. Cheat sheet
+1. **Its own line.** Turn the 101 ON and it plays a step line or an arpeggio in time with the 303 and the drums (sections 15.1 and 15.2).
+2. **Live from the keys (FM-1, v2.2.13).** Switch the keys to the 101 and play it yourself (section 15.3).
+3. **In RADIO.** Every RADIO song writes its own HV-101 part (section 15.4).
+
+### 15.1 Opening the HV-101 pages
+
+- Press **LFO** for SETUP, again for SYSTEM INFO, and once more for **101 PLAY**. Turn **SELECT** to step through the nine pages. Press **LFO** to go back to SETUP.
+- The KEYS switch (section 15.3) also opens the nine pages, and switching back returns you to the page you came from.
+- Each page shows four values, set by K1–K4.
+- The pages are drawn as the SH-101's dark panel (HV-101 wordmark top right): black sliders with 0–10 scales, 4-position slide switches for RANGE and LFO WAVE, and the panel's own legends (FREQ, RES, ENV, KYBD, A D S R, LFO/CLK RATE, WAVE FORM, PWM MODE, SUB OSC, GATE+TRIG / GATE / LFO, PORTAMENTO).
+- **SAVE** (twice) keeps all 34 settings and the 16 line seeds. The 101 always starts OFF after power on.
+
+### 15.2 The nine pages and their 34 settings
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| **101 PLAY** | **101** OFF / ON (also **SEL**). Default OFF | **LEVEL** 0–127 (48) | **MODE** SEQ, ARP UP, ARP DOWN, ARP UP-DN (SEQ) | **RANGE** 16 FT, 8 FT, 4 FT, 2 FT (8 FT) |
+| **101 LINE** | **DENSITY** 0–100 % (75) | **TIES** 0–100 % (20) | **LENGTH** 8, 16 or 32 STEPS (16) | **OCTAVES** 1–3 (2). **SEL** = a new line |
+| **101 MIXER** | **PULSE** 0–127 (0) | **SAW** 0–127 (110) | **SUB** 0–127 (90) | **NOISE** 0–127 (0) |
+| **101 OSC** | **PULSE WIDTH** 0–127 (30) | **PWM SOURCE** MANUAL, LFO, ENV (MANUAL) | **SUB MODE** -1 OCT, -2 OCT, -2 OCT 25% (-1 OCT) | **TUNE** ±50 cent (centre) |
+| **101 FILTER** | **CUTOFF** 0–127 (52) | **RESONANCE** 0–127 (45). Self-oscillates at the top | **ENV DEPTH** 0–127 (70) | **KEY FOLLOW** 0–127 (127) |
+| **101 ENV** | **ATTACK** 0–127 (0) | **DECAY** 0–127 (30) | **SUSTAIN** 0–127 (0) | **RELEASE** 0–127 (20) |
+| **101 MOD** | **TRIGGER** GATE, GATE TRIG, LFO (GATE TRIG) | **VCA** ENV, GATE (ENV) | **LFO RATE** 0–127 (60) | **LFO WAVE** TRI, SQUARE, RANDOM, NOISE (TRI) |
+| **101 GLIDE** | **PITCH MOD** 0–127 (0) | **FILTER MOD** 0–127 (0) | **PORTA TIME** 0–127 (40) | **PORTA MODE** OFF, ON, AUTO (AUTO) |
+| **101 GATE** | **GATE LENGTH** 10–100 % (60) | **ARP CHORD** HOME, MOVE (HOME) | not used | not used |
+
+Defaults are in brackets. In all, the nine pages hold **34 settings**.
+
+- **The line.** In SEQ mode the 101 plays an 8-, 16- or 32-step line made from the 303's scale and key and follows the 303's transpose. DENSITY is how many steps play, TIES how many notes are held into the next (legato), OCTAVES the range. Each of the 16 patterns has its own line; **SEL on 101 LINE** makes a new one. In an ARP mode it plays an arpeggio of the chord root, third, fifth and octave of the scale; with ARP CHORD on MOVE the chord's root moves to other notes of the scale. RANGE is the SH-101's 16', 8', 4' or 2'.
+- **GATE LENGTH** is the share of a 16th that each note is held.
+- **TRIGGER:** with GATE a tied note does not retrigger the envelope; with GATE TRIG it does; LFO triggers the envelope from the LFO.
+- **PORTA MODE:** OFF never glides, ON always glides, AUTO glides only into tied or legato notes.
+- **LEVEL** sets how loud the 101 sits under the 303. It ducks under the kick like the pad, with the drum DUCK setting.
+- The 101 line follows the 303's sequencer, MIDI clock and song position, so it stays in time with the 303 and the drums. Its sound runs on the second core with the drums; with the 101 OFF the 303, drums, pad and effects are unchanged.
+
+### 15.3 KEYS 303 / 101 (v2.2.13)
+
+Press **OCT+ then OCT−** within 0.4 s (from any page or section) to switch the keys and incoming MIDI notes between the 303 and the HV-101.
+
+- The screen says **KEYS: 101** (or **KEYS: 303**), and while the keys are on the 101 the hint line shows **KEYS 101**.
+- **The keys play the 101 live**, from the FM-1's keys or from MIDI notes on USB or the TRS jack (set MIDI CH in SETUP). It plays one note at a time: the last key wins, and when you let go it returns to the highest key still held. Middle C plays the 101's own C. OCT− / OCT+ move the keys' octave as on the 303.
+- It sounds with the 101 ON or OFF, with the sequencer stopped or playing. While PLAY runs, a held key takes the voice over the pattern's 101 line, and the line comes back at its next note when you let go.
+- **Glide:** hold one key and press another. PORTA MODE decides: AUTO glides only between keys held together (legato), ON always glides, OFF never.
+- **No accent:** velocity does nothing on the 101.
+- **The nine 101 pages open** when you switch, so K1–K4 and SELECT reach all 34 settings while you play. On 101 PLAY the hint reads "KEYS 101 ~ ON OFF" (SEL = 101 on / off); on 101 LINE it reads "KEYS 101 ~ NEW". Switching back returns to the 303 page you came from. LIVE and the drum-key pages keep their page; on the drum pages the keys stay the drums until you leave.
+- **REC** still writes the 303's steps while the keys are on the 101.
+- **A lone OCT+** moves the octave 0.4 s late, because the firmware waits to see whether OCT− follows. Pressing both together still means MID.
+- **RADIO:** the switch does nothing while RADIO plays; the keys rest and RADIO plays the 101 itself.
+- The switch is not saved: every start is KEYS 303.
+
+### 15.4 RADIO's HV-101 part (v2.2.11 to v2.2.14)
+
+Every RADIO song writes its own HV-101 part from that song's key, scale, tempo and sections. Nothing is saved or reused, and the 303, drums and pad play the same show with or without it. KEY and SCALE locks, INTENSITY, SEQ skips and GENRE mixes all apply to the 101 too. Your own 101 settings come back exactly when RADIO stops.
+
+| Genre | The 101's part |
+|---|---|
+| **ACID** | Octave bass: snaking 16ths with octave jumps, the 303 above it as the counter riff |
+| **HOUSE** | Deep bass: a syncopated sub line off the kick |
+| **TECHNO** | Short resonant stabs, three or four a bar, one moved every two bars |
+| **TRANCE** | Offbeat bass, one note on each offbeat 8th (the double offbeat at high INTENSITY) |
+| **GOA** | Rolling bass: the three 16ths after each kick |
+
+By section: silent in the INTRO; it enters thin in the BUILD and grows to full while its filter opens; full in the DROPs; thinned in the BREAK; about 60 % in the OUTRO and silent for the outro's last 8 bars.
+
+**101 LEVEL (v2.2.12).** While RADIO plays, press **FX**: the four knobs are DRUMS, 303, PAD and **101 LEVEL**. 64 is the level it was balanced at, 0 mutes RADIO's 101, 127 is +6 dB (the same law as the other three). The kick stays on AUTO. Press FX again for INTENSITY, KEY, SCALE and PAD ROLL.
+
+**Three roles (v2.2.14).** Each song, RADIO draws one role for the 101 at the start. It never picks FEATURED two songs in a row.
+
+| Genre | QUIET | SUPPORT | FEATURED |
+|---|---|---|---|
+| ACID | 20 % | 55 % | 25 % |
+| HOUSE | 40 % | 50 % | 10 % |
+| TECHNO | 25 % | 55 % | 20 % |
+| TRANCE | 25 % | 60 % | 15 % |
+| GOA | 10 % | 55 % | 35 % |
+
+- **QUIET:** about 5 dB lower, a darker filter, about 60 % of the notes, no movement.
+- **SUPPORT:** the part above, with its filter opened a step at each drop and held there (the first drop a little, later drops more), and the genre's movement kept gentle in the drops.
+- **FEATURED:** in one window the 101 comes forward by about 2.5 dB with a more open, more resonant filter and at least 75 % of the notes, with bold movement. The window is the **break and the build after it, landing on the drop**, or the **middle 8 bars of the second drop** (where a song has both, it picks one). Meanwhile the **303 steps back about 1.25 dB and gets a little darker**. In the window's last bar everything glides back so that it lands on the drop's downbeat.
+
+**Movement** (a slow 8-bar rise and fall, offset from the 303's own filter ride): ACID a slow pulse-width sweep; HOUSE pulse-width breathing; TECHNO filter and resonance rides on the stabs; TRANCE a filter counter-ride against the 303 and decay swells on alternate phrases; GOA pulse width on a lightly filtered square. The 101 holds still in a bar where the 303 snaps or twists, so the two never make a big move in the same bar.
+
+**Half-time and triplets.** Some songs play the break in half-time (a note every second step, held over the next; HOUSE and TRANCE also play the outro that way): about 15 % of ACID songs, 25 % HOUSE, 10 % TECHNO, 20 % TRANCE and 5 % GOA. Songs other than QUIET ones may add triplet runs: a one-bar run of eighth-note triplets on the last bar of a 16-bar line and of each drop; GOA adds an 8-bar triplet roll (kick, bass, bass) in its second drop; FEATURED TECHNO and GOA songs add one bar of sixteenth-note triplets two bars before the hand-back. Every run lands back on the bar line.
+
+
+<div class="cheat" markdown="1">
+
+## 16. Cheat sheet
 
 <div class="cheat-grid" markdown="1">
 <div markdown="1">
@@ -1638,6 +1744,10 @@ MUTE LANES = keys · DRUM STEPS = cycle step · DRUM SOUND = next lane · PAD PL
 | Switch model | GLO (short) |
 | Perform | hold GLO |
 | Let it play a show | OCT− then OCT+ (any screen) |
+| Keys play the HV-101 (FM-1) | OCT+ then OCT− (again = back to the 303) |
+| HV-101 pages (FM-1) | LFO three times (SELECT = next page) |
+| HV-101 on / off (FM-1) | 101 PLAY → K1 or SEL |
+| RADIO: 101 level (FM-1) | FX in RADIO → K4 = 101 LEVEL |
 | Accent live | FM-1: LIVE ACCENT · SMK: play hard |
 | Save everything | SAVE, SAVE (within 3 s) |
 
@@ -1645,10 +1755,3 @@ MUTE LANES = keys · DRUM STEPS = cycle step · DRUM SOUND = next lane · PAD PL
 </div>
 
 </div>
-
-## KEYS 303 / 101 (v2.2.13, FM-1)
-
-Press **OCT+ then OCT−** within 0.4 s to switch the keys between the 303 and the HV-101. The screen says KEYS: 101 (or KEYS: 303) and, while the keys are on the 101, the hint line shows KEYS 101.
-On the 101 the keys and incoming MIDI notes play the HV-101 live, one note at a time, playing or stopped, even with 101 ON off. Hold one key and press another to glide (PORTA MODE: AUTO glides between held keys, ON always, OFF never). While PLAY runs, a held key takes the 101 over; let go and its own line comes back.
-The switch opens the HV-101 pages: K1–K4 edit the four settings on the screen and SELECT turns through the nine pages (all 34 settings). Switching back returns to the 303 page you came from.
-A single OCT+ now moves the octave after 0.4 s. In RADIO the switch does nothing. The switch is not saved: the FM-1 always starts with the keys on the 303. The SMK-37 Elite is unchanged.
